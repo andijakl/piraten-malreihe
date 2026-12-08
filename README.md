@@ -16,9 +16,11 @@ Das Projekt wurde mit **Google PillowFort** erstellt und verwendet im Browserspi
 
 ![Spielansicht von Piraten Malreihe](docs/screenshots/gameplay-screen.jpg)
 
-![Spielrunde in der 10er-Reihe](docs/screenshots/ingame-screen.png)
+![Schatzfässer-Modus in der 10er-Reihe](docs/screenshots/ingame-screen.png)
 
-![Spielrunde auf der nächtlichen Kanonen-Insel](docs/screenshots/ingame-night.png)
+![Kanonen-Fahrt im Nachtmodus](docs/screenshots/ingame-night.png)
+
+![Ingame-Shop mit Kapitänin Josefine und Piratenausrüstung](docs/screenshots/ingame-shop.png)
 
 ## Spielumfang
 
