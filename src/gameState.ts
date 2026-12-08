@@ -1,5 +1,6 @@
 import { audioManager } from './audio';
 import { getCosmeticById } from './cosmetics';
+import { notifyMissionCompletedForBottle } from './messageBottle';
 import { DEFAULT_PIRATE_NAME, getPirateName, setActivePirateName } from './pirateName';
 import {
   DEFAULT_SAVE,
@@ -126,6 +127,23 @@ class GameRuntimeState {
     return this.save.purchasedCargo.includes(nextLevelId);
   }
 
+  private formatTodayGerman(): string {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  }
+
+  private stampEarnedDate(key: string): void {
+    if (!this.save.earnedDates) {
+      this.save.earnedDates = {};
+    }
+    if (!this.save.earnedDates[key]) {
+      this.save.earnedDates[key] = this.formatTodayGerman();
+    }
+  }
+
   public markLevelCompleted(levelId: number, starsEarned: number, mode: PlayMode = 'choice'): void {
     if (mode === 'bonus') {
       // Bonus islands are optional and do not alter main chapter completion/unlocking
@@ -136,9 +154,19 @@ class GameRuntimeState {
       this.save.completedLevels.push(levelId);
       this.save.completedLevels.sort((a, b) => a - b);
     }
+    this.stampEarnedDate(`chapter_${levelId}`);
+    if (levelId === 11) {
+      this.stampEarnedDate('badge_finale');
+    }
+
     const prevStars = this.save.stars[levelId] ?? 0;
     if (starsEarned > prevStars) {
       this.save.stars[levelId] = starsEarned;
+    }
+
+    const totalStars = Object.values(this.save.stars).reduce((a, b) => a + b, 0);
+    if (totalStars >= 15) {
+      this.stampEarnedDate('badge_stars');
     }
 
     if (mode === 'lock') {
@@ -146,6 +174,7 @@ class GameRuntimeState {
         this.save.lockCompletedLevels.push(levelId);
         this.save.lockCompletedLevels.sort((a, b) => a - b);
       }
+      this.stampEarnedDate('badge_lock');
       const prevLockStars = this.save.lockStars[levelId] ?? 0;
       if (starsEarned > prevLockStars) {
         this.save.lockStars[levelId] = starsEarned;
@@ -157,6 +186,7 @@ class GameRuntimeState {
         this.save.cannonCompletedLevels.push(levelId);
         this.save.cannonCompletedLevels.sort((a, b) => a - b);
       }
+      this.stampEarnedDate('badge_cannon');
       const prevCannonStars = this.save.cannonStars[levelId] ?? 0;
       if (starsEarned > prevCannonStars) {
         this.save.cannonStars[levelId] = starsEarned;
@@ -164,6 +194,7 @@ class GameRuntimeState {
     }
 
     this.recomputeUnlockedLevel();
+    notifyMissionCompletedForBottle();
     this.syncSnapshotMeta();
     persistSaveData(this.save);
   }
@@ -177,6 +208,7 @@ class GameRuntimeState {
       this.save.bonusCompletedLevels.push(levelId);
       this.save.bonusCompletedLevels.sort((a, b) => a - b);
     }
+    this.stampEarnedDate('badge_bonus');
 
     const cleanSec = Math.max(1, Math.round(elapsedSec));
     const prevBest = this.save.bonusBestTimes[levelId];
@@ -195,9 +227,28 @@ class GameRuntimeState {
       }
     }
 
+    notifyMissionCompletedForBottle();
     this.syncSnapshotMeta();
     persistSaveData(this.save);
     return { newlyUnlockedReward, isNewRecord };
+  }
+
+  public recordBottleCollected(): void {
+    const prev = Number.isFinite(this.save.bottlesCollected) ? this.save.bottlesCollected : 0;
+    this.save.bottlesCollected = prev + 1;
+    this.stampEarnedDate('badge_bottle');
+    this.syncSnapshotMeta();
+    persistSaveData(this.save);
+  }
+
+  public addBonusCoins(amount: number): number {
+    const clean = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    if (clean > 0) {
+      this.save.totalCoins += clean;
+      this.syncSnapshotMeta();
+      persistSaveData(this.save);
+    }
+    return this.save.totalCoins;
   }
 
   public recomputeUnlockedLevel(): number {

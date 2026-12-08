@@ -40,6 +40,171 @@
   // src/main.ts
   var import_phaser9 = __toESM(require_phaser(), 1);
 
+  // src/levels.ts
+  var MAX_LEVEL = 11;
+  var LEVELS = [
+    { id: 1, factor: 10, title: "10er-Reihe", subtitle: "1 \xD7 10 bis 10 \xD7 10", islandName: "Zehner-Bucht" },
+    { id: 2, factor: 5, title: "5er-Reihe", subtitle: "1 \xD7 5 bis 10 \xD7 5", islandName: "F\xFCnfer-Riff" },
+    { id: 3, factor: 2, title: "2er-Reihe", subtitle: "1 \xD7 2 bis 10 \xD7 2", islandName: "Zweier-Lagune" },
+    { id: 4, factor: 3, title: "3er-Reihe", subtitle: "1 \xD7 3 bis 10 \xD7 3", islandName: "Dreier-Insel" },
+    { id: 5, factor: 4, title: "4er-Reihe", subtitle: "1 \xD7 4 bis 10 \xD7 4", islandName: "Vierer-Kap" },
+    { id: 6, factor: 6, title: "6er-Reihe", subtitle: "1 \xD7 6 bis 10 \xD7 6", islandName: "Sechser-Atoll" },
+    { id: 7, factor: 7, title: "7er-Reihe", subtitle: "1 \xD7 7 bis 10 \xD7 7", islandName: "Siebener-K\xFCste" },
+    { id: 8, factor: 8, title: "8er-Reihe", subtitle: "1 \xD7 8 bis 10 \xD7 8", islandName: "Achter-Hafen" },
+    { id: 9, factor: 9, title: "9er-Reihe", subtitle: "1 \xD7 9 bis 10 \xD7 9", islandName: "Neuner-Felsen" },
+    { id: 10, factor: null, title: "Schatz-Finale", subtitle: "Gemischte Aufgaben", islandName: "Goldschatz-Insel" },
+    { id: 11, factor: null, title: "Gro\xDFes Finale", subtitle: "Alle Reihen (1er\u201310er)", islandName: "Kronenschatz-Insel" }
+  ];
+  var PRAISE_MESSAGES = [
+    "Super gemacht!",
+    "Volltreffer!",
+    "Richtig, Kapit\xE4nin!",
+    "Klasse gel\xF6st!",
+    "Prima!",
+    "Stark gerechnet!",
+    "Genau richtig!"
+  ];
+  var ENCOURAGE_MESSAGES = [
+    "Knapp daneben! Noch +2 M\xFCnzen m\xF6glich!",
+    "Fast! Versuch es noch mal (+2 M\xFCnzen)!",
+    "Hoppla! Schau noch mal hin (+2 M\xFCnzen)!"
+  ];
+  function getQuestionCoins(mode, mistakes) {
+    if (mistakes >= 2) return 0;
+    if (mistakes === 1) return 2;
+    return mode === "lock" || mode === "cannon" ? 5 : 4;
+  }
+  function getCompletionBonusCoins(mode, stars, levelId) {
+    const finaleExtra = levelId === MAX_LEVEL ? 15 : 0;
+    if (mode === "lock" || mode === "cannon") {
+      return (stars === 3 ? 15 : stars === 2 ? 10 : 5) + finaleExtra;
+    }
+    if (mode === "bonus") {
+      return (stars === 3 ? 12 : stars === 2 ? 8 : 4) + finaleExtra;
+    }
+    return (stars === 3 ? 10 : stars === 2 ? 6 : 4) + finaleExtra;
+  }
+  function shuffle(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+  function buildChoices(a, b, answer) {
+    const candidates = /* @__PURE__ */ new Set();
+    const neighborOffsets = [
+      (a - 1) * b,
+      (a + 1) * b,
+      a * Math.max(1, b - 1),
+      a * (b + 1),
+      answer + 2,
+      answer - 2,
+      answer + 5,
+      answer - 5,
+      answer + 10,
+      answer - 10,
+      answer + 1,
+      answer - 1
+    ];
+    for (const val of shuffle(neighborOffsets)) {
+      if (val > 0 && val !== answer && Number.isInteger(val)) {
+        candidates.add(val);
+      }
+      if (candidates.size >= 3) break;
+    }
+    let fallbackOffset = 3;
+    while (candidates.size < 3) {
+      const cand = answer + fallbackOffset;
+      if (cand > 0 && cand !== answer) {
+        candidates.add(cand);
+      }
+      fallbackOffset = fallbackOffset > 0 ? -fallbackOffset : -fallbackOffset + 1;
+    }
+    return shuffle([answer, ...Array.from(candidates).slice(0, 3)]);
+  }
+  function generateQuestionsForLevel(level) {
+    const pairs = [];
+    if (level.factor !== null) {
+      const multipliers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      for (const m of multipliers) {
+        pairs.push([m, level.factor]);
+      }
+    } else if (level.id === MAX_LEVEL) {
+      const tables = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      const multipliers = shuffle([2, 3, 4, 5, 6, 7, 8, 9, 10, 1]);
+      for (let i = 0; i < tables.length; i++) {
+        const f = tables[i];
+        const m = f === 1 ? Math.max(2, multipliers[i]) : multipliers[i];
+        pairs.push([m, f]);
+      }
+    } else {
+      const allFacts = [];
+      for (const f of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+        for (let m = 2; m <= 10; m++) {
+          allFacts.push([m, f]);
+        }
+      }
+      const picked = shuffle(allFacts).slice(0, 10);
+      pairs.push(...picked);
+    }
+    return pairs.map(([a, b]) => {
+      const answer = a * b;
+      return {
+        a,
+        b,
+        answer,
+        choices: buildChoices(a, b, answer)
+      };
+    });
+  }
+  function generateQuestionsForBonusLevel(level, count = 8) {
+    const pairs = [];
+    if (level.factor !== null) {
+      const multipliers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, count);
+      for (const m of multipliers) {
+        pairs.push([m, level.factor]);
+      }
+    } else if (level.id === MAX_LEVEL) {
+      const tables = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, count);
+      const multipliers = shuffle([2, 3, 4, 5, 6, 7, 8, 9, 10, 1]);
+      for (let i = 0; i < tables.length; i++) {
+        const f = tables[i];
+        const m = f === 1 ? Math.max(2, multipliers[i]) : multipliers[i];
+        pairs.push([m, f]);
+      }
+    } else {
+      const allFacts = [];
+      for (const f of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+        for (let m = 2; m <= 10; m++) {
+          allFacts.push([m, f]);
+        }
+      }
+      const picked = shuffle(allFacts).slice(0, count);
+      pairs.push(...picked);
+    }
+    return pairs.map(([a, b]) => {
+      const answer = a * b;
+      return {
+        a,
+        b,
+        answer,
+        choices: buildChoices(a, b, answer)
+      };
+    });
+  }
+  function getBonusTimeLimit(level) {
+    return level.factor === null ? 105 : 90;
+  }
+  function calculateStars(firstTryCorrect, totalQuestions) {
+    if (totalQuestions <= 0) return 1;
+    const ratio = firstTryCorrect / totalQuestions;
+    if (ratio >= 0.85) return 3;
+    if (ratio >= 0.55) return 2;
+    return 1;
+  }
+
   // src/pirateName.ts
   var DEFAULT_PIRATE_NAME = "Josefine";
   var activePirateName = DEFAULT_PIRATE_NAME;
@@ -73,6 +238,194 @@
     }
     const poss = getPiratePossessive(n);
     return text.replace(/JOSEFINES/g, poss.toUpperCase()).replace(/JOSEFINE/g, n.toUpperCase()).replace(/Josefines/g, poss).replace(/Josefine/g, n);
+  }
+
+  // src/messageBottle.ts
+  var RIDDLE_INTROS = [
+    {
+      title: "Geheimes Zahlen-R\xE4tsel!",
+      text: "Koko fischt eine glitzernde Flaschenpost aus den Wellen! Auf dem Pergament steht ein kleines Piraten-R\xE4tsel f\xFCr Josefine:"
+    },
+    {
+      title: "K\xE4pt\u2019n Goldbarts Zettel!",
+      text: "Josefine zieht vorsichtig den Korken heraus. Darin steckt eine funkelnde Rechen-Aufgabe mit Gold-Belohnung:"
+    },
+    {
+      title: "Flaschenpost vom Riff!",
+      text: "\u201EKr\xE4chz! Eine Schatz-Nachricht!\u201C, ruft Koko aufgeregt. L\xF6se das geheime Einmaleins-R\xE4tsel f\xFCr extra Goldm\xFCnzen:"
+    },
+    {
+      title: "R\xE4tsel der Meeres-Schildkr\xF6te!",
+      text: "Eine alte Glasflasche treibt vorbei! Auf dem gerollten Papier wartet eine knifflige Piraten-Frage auf Josefine und Koko:"
+    }
+  ];
+  var TREASURE_FINDS = [
+    {
+      title: "Versunkener M\xFCnzbeutel!",
+      text: "An der roten Schnur der Flaschenpost hing ein kleiner Samtbeutel! Koko zupft ihn geschickt auf und lauter blanke Goldm\xFCnzen kullern \xFCber das Deck \u2013 was f\xFCr ein Gl\xFCcksfund f\xFCr Josefine!"
+    },
+    {
+      title: "Gru\xDF vom alten Kapit\xE4n!",
+      text: "\u201EAhoi, tapfere Crew!\u201C, steht auf dem Pergament. \u201EWer diese Flasche findet, darf meinen geheimen Proviant-Schatz behalten!\u201C Darunter glitzern echte Piraten-Goldm\xFCnzen f\xFCr Josefine und Koko!"
+    },
+    {
+      title: "Kokos Adleraugen!",
+      text: "Koko flattert begeistert im Kreis: \u201EKr\xE4chz, Gold! Gold!\u201C Im Flaschenboden funkelten verborgene Dublonen im Sonnenlicht. Josefine verstaut den gl\xE4nzenden Fund sicher in der Schatztruhe!"
+    },
+    {
+      title: "Dankesch\xF6n aus der Tiefe!",
+      text: "Die kleine Meeresschildkr\xF6te aus der Zehner-Bucht hat Josefine eine geheimnisvolle Flaschenpost geschickt! Zwischen bunten Muscheln liegen funkelnde Goldm\xFCnzen als Dankesch\xF6n."
+    },
+    {
+      title: "Schimmernde Sternen-Flasche!",
+      text: "Als Josefine den Korken \xF6ffnet, duftet es nach Meer und Abenteuer. Auf dem Zettel glitzert eine kleine Schatzkarte \u2013 und direkt im Flaschenhals klemmte ein Stapel goldener M\xFCnzen!"
+    },
+    {
+      title: "Flaschenpost vom Leuchtturm!",
+      text: "Der freundliche Leuchtturmw\xE4rter schickt Josefine und Koko einen fr\xF6hlichen Gru\xDF \xFCber die Wellen: \u201EF\xFCr eure mutige Reise gibt es heute extra R\xFCckenwind und eine Handvoll Goldm\xFCnzen!\u201C"
+    }
+  ];
+  var INITIAL_SPAWN_DELAY_MS = 2200;
+  var POST_COLLECT_COOLDOWN_MS = 35e3;
+  var POST_MISSION_DELAY_MS = 1800;
+  var nextEligibleAtMs = 0;
+  var initialized = false;
+  var collectedCount = 0;
+  var lastKind = null;
+  var sameKindStreak = 0;
+  var lastRiddleIntroIdx = -1;
+  var lastTreasureIdx = -1;
+  function shuffle2(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+  function buildBottleChoices(a, b, answer) {
+    const candidates = /* @__PURE__ */ new Set();
+    const neighborOffsets = [
+      (a - 1) * b,
+      (a + 1) * b,
+      a * Math.max(1, b - 1),
+      a * (b + 1),
+      answer + b,
+      answer - b,
+      answer + 2,
+      answer - 2,
+      answer + 5,
+      answer - 5,
+      answer + 10,
+      answer - 10
+    ];
+    for (const val of shuffle2(neighborOffsets)) {
+      if (val > 0 && val !== answer && Number.isInteger(val)) {
+        candidates.add(val);
+      }
+      if (candidates.size >= 3) break;
+    }
+    let offset = 3;
+    while (candidates.size < 3) {
+      const cand = answer + offset;
+      if (cand > 0 && cand !== answer) {
+        candidates.add(cand);
+      }
+      offset = offset > 0 ? -offset : -offset + 1;
+    }
+    return shuffle2([answer, ...Array.from(candidates).slice(0, 3)]);
+  }
+  function getUnlockedFactors(unlockedLevel) {
+    const maxUnlocked = Math.max(1, Math.floor(unlockedLevel));
+    if (maxUnlocked >= 10) {
+      return [2, 3, 4, 5, 6, 7, 8, 9, 10];
+    }
+    const factors = [];
+    for (const lvl of LEVELS) {
+      if (lvl.id <= maxUnlocked && lvl.factor !== null) {
+        factors.push(lvl.factor);
+      }
+    }
+    return factors.length > 0 ? factors : [10];
+  }
+  function pickNonRepeatingIndex(length, lastIdx) {
+    if (length <= 1) return 0;
+    let idx = Math.floor(Math.random() * length);
+    if (idx === lastIdx) {
+      idx = (idx + 1 + Math.floor(Math.random() * (length - 1))) % length;
+    }
+    return idx;
+  }
+  function getBottleRemainingCooldownMs(now = Date.now()) {
+    if (!initialized) {
+      initialized = true;
+      nextEligibleAtMs = now + INITIAL_SPAWN_DELAY_MS;
+    }
+    return Math.max(0, nextEligibleAtMs - now);
+  }
+  function markBottleCollected(now = Date.now()) {
+    initialized = true;
+    collectedCount += 1;
+    nextEligibleAtMs = now + POST_COLLECT_COOLDOWN_MS;
+  }
+  function notifyMissionCompletedForBottle(now = Date.now()) {
+    initialized = true;
+    nextEligibleAtMs = Math.min(nextEligibleAtMs, now + POST_MISSION_DELAY_MS);
+  }
+  function getBottlesCollectedCount() {
+    return collectedCount;
+  }
+  function createBottleEncounter(unlockedLevel, forcedKind) {
+    let kind;
+    if (forcedKind) {
+      kind = forcedKind;
+    } else if (lastKind === null) {
+      kind = Math.random() < 0.6 ? "riddle" : "treasure";
+    } else if (sameKindStreak >= 2) {
+      kind = lastKind === "riddle" ? "treasure" : "riddle";
+    } else {
+      kind = Math.random() < 0.68 ? lastKind === "riddle" ? "treasure" : "riddle" : lastKind;
+    }
+    if (kind === lastKind) {
+      sameKindStreak += 1;
+    } else {
+      lastKind = kind;
+      sameKindStreak = 1;
+    }
+    if (kind === "riddle") {
+      const factors = getUnlockedFactors(unlockedLevel);
+      const b = factors[Math.floor(Math.random() * factors.length)];
+      const a = 2 + Math.floor(Math.random() * 9);
+      const answer = a * b;
+      const choices = buildBottleChoices(a, b, answer);
+      const introIdx = pickNonRepeatingIndex(RIDDLE_INTROS.length, lastRiddleIntroIdx);
+      lastRiddleIntroIdx = introIdx;
+      const intro = RIDDLE_INTROS[introIdx];
+      const rewardOptions2 = [15, 20, 25];
+      const rewardCoins2 = rewardOptions2[Math.floor(Math.random() * rewardOptions2.length)];
+      return {
+        kind: "riddle",
+        title: intro.title,
+        introText: formatPirateText(intro.text),
+        a,
+        b,
+        answer,
+        choices,
+        rewardCoins: rewardCoins2,
+        consolationCoins: 5
+      };
+    }
+    const treasureIdx = pickNonRepeatingIndex(TREASURE_FINDS.length, lastTreasureIdx);
+    lastTreasureIdx = treasureIdx;
+    const find = TREASURE_FINDS[treasureIdx];
+    const rewardOptions = [10, 12, 15, 18, 20];
+    const rewardCoins = rewardOptions[Math.floor(Math.random() * rewardOptions.length)];
+    return {
+      kind: "treasure",
+      title: find.title,
+      storyText: formatPirateText(find.text),
+      rewardCoins
+    };
   }
 
   // src/story.ts
@@ -1211,6 +1564,21 @@
       if (nextLevelId <= 1) return true;
       return this.save.purchasedCargo.includes(nextLevelId);
     }
+    formatTodayGerman() {
+      const d = /* @__PURE__ */ new Date();
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      return `${dd}.${mm}.${yyyy}`;
+    }
+    stampEarnedDate(key) {
+      if (!this.save.earnedDates) {
+        this.save.earnedDates = {};
+      }
+      if (!this.save.earnedDates[key]) {
+        this.save.earnedDates[key] = this.formatTodayGerman();
+      }
+    }
     markLevelCompleted(levelId, starsEarned, mode = "choice") {
       if (mode === "bonus") {
         return;
@@ -1219,15 +1587,24 @@
         this.save.completedLevels.push(levelId);
         this.save.completedLevels.sort((a, b) => a - b);
       }
+      this.stampEarnedDate(`chapter_${levelId}`);
+      if (levelId === 11) {
+        this.stampEarnedDate("badge_finale");
+      }
       const prevStars = this.save.stars[levelId] ?? 0;
       if (starsEarned > prevStars) {
         this.save.stars[levelId] = starsEarned;
+      }
+      const totalStars = Object.values(this.save.stars).reduce((a, b) => a + b, 0);
+      if (totalStars >= 15) {
+        this.stampEarnedDate("badge_stars");
       }
       if (mode === "lock") {
         if (!this.save.lockCompletedLevels.includes(levelId)) {
           this.save.lockCompletedLevels.push(levelId);
           this.save.lockCompletedLevels.sort((a, b) => a - b);
         }
+        this.stampEarnedDate("badge_lock");
         const prevLockStars = this.save.lockStars[levelId] ?? 0;
         if (starsEarned > prevLockStars) {
           this.save.lockStars[levelId] = starsEarned;
@@ -1238,12 +1615,14 @@
           this.save.cannonCompletedLevels.push(levelId);
           this.save.cannonCompletedLevels.sort((a, b) => a - b);
         }
+        this.stampEarnedDate("badge_cannon");
         const prevCannonStars = this.save.cannonStars[levelId] ?? 0;
         if (starsEarned > prevCannonStars) {
           this.save.cannonStars[levelId] = starsEarned;
         }
       }
       this.recomputeUnlockedLevel();
+      notifyMissionCompletedForBottle();
       this.syncSnapshotMeta();
       persistSaveData(this.save);
     }
@@ -1252,6 +1631,7 @@
         this.save.bonusCompletedLevels.push(levelId);
         this.save.bonusCompletedLevels.sort((a, b) => a - b);
       }
+      this.stampEarnedDate("badge_bonus");
       const cleanSec = Math.max(1, Math.round(elapsedSec));
       const prevBest = this.save.bonusBestTimes[levelId];
       const isNewRecord = prevBest === void 0 || cleanSec < prevBest;
@@ -1267,9 +1647,26 @@
           newlyUnlockedReward = true;
         }
       }
+      notifyMissionCompletedForBottle();
       this.syncSnapshotMeta();
       persistSaveData(this.save);
       return { newlyUnlockedReward, isNewRecord };
+    }
+    recordBottleCollected() {
+      const prev = Number.isFinite(this.save.bottlesCollected) ? this.save.bottlesCollected : 0;
+      this.save.bottlesCollected = prev + 1;
+      this.stampEarnedDate("badge_bottle");
+      this.syncSnapshotMeta();
+      persistSaveData(this.save);
+    }
+    addBonusCoins(amount) {
+      const clean = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+      if (clean > 0) {
+        this.save.totalCoins += clean;
+        this.syncSnapshotMeta();
+        persistSaveData(this.save);
+      }
+      return this.save.totalCoins;
     }
     recomputeUnlockedLevel() {
       let unlocked = 1;
@@ -2342,7 +2739,9 @@
     sfxMuted: false,
     ttsEnabled: false,
     ownedCosmetics: [],
-    equippedCosmetics: {}
+    equippedCosmetics: {},
+    bottlesCollected: 0,
+    earnedDates: {}
   };
   var profilesBundle = {
     schemaVersion: 1,
@@ -2521,6 +2920,16 @@
         }
       }
     }
+    const bottlesRaw = Number(obj.bottlesCollected);
+    const bottlesCollected = Number.isFinite(bottlesRaw) && bottlesRaw >= 0 ? Math.floor(bottlesRaw) : 0;
+    const earnedDates = {};
+    if (obj.earnedDates && typeof obj.earnedDates === "object") {
+      for (const [k, v] of Object.entries(obj.earnedDates)) {
+        if (typeof k === "string" && k.length <= 32 && typeof v === "string" && v.length <= 24) {
+          earnedDates[k] = v;
+        }
+      }
+    }
     const legacyMuted = Boolean(obj.muted);
     const musicMuted = typeof obj.musicMuted === "boolean" ? obj.musicMuted : legacyMuted;
     const sfxMuted = typeof obj.sfxMuted === "boolean" ? obj.sfxMuted : legacyMuted;
@@ -2545,7 +2954,9 @@
       sfxMuted,
       ttsEnabled,
       ownedCosmetics: Array.from(ownedSet),
-      equippedCosmetics
+      equippedCosmetics,
+      bottlesCollected,
+      earnedDates
     };
   }
   function readLocalKey(key) {
@@ -3864,6 +4275,7 @@
       this.load.image("star_badge", "assets/sprites/star_badge.png");
       this.load.image("lock_icon", "assets/sprites/lock_icon.png");
       this.load.image("map_island", "assets/sprites/map_island.png");
+      this.load.image("message_bottle", "assets/sprites/message_bottle.png");
       this.load.spritesheet("cargo_items", "assets/sprites/cargo_items_4x4.png", {
         frameWidth: 512,
         frameHeight: 512
@@ -3972,177 +4384,1494 @@
   // src/scenes/MapScene.ts
   var import_phaser4 = __toESM(require_phaser(), 1);
 
-  // src/levels.ts
-  var MAX_LEVEL = 11;
-  var LEVELS = [
-    { id: 1, factor: 10, title: "10er-Reihe", subtitle: "1 \xD7 10 bis 10 \xD7 10", islandName: "Zehner-Bucht" },
-    { id: 2, factor: 5, title: "5er-Reihe", subtitle: "1 \xD7 5 bis 10 \xD7 5", islandName: "F\xFCnfer-Riff" },
-    { id: 3, factor: 2, title: "2er-Reihe", subtitle: "1 \xD7 2 bis 10 \xD7 2", islandName: "Zweier-Lagune" },
-    { id: 4, factor: 3, title: "3er-Reihe", subtitle: "1 \xD7 3 bis 10 \xD7 3", islandName: "Dreier-Insel" },
-    { id: 5, factor: 4, title: "4er-Reihe", subtitle: "1 \xD7 4 bis 10 \xD7 4", islandName: "Vierer-Kap" },
-    { id: 6, factor: 6, title: "6er-Reihe", subtitle: "1 \xD7 6 bis 10 \xD7 6", islandName: "Sechser-Atoll" },
-    { id: 7, factor: 7, title: "7er-Reihe", subtitle: "1 \xD7 7 bis 10 \xD7 7", islandName: "Siebener-K\xFCste" },
-    { id: 8, factor: 8, title: "8er-Reihe", subtitle: "1 \xD7 8 bis 10 \xD7 8", islandName: "Achter-Hafen" },
-    { id: 9, factor: 9, title: "9er-Reihe", subtitle: "1 \xD7 9 bis 10 \xD7 9", islandName: "Neuner-Felsen" },
-    { id: 10, factor: null, title: "Schatz-Finale", subtitle: "Gemischte Aufgaben", islandName: "Goldschatz-Insel" },
-    { id: 11, factor: null, title: "Gro\xDFes Finale", subtitle: "Alle Reihen (1er\u201310er)", islandName: "Kronenschatz-Insel" }
-  ];
-  var PRAISE_MESSAGES = [
-    "Super gemacht!",
-    "Volltreffer!",
-    "Richtig, Kapit\xE4nin!",
-    "Klasse gel\xF6st!",
-    "Prima!",
-    "Stark gerechnet!",
-    "Genau richtig!"
-  ];
-  var ENCOURAGE_MESSAGES = [
-    "Knapp daneben! Noch +2 M\xFCnzen m\xF6glich!",
-    "Fast! Versuch es noch mal (+2 M\xFCnzen)!",
-    "Hoppla! Schau noch mal hin (+2 M\xFCnzen)!"
-  ];
-  function getQuestionCoins(mode, mistakes) {
-    if (mistakes >= 2) return 0;
-    if (mistakes === 1) return 2;
-    return mode === "lock" || mode === "cannon" ? 5 : 4;
+  // src/certificates.ts
+  function formatTodayGerman() {
+    const d = /* @__PURE__ */ new Date();
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
   }
-  function getCompletionBonusCoins(mode, stars, levelId) {
-    const finaleExtra = levelId === MAX_LEVEL ? 15 : 0;
-    if (mode === "lock" || mode === "cannon") {
-      return (stars === 3 ? 15 : stars === 2 ? 10 : 5) + finaleExtra;
-    }
-    if (mode === "bonus") {
-      return (stars === 3 ? 12 : stars === 2 ? 8 : 4) + finaleExtra;
-    }
-    return (stars === 3 ? 10 : stars === 2 ? 6 : 4) + finaleExtra;
+  function getDateFor(save, id) {
+    const stored = save.earnedDates?.[id];
+    return stored && stored.trim().length > 0 ? stored : formatTodayGerman();
   }
-  function shuffle(arr) {
-    const copy = [...arr];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
+  var CHAPTER_HONORS = {
+    1: {
+      honorTitle: "Seefahrerin der Zehner-Bucht",
+      dedication: "hat die 10er-Reihe in der Zehner-Bucht gemeistert und die kleine Meeresschildkr\xF6te mutig gerettet!",
+      sealText: "10er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    2: {
+      honorTitle: "Sturmbezwingerin vom F\xFCnfer-Riff",
+      dedication: "hat die 5er-Reihe am F\xFCnfer-Riff geknackt und gemeinsam mit Oktopus Oskar die Schatzkisten geborgen!",
+      sealText: "5er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    3: {
+      honorTitle: "Kompass-Retterin der Zweier-Lagune",
+      dedication: "hat die 2er-Reihe in der Zweier-Lagune gemeistert und den Kompass vom frechen \xC4ffchen Bongo zur\xFCckgeholt!",
+      sealText: "2er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    4: {
+      honorTitle: "Leuchtturm-W\xE4chterin der Dreier-Insel",
+      dedication: "hat die 3er-Reihe auf der Dreier-Insel gel\xF6st und das goldene Leuchtfeuer \xFCber dem Meer entz\xFCndet!",
+      sealText: "3er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    5: {
+      honorTitle: "Wettrennen-Siegerin vom Vierer-Kap",
+      dedication: "hat die 4er-Reihe am Vierer-Kap bezwungen und das gro\xDFe Nebel-Wettrennen gegen K\xE4pt\u2019n Krabbelbart gewonnen!",
+      sealText: "4er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    6: {
+      honorTitle: "Kristall-Entdeckerin vom Sechser-Atoll",
+      dedication: "hat die 6er-Reihe im Sechser-Atoll bravour\xF6s gel\xF6st und die leuchtende Kristallh\xF6hle erkundet!",
+      sealText: "6er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    7: {
+      honorTitle: "Tempel-Forscherin der Siebener-K\xFCste",
+      dedication: "hat die 7er-Reihe an der Siebener-K\xFCste gemeistert und das alte Steintor des Dschungeltempels ge\xF6ffnet!",
+      sealText: "7er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    8: {
+      honorTitle: "Delfin-Retterin vom Achter-Hafen",
+      dedication: "hat die 8er-Reihe im Achter-Hafen sicher gerechnet und den kleinen Delfin aus dem Netz befreit!",
+      sealText: "8er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    9: {
+      honorTitle: "Runen-Meisterin am Neuner-Felsen",
+      dedication: "hat die 9er-Reihe am Neuner-Felsen bei Blitz und Donner gel\xF6st und alle goldenen Runen erweckt!",
+      sealText: "9er",
+      spritePath: "assets/sprites/map_island.png"
+    },
+    10: {
+      honorTitle: "Heldin der Goldschatz-Insel",
+      dedication: "hat das Schatz-Finale auf der Goldschatz-Insel bestanden und die legend\xE4re Regenbogen-Schatztruhe ge\xF6ffnet!",
+      sealText: "SCHATZ",
+      spritePath: "assets/sprites/treasure_island.png"
+    },
+    11: {
+      honorTitle: "Legende der Kronenschatz-Insel",
+      dedication: "hat im Gro\xDFen Finale alle Einmaleins-Reihen von 1er bis 10er gemeistert und die Krone der sieben Meere errungen!",
+      sealText: "KRONE",
+      spritePath: "assets/sprites/treasure_chest_states_2x1.png",
+      spriteHalf: "right"
     }
-    return copy;
-  }
-  function buildChoices(a, b, answer) {
-    const candidates = /* @__PURE__ */ new Set();
-    const neighborOffsets = [
-      (a - 1) * b,
-      (a + 1) * b,
-      a * Math.max(1, b - 1),
-      a * (b + 1),
-      answer + 2,
-      answer - 2,
-      answer + 5,
-      answer - 5,
-      answer + 10,
-      answer - 10,
-      answer + 1,
-      answer - 1
-    ];
-    for (const val of shuffle(neighborOffsets)) {
-      if (val > 0 && val !== answer && Number.isInteger(val)) {
-        candidates.add(val);
+  };
+  var CHAPTER_CERTIFICATES = LEVELS.map((lvl) => {
+    const honor = CHAPTER_HONORS[lvl.id];
+    const isFinale = lvl.id === 11;
+    return {
+      id: `chapter_${lvl.id}`,
+      kind: "chapter",
+      levelId: lvl.id,
+      badgeLabel: isFinale ? "Kapitel 11 \xB7 Finale" : `Kapitel ${lvl.id}`,
+      title: lvl.title,
+      subtitle: lvl.islandName,
+      honorTitle: honor.honorTitle,
+      dedicationTemplate: honor.dedication,
+      lockedHint: `Schlie\xDFe Kapitel ${lvl.id} (${lvl.title}) auf der Schatzkarte ab.`,
+      spritePath: honor.spritePath,
+      spriteHalf: honor.spriteHalf,
+      theme: isFinale ? "finale" : "parchment",
+      downloadFilename: `piraten-urkunde-kapitel-${lvl.id}.png`,
+      evaluate: (save) => {
+        const unlocked = save.completedLevels.includes(lvl.id) || (save.stars[lvl.id] ?? 0) > 0;
+        const stars = Math.max(
+          unlocked ? 1 : 0,
+          save.stars[lvl.id] ?? 0,
+          save.lockStars[lvl.id] ?? 0,
+          save.cannonStars[lvl.id] ?? 0
+        );
+        const extraBadges = [];
+        if (save.lockCompletedLevels.includes(lvl.id)) extraBadges.push("Zahlenschloss \u2713");
+        if (save.cannonCompletedLevels.includes(lvl.id)) extraBadges.push("Kanone \u2713");
+        if (save.bonusCompletedLevels.includes(lvl.id)) extraBadges.push("Bonus-Insel \u2713");
+        const milestoneText = unlocked ? `${stars} von 3 Sternen${extraBadges.length > 0 ? ` \xB7 ${extraBadges.join(" \xB7 ")}` : ""}` : `Noch gesperrt \xB7 ${lvl.subtitle}`;
+        return {
+          unlocked,
+          stars: unlocked ? stars : 0,
+          milestoneText,
+          extraBadges,
+          sealText: honor.sealText,
+          earnedDate: getDateFor(save, `chapter_${lvl.id}`)
+        };
       }
-      if (candidates.size >= 3) break;
-    }
-    let fallbackOffset = 3;
-    while (candidates.size < 3) {
-      const cand = answer + fallbackOffset;
-      if (cand > 0 && cand !== answer) {
-        candidates.add(cand);
+    };
+  });
+  var SPECIAL_BADGES = [
+    {
+      id: "badge_finale",
+      kind: "badge",
+      badgeLabel: "Gro\xDFes Finale",
+      title: "Kronenschatz-Legende",
+      subtitle: "Kapitel 11 Abzeichen",
+      honorTitle: "Gro\xDFkapit\xE4nin des Kronenschatzes",
+      dedicationTemplate: "hat alle 11 Kapitel bezwungen und den sagenhaften Goldenen Kronenschatz der sieben Meere gehoben!",
+      lockedHint: "Meistere Kapitel 11 auf der Kronenschatz-Insel.",
+      spritePath: "assets/sprites/treasure_chest_states_2x1.png",
+      spriteHalf: "right",
+      theme: "finale",
+      downloadFilename: "piraten-abzeichen-kronenschatz-legende.png",
+      evaluate: (save) => {
+        const unlocked = save.completedLevels.includes(11) || (save.stars[11] ?? 0) > 0;
+        const stars = Math.max(unlocked ? 1 : 0, save.stars[11] ?? 0);
+        return {
+          unlocked,
+          stars: unlocked ? stars : 0,
+          milestoneText: unlocked ? `Alle 11 Kapitel & Gro\xDFes Finale gemeistert (${stars}/3 \u2605)` : `${save.completedLevels.length} / 11 Kapitel abgeschlossen`,
+          extraBadges: unlocked ? ["Kronenschatz", "1er\u201310er Reihen"] : [],
+          sealText: "LEGENDE",
+          earnedDate: getDateFor(save, "badge_finale")
+        };
       }
-      fallbackOffset = fallbackOffset > 0 ? -fallbackOffset : -fallbackOffset + 1;
+    },
+    {
+      id: "badge_bonus",
+      kind: "badge",
+      badgeLabel: "Zeit-Abenteuer",
+      title: "Bonus-Insel-Meister",
+      subtitle: "Schnellrechner-Abzeichen",
+      honorTitle: "Blitzschnelle Bonus-Insel-Meisterin",
+      dedicationTemplate: "hat mutig gegen die Sanduhr gerechnet und geheime Sch\xE4tze auf der Bonus-Insel erobert!",
+      lockedHint: "Meistere mindestens eine Bonus-Insel auf Zeit.",
+      spritePath: "assets/sprites/treasure_island.png",
+      theme: "bonus",
+      downloadFilename: "piraten-abzeichen-bonus-insel-meister.png",
+      evaluate: (save) => {
+        const count = save.bonusCompletedLevels.length;
+        const unlocked = count >= 1;
+        return {
+          unlocked,
+          milestoneText: unlocked ? `${count} / 11 Bonus-Inseln auf Zeit gemeistert` : "0 / 11 Bonus-Inseln gemeistert",
+          extraBadges: count >= 11 ? ["Alle 11 Bonus-Inseln!"] : count >= 5 ? ["Tempo-Profi"] : [],
+          sealText: `${Math.max(1, count)}/11`,
+          earnedDate: getDateFor(save, "badge_bonus")
+        };
+      }
+    },
+    {
+      id: "badge_cannon",
+      kind: "badge",
+      badgeLabel: "Sturm-Fahrt",
+      title: "Sturm-Kanonen-Kapit\xE4n",
+      subtitle: "Kanonen-Fahrt Abzeichen",
+      honorTitle: "Treffsichere Sturm-Kanonen-Kapit\xE4nin",
+      dedicationTemplate: "hat im tobenden Piraten-Sturm die richtigen Zahlen-Ziele anvisiert und zielsicher getroffen!",
+      lockedHint: "Gewinne mindestens eine Kanonen-Fahrt im Sturm.",
+      spritePath: "assets/sprites/pirate_ship.png",
+      theme: "cannon",
+      downloadFilename: "piraten-abzeichen-sturm-kanonen-kapitaen.png",
+      evaluate: (save) => {
+        const count = save.cannonCompletedLevels.length;
+        const unlocked = count >= 1;
+        return {
+          unlocked,
+          milestoneText: unlocked ? `${count} / 11 Kanonen-Fahrten im Sturm gewonnen` : "0 / 11 Kanonen-Fahrten gewonnen",
+          extraBadges: count >= 11 ? ["Sturm-Legende!"] : count >= 5 ? ["Meister-Sch\xFCtzin"] : [],
+          sealText: "STURM",
+          earnedDate: getDateFor(save, "badge_cannon")
+        };
+      }
+    },
+    {
+      id: "badge_bottle",
+      kind: "badge",
+      badgeLabel: "Geheimfund",
+      title: "Flaschenpost-Entdecker",
+      subtitle: "Schatzsuche auf See",
+      honorTitle: "Adler\xE4ugige Flaschenpost-Entdeckerin",
+      dedicationTemplate: "hat mit Kokos Hilfe eine glitzernde geheime Flaschenpost aus den weiten Wellen gefischt!",
+      lockedHint: "Fische eine geheime Flaschenpost aus dem Meer auf der Schatzkarte.",
+      spritePath: "assets/sprites/message_bottle.png",
+      theme: "bottle",
+      downloadFilename: "piraten-abzeichen-flaschenpost-entdecker.png",
+      evaluate: (save) => {
+        const count = Math.max(save.bottlesCollected ?? 0, getBottlesCollectedCount());
+        const unlocked = count >= 1;
+        return {
+          unlocked,
+          milestoneText: unlocked ? `${count} geheime ${count === 1 ? "Flaschenpost" : "Flaschenposten"} entdeckt` : "Noch keine Flaschenpost entdeckt",
+          extraBadges: count >= 5 ? ["Meeres-Sp\xFCrnase"] : [],
+          sealText: "FUND",
+          earnedDate: getDateFor(save, "badge_bottle")
+        };
+      }
+    },
+    {
+      id: "badge_lock",
+      kind: "badge",
+      badgeLabel: "Zahlen-Knacker",
+      title: "Zahlenschloss-Profi",
+      subtitle: "Freies Kopfrechnen",
+      honorTitle: "Meisterhafte Zahlenschloss-Knackerin",
+      dedicationTemplate: "hat ein schweres Piraten-Zahlenschloss ganz ohne Antwort-Auswahl im Kopf geknackt!",
+      lockedHint: "Knacke mindestens ein Zahlenschloss mit der Zifferntastatur.",
+      spritePath: "assets/sprites/lock_icon.png",
+      theme: "lock",
+      downloadFilename: "piraten-abzeichen-zahlenschloss-profi.png",
+      evaluate: (save) => {
+        const count = save.lockCompletedLevels.length;
+        const unlocked = count >= 1;
+        return {
+          unlocked,
+          milestoneText: unlocked ? `${count} / 11 Zahlenschl\xF6sser geknackt` : "0 / 11 Zahlenschl\xF6sser geknackt",
+          extraBadges: count >= 11 ? ["Alle 11 Schl\xF6sser!"] : count >= 5 ? ["Kopfrechen-Ass"] : [],
+          sealText: "PROFI",
+          earnedDate: getDateFor(save, "badge_lock")
+        };
+      }
+    },
+    {
+      id: "badge_stars",
+      kind: "badge",
+      badgeLabel: "Sternen-Schatz",
+      title: "Schatzmeister der Sterne",
+      subtitle: "15+ Sterne gesammelt",
+      honorTitle: "Strahlende Schatzmeisterin der Sterne",
+      dedicationTemplate: "hat \xFCber die sieben Meere hinweg besonders viele goldene Piraten-Sterne gesammelt!",
+      lockedHint: "Sammle mindestens 15 Sterne auf deinen Insel-Abenteuern.",
+      spritePath: "assets/sprites/star_badge.png",
+      theme: "stars",
+      downloadFilename: "piraten-abzeichen-schatzmeister-sterne.png",
+      evaluate: (save) => {
+        const totalStars = Object.values(save.stars).reduce((sum, s) => sum + s, 0);
+        const unlocked = totalStars >= 15;
+        return {
+          unlocked,
+          stars: totalStars >= 33 ? 3 : totalStars >= 24 ? 2 : unlocked ? 1 : 0,
+          milestoneText: `${totalStars} / 33 Sterne gesammelt`,
+          extraBadges: totalStars >= 33 ? ["Alle 33 Sterne!"] : [],
+          sealText: `${totalStars}\u2605`,
+          earnedDate: getDateFor(save, "badge_stars")
+        };
+      }
     }
-    return shuffle([answer, ...Array.from(candidates).slice(0, 3)]);
+  ];
+  var ALL_CERTIFICATES = [
+    ...CHAPTER_CERTIFICATES,
+    ...SPECIAL_BADGES
+  ];
+  function getDedicationText(cert) {
+    return formatPirateText(cert.dedicationTemplate);
   }
-  function generateQuestionsForLevel(level) {
-    const pairs = [];
-    if (level.factor !== null) {
-      const multipliers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      for (const m of multipliers) {
-        pairs.push([m, level.factor]);
+  function getUnlockedCertificateCount(save) {
+    let unlocked = 0;
+    for (const cert of ALL_CERTIFICATES) {
+      if (cert.evaluate(save).unlocked) {
+        unlocked += 1;
       }
-    } else if (level.id === MAX_LEVEL) {
-      const tables = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      const multipliers = shuffle([2, 3, 4, 5, 6, 7, 8, 9, 10, 1]);
-      for (let i = 0; i < tables.length; i++) {
-        const f = tables[i];
-        const m = f === 1 ? Math.max(2, multipliers[i]) : multipliers[i];
-        pairs.push([m, f]);
+    }
+    return { unlocked, total: ALL_CERTIFICATES.length };
+  }
+
+  // src/certificateRenderer.ts
+  var CERT_WIDTH = 1400;
+  var CERT_HEIGHT = 980;
+  var imageCache = /* @__PURE__ */ new Map();
+  function loadSpriteImage(src) {
+    const existing = imageCache.get(src);
+    if (existing) return existing;
+    const p = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    imageCache.set(src, p);
+    return p;
+  }
+  var THEME_PALETTES = {
+    parchment: {
+      bannerTop: "#f59e0b",
+      bannerBottom: "#b45309",
+      bannerBorder: "#451a03",
+      bannerText: "#fef08a",
+      accent: "#b45309",
+      sealOuter: "#b91c1c",
+      sealInner: "#dc2626",
+      sealText: "#fef08a",
+      pillBg: "#fef3c7",
+      pillBorder: "#d97706",
+      pillText: "#78350f",
+      paperTop: "#fffdf2",
+      paperMid: "#fef7dc",
+      paperBot: "#f6e4b5",
+      headerTag: "SCHATZKARTEN-URKUNDE"
+    },
+    finale: {
+      bannerTop: "#eab308",
+      bannerBottom: "#a16207",
+      bannerBorder: "#422006",
+      bannerText: "#ffffff",
+      accent: "#92400e",
+      sealOuter: "#991b1b",
+      sealInner: "#e11d48",
+      sealText: "#fef08a",
+      pillBg: "#fef9c3",
+      pillBorder: "#ca8a04",
+      pillText: "#713f12",
+      paperTop: "#fffef5",
+      paperMid: "#fef3c7",
+      paperBot: "#fde68a",
+      headerTag: "GOLDENE FINALE-URKUNDE"
+    },
+    bonus: {
+      bannerTop: "#9333ea",
+      bannerBottom: "#6b21a8",
+      bannerBorder: "#3b0764",
+      bannerText: "#fef08a",
+      accent: "#7e22ce",
+      sealOuter: "#7e22ce",
+      sealInner: "#a855f7",
+      sealText: "#fef08a",
+      pillBg: "#f3e8ff",
+      pillBorder: "#9333ea",
+      pillText: "#581c87",
+      paperTop: "#fffdf7",
+      paperMid: "#faf5ff",
+      paperBot: "#f3e8ff",
+      headerTag: "PIRATEN-ABZEICHEN"
+    },
+    cannon: {
+      bannerTop: "#334155",
+      bannerBottom: "#0f172a",
+      bannerBorder: "#020617",
+      bannerText: "#fef08a",
+      accent: "#1e293b",
+      sealOuter: "#b45309",
+      sealInner: "#d97706",
+      sealText: "#fffbeb",
+      pillBg: "#f1f5f9",
+      pillBorder: "#475569",
+      pillText: "#1e293b",
+      paperTop: "#fffdf5",
+      paperMid: "#fef6e0",
+      paperBot: "#f3e3bd",
+      headerTag: "PIRATEN-ABZEICHEN"
+    },
+    bottle: {
+      bannerTop: "#0284c7",
+      bannerBottom: "#0e7490",
+      bannerBorder: "#164e63",
+      bannerText: "#fef08a",
+      accent: "#0e7490",
+      sealOuter: "#0369a1",
+      sealInner: "#0284c7",
+      sealText: "#fef08a",
+      pillBg: "#e0f2fe",
+      pillBorder: "#0284c7",
+      pillText: "#0c4a6e",
+      paperTop: "#fffdf6",
+      paperMid: "#f4f9fa",
+      paperBot: "#e5f1f5",
+      headerTag: "PIRATEN-ABZEICHEN"
+    },
+    lock: {
+      bannerTop: "#0f766e",
+      bannerBottom: "#115e59",
+      bannerBorder: "#134e4a",
+      bannerText: "#fef08a",
+      accent: "#0f766e",
+      sealOuter: "#0f766e",
+      sealInner: "#14b8a6",
+      sealText: "#fef08a",
+      pillBg: "#ccfbf1",
+      pillBorder: "#0d9488",
+      pillText: "#115e59",
+      paperTop: "#fffdf6",
+      paperMid: "#f4faf7",
+      paperBot: "#e3f3ec",
+      headerTag: "PIRATEN-ABZEICHEN"
+    },
+    stars: {
+      bannerTop: "#d97706",
+      bannerBottom: "#92400e",
+      bannerBorder: "#451a03",
+      bannerText: "#fef08a",
+      accent: "#b45309",
+      sealOuter: "#b45309",
+      sealInner: "#f59e0b",
+      sealText: "#451a03",
+      pillBg: "#fef3c7",
+      pillBorder: "#f59e0b",
+      pillText: "#78350f",
+      paperTop: "#fffdf2",
+      paperMid: "#fef6d8",
+      paperBot: "#f9e3a8",
+      headerTag: "PIRATEN-ABZEICHEN"
+    }
+  };
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+  function drawStar(ctx, cx, cy, outerR, innerR, filled) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = -Math.PI / 2 + i * Math.PI / 5;
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = filled ? "#fbbf24" : "#e5d5b0";
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = filled ? "#78350f" : "#a8926a";
+    ctx.stroke();
+  }
+  function drawCompassWatermark(ctx, cx, cy, r) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = "rgba(180, 120, 40, 0.11)";
+    ctx.fillStyle = "rgba(180, 120, 40, 0.08)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const len = i % 2 === 0 ? r * 1.08 : r * 0.72;
+      const spread = i % 2 === 0 ? 0.16 : 0.12;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(angle - spread) * r * 0.24, Math.sin(angle - spread) * r * 0.24);
+      ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len);
+      ctx.lineTo(Math.cos(angle + spread) * r * 0.24, Math.sin(angle + spread) * r * 0.24);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawCornerOrnament(ctx, x, y, sx, sy) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx, sy);
+    ctx.fillStyle = "#d97706";
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(66, 0);
+    ctx.moveTo(0, 22);
+    ctx.lineTo(0, 66);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawWaxSeal(ctx, cx, cy, palette, sealText) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.08);
+    ctx.fillStyle = palette.sealOuter;
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-34, 48);
+    ctx.lineTo(-54, 118);
+    ctx.lineTo(-28, 102);
+    ctx.lineTo(-8, 122);
+    ctx.lineTo(4, 52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(34, 48);
+    ctx.lineTo(54, 118);
+    ctx.lineTo(28, 102);
+    ctx.lineTo(8, 122);
+    ctx.lineTo(-4, 52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    const spikes = 22;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? 74 : 66;
+      const a = i * Math.PI / spikes;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = palette.sealOuter;
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "#451a03";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fillStyle = palette.sealInner;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fef08a";
+    ctx.stroke();
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 47, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = palette.sealText;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = 'bold 11.5px "VarelaRound", sans-serif';
+    ctx.fillText("PIRATEN-SIEGEL", 0, -25);
+    ctx.font = `400 ${sealText.length > 5 ? 19 : 25}px "LilitaOne", "VarelaRound", sans-serif`;
+    ctx.fillText(sealText, 0, 2);
+    ctx.font = 'bold 11px "VarelaRound", sans-serif';
+    ctx.fillText("\u2605 GEPR\xDCFT \u2605", 0, 27);
+    ctx.restore();
+  }
+  function wrapTextLines(ctx, text, maxWidth) {
+    const words = text.split(/\s+/);
+    const lines = [];
+    let current = "";
+    for (const w of words) {
+      const next = current ? `${current} ${w}` : w;
+      if (ctx.measureText(next).width <= maxWidth) {
+        current = next;
+      } else {
+        if (current) lines.push(current);
+        current = w;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+  function drawMedallionImage(ctx, cx, cy, radius, img, bgColor, borderColor, half) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy + 5, radius + 4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(69, 26, 3, 0.22)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = bgColor;
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = borderColor;
+    ctx.stroke();
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius - 5, 0, Math.PI * 2);
+      ctx.clip();
+      const srcX = half === "right" ? img.naturalWidth / 2 : 0;
+      const srcW = half ? img.naturalWidth / 2 : img.naturalWidth;
+      const srcH = img.naturalHeight;
+      const maxDraw = (radius - 10) * 1.92;
+      const scale = Math.min(maxDraw / srcW, maxDraw / srcH);
+      const dw = srcW * scale;
+      const dh = srcH * scale;
+      ctx.drawImage(img, srcX, 0, srcW, srcH, cx - dw / 2, cy - dh / 2, dw, dh);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 5, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#fef08a";
+    ctx.stroke();
+    ctx.restore();
+  }
+  async function renderCertificateToCanvas(canvas, cert, save) {
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+      }
+    }
+    canvas.width = CERT_WIDTH;
+    canvas.height = CERT_HEIGHT;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const status = cert.evaluate(save);
+    const palette = THEME_PALETTES[cert.theme];
+    const pirateName = getPirateName();
+    const dedication = getDedicationText(cert);
+    const [josefineImg, subjectImg] = await Promise.all([
+      loadSpriteImage("assets/sprites/josefine.png"),
+      loadSpriteImage(cert.spritePath)
+    ]);
+    ctx.clearRect(0, 0, CERT_WIDTH, CERT_HEIGHT);
+    const woodGrad = ctx.createLinearGradient(0, 0, 0, CERT_HEIGHT);
+    woodGrad.addColorStop(0, "#78350f");
+    woodGrad.addColorStop(0.5, "#5c280a");
+    woodGrad.addColorStop(1, "#451a03");
+    drawRoundedRect(ctx, 0, 0, CERT_WIDTH, CERT_HEIGHT, 36);
+    ctx.fillStyle = woodGrad;
+    ctx.fill();
+    drawRoundedRect(ctx, 18, 18, CERT_WIDTH - 36, CERT_HEIGHT - 36, 28);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#fbbf24";
+    ctx.stroke();
+    const paperGrad = ctx.createLinearGradient(0, 32, 0, CERT_HEIGHT - 32);
+    paperGrad.addColorStop(0, palette.paperTop);
+    paperGrad.addColorStop(0.55, palette.paperMid);
+    paperGrad.addColorStop(1, palette.paperBot);
+    drawRoundedRect(ctx, 32, 32, CERT_WIDTH - 64, CERT_HEIGHT - 64, 22);
+    ctx.fillStyle = paperGrad;
+    ctx.fill();
+    ctx.save();
+    drawRoundedRect(ctx, 32, 32, CERT_WIDTH - 64, CERT_HEIGHT - 64, 22);
+    ctx.clip();
+    const vig = ctx.createRadialGradient(
+      CERT_WIDTH / 2,
+      CERT_HEIGHT / 2,
+      300,
+      CERT_WIDTH / 2,
+      CERT_HEIGHT / 2,
+      820
+    );
+    vig.addColorStop(0, "rgba(180, 83, 9, 0)");
+    vig.addColorStop(1, "rgba(120, 53, 15, 0.14)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, CERT_WIDTH, CERT_HEIGHT);
+    drawCompassWatermark(ctx, CERT_WIDTH / 2, CERT_HEIGHT / 2 + 24, 230);
+    ctx.restore();
+    drawRoundedRect(ctx, 52, 52, CERT_WIDTH - 104, CERT_HEIGHT - 104, 16);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#b45309";
+    ctx.stroke();
+    drawRoundedRect(ctx, 64, 64, CERT_WIDTH - 128, CERT_HEIGHT - 128, 12);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.48)";
+    ctx.stroke();
+    drawCornerOrnament(ctx, 78, 78, 1, 1);
+    drawCornerOrnament(ctx, CERT_WIDTH - 78, 78, -1, 1);
+    drawCornerOrnament(ctx, 78, CERT_HEIGHT - 78, 1, -1);
+    drawCornerOrnament(ctx, CERT_WIDTH - 78, CERT_HEIGHT - 78, -1, -1);
+    const bannerW = 820;
+    const bannerH = 92;
+    const bannerX = (CERT_WIDTH - bannerW) / 2;
+    const bannerY = 82;
+    ctx.save();
+    ctx.shadowColor = "rgba(69, 26, 3, 0.28)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 6;
+    const bGrad = ctx.createLinearGradient(0, bannerY, 0, bannerY + bannerH);
+    bGrad.addColorStop(0, palette.bannerTop);
+    bGrad.addColorStop(1, palette.bannerBottom);
+    drawRoundedRect(ctx, bannerX, bannerY, bannerW, bannerH, 24);
+    ctx.fillStyle = bGrad;
+    ctx.fill();
+    ctx.restore();
+    drawRoundedRect(ctx, bannerX, bannerY, bannerW, bannerH, 24);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = palette.bannerBorder;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '400 44px "LilitaOne", "VarelaRound", sans-serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = palette.bannerBorder;
+    ctx.strokeText(palette.headerTag, CERT_WIDTH / 2, bannerY + 40);
+    ctx.fillStyle = palette.bannerText;
+    ctx.fillText(palette.headerTag, CERT_WIDTH / 2, bannerY + 40);
+    ctx.font = 'bold 17px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#fffbeb";
+    ctx.fillText("PIRATEN MALREIHE \xB7 DAS EINMALEINS-ABENTEUER", CERT_WIDTH / 2, bannerY + 74);
+    drawMedallionImage(ctx, 214, 430, 108, josefineImg, "#fef3c7", "#78350f");
+    drawMedallionImage(
+      ctx,
+      CERT_WIDTH - 214,
+      430,
+      108,
+      subjectImg,
+      palette.pillBg,
+      palette.bannerBorder,
+      cert.spriteHalf
+    );
+    ctx.font = 'bold 16px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#78350f";
+    ctx.fillText(`${pirateName} & Koko`, 214, 560);
+    ctx.fillText(cert.subtitle, CERT_WIDTH - 214, 560);
+    const cx = CERT_WIDTH / 2;
+    ctx.font = 'bold 24px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#78350f";
+    ctx.fillText("Hiermit wird feierlich best\xE4tigt, dass", cx, 232);
+    ctx.font = '400 72px "LilitaOne", "VarelaRound", sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#fffbeb";
+    ctx.strokeText(pirateName, cx, 306);
+    ctx.fillStyle = "#451a03";
+    ctx.fillText(pirateName, cx, 306);
+    const nameMetrics = ctx.measureText(pirateName);
+    const lineHalf = Math.max(150, Math.min(270, nameMetrics.width / 2 + 28));
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - lineHalf, 350);
+    ctx.lineTo(cx + lineHalf, 350);
+    ctx.stroke();
+    const pillW = 680;
+    const pillH = 66;
+    drawRoundedRect(ctx, cx - pillW / 2, 372, pillW, pillH, 20);
+    ctx.fillStyle = palette.pillBg;
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = palette.pillBorder;
+    ctx.stroke();
+    ctx.font = '400 32px "LilitaOne", "VarelaRound", sans-serif';
+    ctx.fillStyle = palette.pillText;
+    ctx.fillText(cert.honorTitle, cx, 406);
+    ctx.font = 'bold 23px "VarelaRound", sans-serif';
+    ctx.fillStyle = palette.accent;
+    ctx.fillText(`${cert.badgeLabel} \xB7 ${cert.title}`, cx, 470);
+    ctx.font = 'bold 23px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#451a03";
+    const lines = wrapTextLines(ctx, dedication, 690);
+    const startY = 516;
+    const lineH = 34;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, cx, startY + i * lineH);
+    });
+    const starsY = 642;
+    if (typeof status.stars === "number" && status.stars > 0) {
+      for (let s = 0; s < 3; s++) {
+        drawStar(ctx, cx + (s - 1) * 74, starsY, 28, 12, s < status.stars);
       }
     } else {
-      const allFacts = [];
-      for (const f of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-        for (let m = 2; m <= 10; m++) {
-          allFacts.push([m, f]);
-        }
-      }
-      const picked = shuffle(allFacts).slice(0, 10);
-      pairs.push(...picked);
+      drawStar(ctx, cx, starsY, 28, 12, true);
     }
-    return pairs.map(([a, b]) => {
-      const answer = a * b;
-      return {
-        a,
-        b,
-        answer,
-        choices: buildChoices(a, b, answer)
+    const mileY = 708;
+    ctx.font = 'bold 21px "VarelaRound", sans-serif';
+    const mileText = status.milestoneText;
+    const mileW = Math.min(760, Math.max(340, ctx.measureText(mileText).width + 54));
+    drawRoundedRect(ctx, cx - mileW / 2, mileY - 24, mileW, 48, 24);
+    ctx.fillStyle = "#fffbeb";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#d97706";
+    ctx.stroke();
+    ctx.fillStyle = "#78350f";
+    ctx.fillText(mileText, cx, mileY + 1);
+    ctx.textAlign = "left";
+    ctx.font = 'bold 20px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#78350f";
+    ctx.fillText(`Verliehen am: ${status.earnedDate}`, 128, 816);
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(128, 868);
+    ctx.lineTo(440, 868);
+    ctx.stroke();
+    ctx.font = 'italic bold 20px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#451a03";
+    ctx.fillText("Papagei Koko & die Piraten-Crew", 128, 852);
+    ctx.font = 'bold 15px "VarelaRound", sans-serif';
+    ctx.fillStyle = "#92400e";
+    ctx.fillText("Offizielle Schatzkarten-Best\xE4tigung", 128, 890);
+    drawWaxSeal(ctx, CERT_WIDTH - 220, 792, palette, status.sealText);
+  }
+  async function downloadCertificatePng(cert, save) {
+    const offscreen = document.createElement("canvas");
+    await renderCertificateToCanvas(offscreen, cert, save);
+    return new Promise((resolve) => {
+      const triggerAnchor = (href, revoke) => {
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = cert.downloadFilename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) {
+          window.setTimeout(() => URL.revokeObjectURL(href), 1500);
+        }
+        resolve(true);
       };
+      try {
+        if (typeof offscreen.toBlob === "function") {
+          offscreen.toBlob((blob) => {
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              triggerAnchor(url, true);
+            } else {
+              try {
+                triggerAnchor(offscreen.toDataURL("image/png"), false);
+              } catch {
+                resolve(false);
+              }
+            }
+          }, "image/png");
+        } else {
+          triggerAnchor(offscreen.toDataURL("image/png"), false);
+        }
+      } catch {
+        resolve(false);
+      }
     });
   }
-  function generateQuestionsForBonusLevel(level, count = 8) {
-    const pairs = [];
-    if (level.factor !== null) {
-      const multipliers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, count);
-      for (const m of multipliers) {
-        pairs.push([m, level.factor]);
+
+  // src/certificatesModal.ts
+  var modalOverlay = null;
+  var toastTimeout;
+  var keydownHandler = null;
+  function injectStyles() {
+    if (document.getElementById("pirate-cert-styles")) return;
+    const style = document.createElement("style");
+    style.id = "pirate-cert-styles";
+    style.textContent = `
+    .pc-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(10px + env(safe-area-inset-top, 0px))
+        calc(10px + env(safe-area-inset-right, 0px))
+        calc(10px + env(safe-area-inset-bottom, 0px))
+        calc(10px + env(safe-area-inset-left, 0px));
+      pointer-events: auto;
+      font-family: 'VarelaRound', sans-serif;
+    }
+    .pc-panel {
+      width: 100%;
+      max-width: 860px;
+      max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      background: #fffbeb;
+      border: 5px solid #78350f;
+      border-radius: 24px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #451a03;
+    }
+    .pc-header {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border-bottom: 4px solid #78350f;
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .pc-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .pc-title {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 24px;
+      color: #fef08a;
+      text-shadow: 0 2px 0 #451a03, -1px -1px 0 #451a03, 1px -1px 0 #451a03, -1px 1px 0 #451a03, 1px 1px 0 #451a03;
+      margin: 0;
+      line-height: 1.15;
+    }
+    .pc-counter-pill {
+      background: #451a03;
+      color: #fef08a;
+      border: 2.5px solid #fde68a;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    .pc-close-x {
+      background: #fffbeb;
+      color: #451a03;
+      border: 3px solid #451a03;
+      border-radius: 12px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      width: 38px;
+      height: 38px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pc-close-x:active { transform: scale(0.94); }
+    .pc-body {
+      padding: 12px 16px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .pc-toast {
+      display: none;
+      background: #15803d;
+      color: #ffffff;
+      border: 2.5px solid #14532d;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: bold;
+      font-size: 14px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .pc-toast.info {
+      background: #b45309;
+      border-color: #78350f;
+    }
+    .pc-toast.show {
+      display: block;
+    }
+    .pc-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pc-tab-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pc-tab {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 15px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 2.5px solid #78350f;
+      background: #fef3c7;
+      color: #78350f;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+    .pc-tab.active {
+      background: #7c3aed;
+      border-color: #4c1d95;
+      color: #fef08a;
+    }
+    .pc-tab:active { transform: scale(0.96); }
+    .pc-subtitle-hint {
+      font-size: 13px;
+      font-weight: bold;
+      color: #78350f;
+    }
+    .pc-section-heading {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 19px;
+      color: #78350f;
+      margin: 4px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      .pc-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
       }
-    } else if (level.id === MAX_LEVEL) {
-      const tables = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, count);
-      const multipliers = shuffle([2, 3, 4, 5, 6, 7, 8, 9, 10, 1]);
-      for (let i = 0; i < tables.length; i++) {
-        const f = tables[i];
-        const m = f === 1 ? Math.max(2, multipliers[i]) : multipliers[i];
-        pairs.push([m, f]);
+      .pc-title {
+        font-size: 20px;
       }
-    } else {
-      const allFacts = [];
-      for (const f of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-        for (let m = 2; m <= 10; m++) {
-          allFacts.push([m, f]);
+      .pc-body {
+        padding: 10px 10px 14px;
+      }
+    }
+    .pc-card {
+      position: relative;
+      background: linear-gradient(180deg, #fffdf4 0%, #fef3c7 100%);
+      border: 3px solid #d97706;
+      border-radius: 16px;
+      padding: 10px 10px 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 5px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(120, 53, 15, 0.22);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      font-family: inherit;
+      color: #451a03;
+    }
+    .pc-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(120, 53, 15, 0.28);
+    }
+    .pc-card:active {
+      transform: translateY(1px);
+    }
+    .pc-card.finale {
+      background: linear-gradient(180deg, #fffef2 0%, #fde68a 100%);
+      border-color: #ca8a04;
+      box-shadow: 0 4px 0 rgba(161, 98, 7, 0.35);
+    }
+    .pc-card.locked {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #475569;
+      box-shadow: 0 3px 0 rgba(71, 85, 105, 0.18);
+    }
+    .pc-card-badge {
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #78350f;
+      color: #fef08a;
+    }
+    .pc-card.finale .pc-card-badge {
+      background: #b91c1c;
+      color: #fef08a;
+    }
+    .pc-card.locked .pc-card-badge {
+      background: #64748b;
+      color: #f8fafc;
+    }
+    .pc-card-art-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #fffbeb;
+      border: 3px solid #f59e0b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .pc-card.locked .pc-card-art-wrap {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
+    .pc-card-art {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+    }
+    .pc-card-art.half-right {
+      width: 54px;
+      height: 54px;
+      object-fit: cover;
+      object-position: right center;
+    }
+    .pc-card.locked .pc-card-art {
+      filter: grayscale(1) brightness(0.45) contrast(0.9);
+      opacity: 0.52;
+    }
+    .pc-card-lock-overlay {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+    }
+    .pc-card-title {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 16px;
+      line-height: 1.15;
+      color: #451a03;
+      overflow-wrap: break-word;
+    }
+    .pc-card.locked .pc-card-title {
+      color: #475569;
+    }
+    .pc-card-sub {
+      font-size: 12px;
+      font-weight: bold;
+      color: #92400e;
+      line-height: 1.25;
+    }
+    .pc-card.locked .pc-card-sub {
+      color: #64748b;
+      font-size: 11.5px;
+    }
+    .pc-card-stars {
+      font-size: 15px;
+      letter-spacing: 2px;
+      color: #d97706;
+      line-height: 1;
+    }
+    .pc-card-cta {
+      margin-top: auto;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #16a34a;
+      color: #ffffff;
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 12.5px;
+      border: 2px solid #14532d;
+    }
+    .pc-detail-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pc-canvas-frame {
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 auto;
+      background: #451a03;
+      border: 4px solid #78350f;
+      border-radius: 18px;
+      padding: 6px;
+      box-shadow: 0 10px 26px rgba(69, 26, 3, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pc-canvas {
+      display: block;
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      max-height: 58dvh;
+      object-fit: contain;
+      border-radius: 12px;
+    }
+    .pc-btn {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 16px;
+      padding: 9px 16px;
+      border-radius: 14px;
+      border: 3px solid #451a03;
+      background: #f59e0b;
+      color: #451a03;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 rgba(69, 26, 3, 0.35);
+    }
+    .pc-btn:active { transform: translateY(1px); }
+    .pc-btn.green {
+      background: #22c55e;
+      border-color: #14532d;
+      color: #ffffff;
+    }
+    .pc-btn.blue {
+      background: #0284c7;
+      border-color: #0c4a6e;
+      color: #ffffff;
+    }
+    .pc-detail-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pc-detail-meta {
+      text-align: center;
+      font-size: 13px;
+      font-weight: bold;
+      color: #78350f;
+    }
+  `;
+    document.head.appendChild(style);
+  }
+  function isCertificatesModalOpen() {
+    return modalOverlay !== null;
+  }
+  function closeCertificatesModal() {
+    if (keydownHandler) {
+      window.removeEventListener("keydown", keydownHandler);
+      keydownHandler = null;
+    }
+    if (modalOverlay) {
+      modalOverlay.remove();
+      modalOverlay = null;
+    }
+    if (toastTimeout !== void 0) {
+      window.clearTimeout(toastTimeout);
+      toastTimeout = void 0;
+    }
+    gameState.snapshot.certificatesModalOpen = false;
+  }
+  function openCertificatesModal(options) {
+    injectStyles();
+    closeCertificatesModal();
+    ttsManager.stop();
+    const save = gameState.save;
+    let activeFilter = "all";
+    let selectedCert = null;
+    const scrim = document.createElement("div");
+    scrim.className = "pc-scrim";
+    scrim.id = "pirate-certificates-modal";
+    scrim.setAttribute("role", "dialog");
+    scrim.setAttribute("aria-modal", "true");
+    scrim.setAttribute("aria-label", "Urkunden-Galerie");
+    const panel = document.createElement("div");
+    panel.className = "pc-panel";
+    panel.addEventListener("pointerdown", (e) => e.stopPropagation());
+    panel.addEventListener("click", (e) => e.stopPropagation());
+    const header = document.createElement("div");
+    header.className = "pc-header";
+    const headerLeft = document.createElement("div");
+    headerLeft.className = "pc-header-left";
+    const title = document.createElement("h2");
+    title.className = "pc-title";
+    title.textContent = `${getPiratePossessive()} Urkunden-Galerie`;
+    const counts = getUnlockedCertificateCount(save);
+    const counterPill = document.createElement("span");
+    counterPill.className = "pc-counter-pill";
+    counterPill.textContent = `${counts.unlocked} / ${counts.total} freigeschaltet`;
+    headerLeft.append(title, counterPill);
+    const closeX = document.createElement("button");
+    closeX.type = "button";
+    closeX.className = "pc-close-x";
+    closeX.textContent = "\u2715";
+    closeX.setAttribute("aria-label", "Schlie\xDFen");
+    closeX.addEventListener("click", () => {
+      options?.onClickSfx?.();
+      closeCertificatesModal();
+    });
+    header.append(headerLeft, closeX);
+    const body = document.createElement("div");
+    body.className = "pc-body";
+    const toastEl = document.createElement("div");
+    toastEl.className = "pc-toast";
+    const showToast = (msg, isInfo = false) => {
+      toastEl.textContent = msg;
+      toastEl.className = `pc-toast show${isInfo ? " info" : ""}`;
+      if (toastTimeout !== void 0) window.clearTimeout(toastTimeout);
+      toastTimeout = window.setTimeout(() => {
+        toastEl.className = "pc-toast";
+      }, 3200);
+    };
+    const contentHost = document.createElement("div");
+    contentHost.style.display = "flex";
+    contentHost.style.flexDirection = "column";
+    contentHost.style.gap = "12px";
+    const buildCard = (cert) => {
+      const status = cert.evaluate(save);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `pc-card${status.unlocked ? "" : " locked"}${cert.theme === "finale" && status.unlocked ? " finale" : ""}`;
+      btn.dataset.certId = cert.id;
+      btn.dataset.unlocked = status.unlocked ? "1" : "0";
+      const badge = document.createElement("span");
+      badge.className = "pc-card-badge";
+      badge.textContent = cert.badgeLabel;
+      const artWrap = document.createElement("div");
+      artWrap.className = "pc-card-art-wrap";
+      const img = document.createElement("img");
+      img.className = `pc-card-art${cert.spriteHalf === "right" ? " half-right" : ""}`;
+      img.src = cert.spritePath;
+      img.alt = cert.title;
+      artWrap.appendChild(img);
+      if (!status.unlocked) {
+        const lockImg = document.createElement("img");
+        lockImg.className = "pc-card-lock-overlay";
+        lockImg.src = "assets/sprites/lock_icon.png";
+        lockImg.alt = "Gesperrt";
+        artWrap.appendChild(lockImg);
+      }
+      const titleEl = document.createElement("div");
+      titleEl.className = "pc-card-title";
+      titleEl.textContent = cert.title;
+      const subEl = document.createElement("div");
+      subEl.className = "pc-card-sub";
+      subEl.textContent = status.unlocked ? cert.subtitle : cert.lockedHint;
+      btn.append(badge, artWrap, titleEl, subEl);
+      if (status.unlocked) {
+        if (typeof status.stars === "number" && status.stars > 0) {
+          const starsEl = document.createElement("div");
+          starsEl.className = "pc-card-stars";
+          starsEl.textContent = "\u2605".repeat(status.stars) + "\u2606".repeat(Math.max(0, 3 - status.stars));
+          btn.appendChild(starsEl);
+        }
+        const cta = document.createElement("span");
+        cta.className = "pc-card-cta";
+        cta.textContent = "Urkunde ansehen";
+        btn.appendChild(cta);
+      }
+      btn.addEventListener("click", () => {
+        options?.onClickSfx?.();
+        if (!status.unlocked) {
+          showToast(`Noch gesperrt: ${cert.lockedHint}`, true);
+          return;
+        }
+        selectedCert = cert;
+        render();
+      });
+      return btn;
+    };
+    const renderGallery = () => {
+      contentHost.innerHTML = "";
+      const tabsBar = document.createElement("div");
+      tabsBar.className = "pc-tabs";
+      const tabGroup = document.createElement("div");
+      tabGroup.className = "pc-tab-group";
+      const tabDefs = [
+        { id: "all", label: `Alle (${ALL_CERTIFICATES.length})` },
+        { id: "chapters", label: `Schatzkarten (${CHAPTER_CERTIFICATES.length})` },
+        { id: "badges", label: `Abzeichen (${SPECIAL_BADGES.length})` }
+      ];
+      for (const t of tabDefs) {
+        const tabBtn = document.createElement("button");
+        tabBtn.type = "button";
+        tabBtn.className = `pc-tab${activeFilter === t.id ? " active" : ""}`;
+        tabBtn.textContent = t.label;
+        tabBtn.addEventListener("click", () => {
+          options?.onClickSfx?.();
+          activeFilter = t.id;
+          renderGallery();
+        });
+        tabGroup.appendChild(tabBtn);
+      }
+      const hint = document.createElement("div");
+      hint.className = "pc-subtitle-hint";
+      hint.textContent = "Tippe auf eine Urkunde, um sie anzusehen und zu speichern!";
+      tabsBar.append(tabGroup, hint);
+      contentHost.appendChild(tabsBar);
+      if (activeFilter === "all" || activeFilter === "chapters") {
+        const chHeading = document.createElement("h3");
+        chHeading.className = "pc-section-heading";
+        chHeading.textContent = "Schatzkarten-Urkunden (Kapitel 1\u201311)";
+        contentHost.appendChild(chHeading);
+        const chGrid = document.createElement("div");
+        chGrid.className = "pc-grid";
+        for (const cert of CHAPTER_CERTIFICATES) {
+          chGrid.appendChild(buildCard(cert));
+        }
+        contentHost.appendChild(chGrid);
+      }
+      if (activeFilter === "all" || activeFilter === "badges") {
+        const bHeading = document.createElement("h3");
+        bHeading.className = "pc-section-heading";
+        bHeading.textContent = "Besondere Piraten-Abzeichen";
+        contentHost.appendChild(bHeading);
+        const bGrid = document.createElement("div");
+        bGrid.className = "pc-grid";
+        for (const cert of SPECIAL_BADGES) {
+          bGrid.appendChild(buildCard(cert));
+        }
+        contentHost.appendChild(bGrid);
+      }
+    };
+    const renderDetail = (cert) => {
+      contentHost.innerHTML = "";
+      const topBar = document.createElement("div");
+      topBar.className = "pc-detail-bar";
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "pc-btn blue";
+      backBtn.textContent = "\u2190 Zur Galerie";
+      backBtn.addEventListener("click", () => {
+        options?.onClickSfx?.();
+        selectedCert = null;
+        render();
+      });
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "pc-btn green";
+      saveBtn.id = "pc-download-cert-btn";
+      saveBtn.textContent = "Als Bild speichern (PNG)";
+      saveBtn.addEventListener("click", async () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Wird gespeichert \u2026";
+        const ok = await downloadCertificatePng(cert, save);
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Als Bild speichern (PNG)";
+        if (ok) {
+          options?.onSaveSfx?.();
+          showToast(`Urkunde \u201E${cert.title}\u201C als PNG-Erinnerung gespeichert!`);
+        } else {
+          showToast("Speichern hat leider nicht geklappt. Versuch es noch mal!", true);
+        }
+      });
+      topBar.append(backBtn, saveBtn);
+      contentHost.appendChild(topBar);
+      const frame = document.createElement("div");
+      frame.className = "pc-canvas-frame";
+      const canvas = document.createElement("canvas");
+      canvas.className = "pc-canvas";
+      canvas.id = "pc-certificate-canvas";
+      frame.appendChild(canvas);
+      contentHost.appendChild(frame);
+      const meta = document.createElement("div");
+      meta.className = "pc-detail-meta";
+      meta.textContent = `Datei: ${cert.downloadFilename} \xB7 Hohe Aufl\xF6sung zum Ausdrucken & Aufheben!`;
+      contentHost.appendChild(meta);
+      renderCertificateToCanvas(canvas, cert, save).catch(() => {
+      });
+    };
+    const render = () => {
+      body.scrollTop = 0;
+      if (selectedCert) {
+        renderDetail(selectedCert);
+      } else {
+        renderGallery();
+      }
+    };
+    body.append(toastEl, contentHost);
+    panel.append(header, body);
+    scrim.appendChild(panel);
+    scrim.addEventListener("click", (e) => {
+      if (e.target === scrim) {
+        options?.onClickSfx?.();
+        closeCertificatesModal();
+      }
+    });
+    keydownHandler = (e) => {
+      if (e.key === "Escape") {
+        if (selectedCert) {
+          selectedCert = null;
+          render();
+        } else {
+          closeCertificatesModal();
         }
       }
-      const picked = shuffle(allFacts).slice(0, count);
-      pairs.push(...picked);
-    }
-    return pairs.map(([a, b]) => {
-      const answer = a * b;
-      return {
-        a,
-        b,
-        answer,
-        choices: buildChoices(a, b, answer)
-      };
-    });
-  }
-  function getBonusTimeLimit(level) {
-    return level.factor === null ? 105 : 90;
-  }
-  function calculateStars(firstTryCorrect, totalQuestions) {
-    if (totalQuestions <= 0) return 1;
-    const ratio = firstTryCorrect / totalQuestions;
-    if (ratio >= 0.85) return 3;
-    if (ratio >= 0.55) return 2;
-    return 1;
+    };
+    window.addEventListener("keydown", keydownHandler);
+    render();
+    document.body.appendChild(scrim);
+    modalOverlay = scrim;
+    gameState.snapshot.certificatesModalOpen = true;
   }
 
   // src/profileModal.ts
   var PRESET_NAMES = ["Piratin Lina", "Kapit\xE4nin Mia", "Pirat Leo", "Seer\xE4uberin Leni"];
-  var modalOverlay = null;
-  var toastTimeout;
+  var modalOverlay2 = null;
+  var toastTimeout2;
   var onChangedCallback;
-  function injectStyles() {
+  function injectStyles2() {
     if (document.getElementById("pirate-profile-styles")) return;
     const style = document.createElement("style");
     style.id = "pirate-profile-styles";
@@ -4413,21 +6142,21 @@
     document.head.appendChild(style);
   }
   function isProfileModalOpen() {
-    return modalOverlay !== null;
+    return modalOverlay2 !== null;
   }
   function closeProfileModal() {
     ttsManager.stop();
-    if (modalOverlay) {
-      modalOverlay.remove();
-      modalOverlay = null;
+    if (modalOverlay2) {
+      modalOverlay2.remove();
+      modalOverlay2 = null;
     }
-    if (toastTimeout !== void 0) {
-      window.clearTimeout(toastTimeout);
-      toastTimeout = void 0;
+    if (toastTimeout2 !== void 0) {
+      window.clearTimeout(toastTimeout2);
+      toastTimeout2 = void 0;
     }
   }
   function openProfileModal(options) {
-    injectStyles();
+    injectStyles2();
     closeProfileModal();
     ttsManager.stop();
     onChangedCallback = options?.onChanged;
@@ -4458,8 +6187,8 @@
     const showModalToast = (msg, isError = false) => {
       toastEl.textContent = msg;
       toastEl.className = `pp-toast show${isError ? " error" : ""}`;
-      if (toastTimeout !== void 0) window.clearTimeout(toastTimeout);
-      toastTimeout = window.setTimeout(() => {
+      if (toastTimeout2 !== void 0) window.clearTimeout(toastTimeout2);
+      toastTimeout2 = window.setTimeout(() => {
         toastEl.className = "pp-toast";
       }, 3e3);
     };
@@ -4732,7 +6461,7 @@
     };
     render();
     document.body.appendChild(scrim);
-    modalOverlay = scrim;
+    modalOverlay2 = scrim;
   }
 
   // src/shipRenderer.ts
@@ -5710,6 +7439,7 @@ ${formatPirateText(picked.outro)}`;
     backBtn;
     logbookBtn;
     shopSceneBtn;
+    certificatesBtn;
     profileBtn;
     coinBadge;
     audioControls;
@@ -5792,6 +7522,41 @@ ${formatPirateText(picked.outro)}`;
     modeCloseBtn;
     modeOpen = false;
     modeTargetLevelId = 1;
+    // Mysterious Message-in-a-Bottle ("Geheime Flaschenpost") on open ocean
+    bottleContainer;
+    bottleRippleGfx;
+    bottleGlowGfx;
+    bottleBobGroup;
+    bottleSprite;
+    bottleSparkles = [];
+    bottleTagBg;
+    bottleTagText;
+    bottleHitZone;
+    bottleVisible = false;
+    bottleSpotIndex = 0;
+    bottleSpawnTimer;
+    bottleCandidates = [];
+    // Flaschenpost Modal
+    bottleModalContainer;
+    bottleScrim;
+    bottlePanel;
+    bottleHeaderText;
+    bottleSubtitleText;
+    bottleJosefine;
+    bottleArtSprite;
+    bottleSpeakBtn;
+    bottleBodyText;
+    bottleEqBg;
+    bottleEqText;
+    bottleAnswerBtns = [];
+    bottleAnswerValues = [0, 0, 0, 0];
+    bottleRewardBg;
+    bottleRewardCoin;
+    bottleRewardText;
+    bottleActionBtn;
+    bottleOpen = false;
+    bottleAnswered = false;
+    bottleEncounter = null;
     toastContainer;
     toastBg;
     toastText;
@@ -5805,10 +7570,19 @@ ${formatPirateText(picked.outro)}`;
       this.shopOpen = false;
       this.logOpen = false;
       this.modeOpen = false;
+      this.bottleOpen = false;
+      this.bottleAnswered = false;
+      this.bottleVisible = false;
+      this.bottleEncounter = null;
+      this.bottleSparkles = [];
+      this.bottleAnswerBtns = [];
+      this.bottleCandidates = [];
       this.logTab = "main";
       this.nodes = [];
       gameState.recomputeUnlockedLevel();
       gameState.snapshot.screen = "map";
+      gameState.snapshot.bottleAvailable = false;
+      gameState.snapshot.bottleModalOpen = false;
       gameState.syncSnapshotMeta();
     }
     create() {
@@ -5857,7 +7631,7 @@ ${formatPirateText(picked.outro)}`;
         44,
         "Logbuch",
         () => {
-          if (this.transitionStarted || this.shopOpen || this.modeOpen || isProfileModalOpen()) {
+          if (this.transitionStarted || this.shopOpen || this.modeOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen()) {
             return;
           }
           this.openLogbook();
@@ -5892,6 +7666,29 @@ ${formatPirateText(picked.outro)}`;
           depth: 25
         }
       );
+      this.certificatesBtn = createPirateButton(
+        this,
+        0,
+        0,
+        104,
+        44,
+        "Urkunden",
+        () => {
+          if (this.isAnyModalOpen()) return;
+          openCertificatesModal({
+            onClickSfx: () => audioManager.playSfx(this, "sfx_click", 0.6),
+            onSaveSfx: () => audioManager.playSfx(this, "sfx_fanfare", 0.65)
+          });
+        },
+        {
+          fillColor: 8141549,
+          highlightColor: 12891645,
+          borderColor: 4988309,
+          textColor: "#fef08a",
+          fontSize: 18,
+          depth: 25
+        }
+      );
       this.profileBtn = createProfileButton(this, 0, 0, 25, () => {
         if (this.isAnyModalOpen()) return;
         openProfileModal({
@@ -5903,14 +7700,18 @@ ${formatPirateText(picked.outro)}`;
         onTtsToggle: (enabled) => {
           if (enabled && this.logOpen) {
             ttsManager.speak(`${this.logChapterTitle.text}. ${this.logBodyText.text}`);
+          } else if (enabled && this.bottleOpen && this.bottleEncounter?.kind === "riddle" && !this.bottleAnswered) {
+            ttsManager.speak(formatEquationForSpeech(this.bottleEncounter.a, this.bottleEncounter.b));
           }
         }
       });
       this.createNodes();
+      this.createMessageBottle();
       this.createHarborBar();
       this.createShopModal();
       this.createLogbookModal();
       this.createModeModal();
+      this.createBottleModal();
       this.toastContainer = this.add.container(0, 0).setDepth(60).setAlpha(0);
       this.toastBg = this.add.graphics();
       this.toastText = this.add.text(0, 0, "", {
@@ -5929,14 +7730,20 @@ ${formatPirateText(picked.outro)}`;
       this.scale.on("resize", onResize);
       this.events.once("shutdown", () => {
         this.scale.off("resize", onResize);
+        this.bottleSpawnTimer?.remove();
+        this.bottleSpawnTimer = void 0;
+        gameState.snapshot.bottleAvailable = false;
+        gameState.snapshot.bottleModalOpen = false;
         closeProfileModal();
+        closeCertificatesModal();
         ttsManager.stop();
       });
       this.applyLayout(this.scale.width, this.scale.height);
+      this.scheduleNextBottle();
       audioManager.setContext(this, "map");
     }
     isAnyModalOpen() {
-      return this.transitionStarted || this.shopOpen || this.logOpen || this.modeOpen || isProfileModalOpen();
+      return this.transitionStarted || this.shopOpen || this.logOpen || this.modeOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen();
     }
     refreshFromProfile() {
       this.refreshMapState();
@@ -7034,27 +8841,29 @@ ${story.outroText}` : introEnriched;
         this.audioControls.container.setScale(hudScale).setPosition(w - padRight - audioW / 2 * hudScale, hudY);
         this.coinBadge.container.setScale(hudScale).setPosition(w - padRight - (audioW + 71) * hudScale, hudY);
         headerY = padTop + 72;
-        const pScale = Math.min(0.9, Math.max(0.72, safeW / 460));
+        const pScale = Math.min(0.88, Math.max(0.64, safeW / 470));
         this.profileBtn.setScale(pScale).setPosition(padLeft + 48 * pScale, headerY);
+        this.certificatesBtn.setScale(pScale).setPosition(w - padRight - 52 * pScale, headerY);
         const pillLeft = padLeft + 96 * pScale + 8;
-        const pillRight = w - padRight;
-        pillW = Math.min(390, Math.max(180, pillRight - pillLeft));
+        const pillRight = w - padRight - 104 * pScale - 8;
+        pillW = Math.min(390, Math.max(150, pillRight - pillLeft));
         pillH = isShort ? 46 : 52;
         pillCenterX = pillLeft + (pillRight - pillLeft) / 2;
       } else {
-        const neededWideW = 372 + 240 + 130 + audioW + 32;
-        const hudScale = Math.min(isShort ? 0.84 : 1, Math.max(0.64, safeW / neededWideW));
+        const neededWideW = 486 + 220 + 130 + audioW + 32;
+        const hudScale = Math.min(isShort ? 0.84 : 1, Math.max(0.6, safeW / neededWideW));
         this.backBtn.setScale(hudScale).setPosition(padLeft + 39 * hudScale, hudY);
         this.logbookBtn.setScale(hudScale).setPosition(padLeft + (39 + 92) * hudScale, hudY);
         this.shopSceneBtn.setScale(hudScale).setPosition(padLeft + (39 + 92 + 94) * hudScale, hudY);
-        this.profileBtn.setScale(hudScale).setPosition(padLeft + (39 + 92 + 94 + 95) * hudScale, hudY);
+        this.certificatesBtn.setScale(hudScale).setPosition(padLeft + (39 + 92 + 94 + 99) * hudScale, hudY);
+        this.profileBtn.setScale(hudScale).setPosition(padLeft + (39 + 92 + 94 + 99 + 106) * hudScale, hudY);
         this.audioControls.container.setScale(hudScale).setPosition(w - padRight - audioW / 2 * hudScale, hudY);
         this.coinBadge.container.setScale(hudScale).setPosition(w - padRight - (audioW + 71) * hudScale, hudY);
         headerY = padTop + (isShort ? 26 : 30);
-        const leftUsed = padLeft + 372 * hudScale;
+        const leftUsed = padLeft + 486 * hudScale;
         const rightUsed = padRight + (audioW + 136) * hudScale;
-        const freeSpace = Math.max(200, w - leftUsed - rightUsed - 16);
-        pillW = Math.min(freeSpace, isShort ? 290 : 340);
+        const freeSpace = Math.max(180, w - leftUsed - rightUsed - 16);
+        pillW = Math.min(freeSpace, isShort ? 280 : 320);
         pillH = isShort ? 48 : 54;
         pillCenterX = import_phaser4.default.Math.Clamp(
           centerX,
@@ -7220,9 +9029,22 @@ ${story.outroText}` : introEnriched;
         const hitRect = node.hitZone.input?.hitArea;
         hitRect?.setSize(hitW, hitH);
       });
+      this.updateBottleCandidates(
+        positions,
+        islandDisp,
+        topBound,
+        bottomBound,
+        leftBound,
+        rightBound,
+        centerX,
+        isPortrait,
+        isShort
+      );
+      this.layoutMessageBottle(w, h, isPortrait, isShort);
       if (this.shopOpen) this.layoutShopModal(w, h);
       if (this.logOpen) this.layoutLogbookModal(w, h);
       if (this.modeOpen) this.layoutModeModal(w, h);
+      if (this.bottleOpen) this.layoutBottleModal(w, h);
     }
     layoutModeModal(w, h) {
       const safe = getSafeAreaInsets();
@@ -7512,6 +9334,605 @@ ${story.outroText}` : introEnriched;
         this.logBodyText.setFontSize(`${bodyFontSize}px`);
       }
       this.logBodyText.setPosition(px, bodyTop + availBodyH / 2);
+    }
+    // =========================================================================
+    // Geheime Flaschenpost (Collectible Floating Message-in-a-Bottle)
+    // =========================================================================
+    createMessageBottle() {
+      this.bottleContainer = this.add.container(0, 0).setDepth(14).setVisible(false);
+      this.bottleRippleGfx = this.add.graphics();
+      this.bottleRippleGfx.lineStyle(2.5, 14742270, 0.72);
+      this.bottleRippleGfx.strokeEllipse(0, 16, 62, 20);
+      this.bottleRippleGfx.lineStyle(1.8, 16707722, 0.45);
+      this.bottleRippleGfx.strokeEllipse(0, 16, 42, 13);
+      this.bottleGlowGfx = this.add.graphics();
+      this.bottleGlowGfx.fillStyle(16707722, 0.24);
+      this.bottleGlowGfx.fillCircle(0, 0, 42);
+      this.bottleGlowGfx.fillStyle(3718648, 0.2);
+      this.bottleGlowGfx.fillCircle(0, 0, 30);
+      this.bottleGlowGfx.fillStyle(16777215, 0.22);
+      this.bottleGlowGfx.fillCircle(0, -2, 18);
+      this.bottleBobGroup = this.add.container(0, 0);
+      this.bottleSprite = this.add.image(0, 0, "message_bottle").setOrigin(0.5);
+      this.bottleBobGroup.add(this.bottleSprite);
+      const sparkleOffsets = [
+        { x: -24, y: -22, size: 7, delay: 0 },
+        { x: 26, y: -14, size: 6, delay: 480 },
+        { x: 18, y: 18, size: 5.5, delay: 960 }
+      ];
+      for (const sp of sparkleOffsets) {
+        const star = this.add.graphics().setPosition(sp.x, sp.y);
+        star.fillStyle(16707722, 1);
+        const s = sp.size;
+        star.fillTriangle(0, -s, s * 0.34, 0, -s * 0.34, 0);
+        star.fillTriangle(0, s, s * 0.34, 0, -s * 0.34, 0);
+        star.fillTriangle(-s, 0, 0, -s * 0.34, 0, s * 0.34);
+        star.fillTriangle(s, 0, 0, -s * 0.34, 0, s * 0.34);
+        this.bottleBobGroup.add(star);
+        this.bottleSparkles.push(star);
+        this.tweens.add({
+          targets: star,
+          scaleX: 0.35,
+          scaleY: 0.35,
+          alpha: 0.2,
+          duration: 750,
+          delay: sp.delay,
+          yoyo: true,
+          repeat: -1,
+          ease: "Sine.easeInOut"
+        });
+      }
+      this.bottleTagBg = this.add.graphics();
+      this.bottleTagText = this.add.text(0, 38, "Flaschenpost!", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "12px",
+        color: "#fef08a",
+        stroke: "#451a03",
+        strokeThickness: 3
+      }).setOrigin(0.5);
+      this.bottleHitZone = this.add.zone(0, 4, 108, 108).setInteractive({ useHandCursor: true });
+      this.bottleContainer.add([
+        this.bottleRippleGfx,
+        this.bottleGlowGfx,
+        this.bottleBobGroup,
+        this.bottleTagBg,
+        this.bottleTagText,
+        this.bottleHitZone
+      ]);
+      this.tweens.add({
+        targets: this.bottleBobGroup,
+        y: -6,
+        angle: 7,
+        duration: 1400,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut"
+      });
+      this.tweens.add({
+        targets: this.bottleGlowGfx,
+        scaleX: 1.14,
+        scaleY: 1.14,
+        alpha: 0.55,
+        duration: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut"
+      });
+      this.tweens.add({
+        targets: this.bottleRippleGfx,
+        scaleX: 1.24,
+        scaleY: 1.18,
+        alpha: 0.25,
+        duration: 1650,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut"
+      });
+      this.bottleHitZone.on("pointerover", () => {
+        if (this.isAnyModalOpen() || !this.bottleVisible) return;
+        this.tweens.add({
+          targets: this.bottleContainer,
+          scaleX: 1.12,
+          scaleY: 1.12,
+          duration: 100,
+          ease: "Back.easeOut"
+        });
+      });
+      this.bottleHitZone.on("pointerout", () => {
+        if (!this.bottleVisible) return;
+        this.tweens.add({
+          targets: this.bottleContainer,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 110
+        });
+      });
+      this.bottleHitZone.on("pointerup", () => {
+        if (this.isAnyModalOpen() || !this.bottleVisible) return;
+        audioManager.unlockAndStartMusic(this);
+        this.onBottleClicked();
+      });
+    }
+    updateBottleCandidates(islandPositions, islandDisp, topBound, bottomBound, leftBound, rightBound, centerX, isPortrait, isShort) {
+      const rawCandidates = [];
+      if (isPortrait) {
+        const rowStep = (bottomBound - topBound) / 5;
+        for (let r = 0; r < 4; r++) {
+          rawCandidates.push({
+            x: centerX,
+            y: topBound + (r + 0.52) * rowStep
+          });
+        }
+      } else {
+        const row1Y = topBound + (bottomBound - topBound) * (isShort ? 0.16 : 0.22);
+        const row2Y = topBound + (bottomBound - topBound) * (isShort ? 0.8 : 0.76);
+        const midY = (row1Y + row2Y) * 0.5 + (isShort ? 6 : 12);
+        const fractions = [0.16, 0.34, 0.52, 0.7, 0.86];
+        for (const f of fractions) {
+          rawCandidates.push({
+            x: leftBound + (rightBound - leftBound) * f,
+            y: midY
+          });
+        }
+      }
+      const minClearance = islandDisp * 0.78 + 26;
+      const scored = rawCandidates.map((pt) => {
+        let minDist = Infinity;
+        for (let i = 0; i < islandPositions.length; i++) {
+          const p = islandPositions[i];
+          const dMain = import_phaser4.default.Math.Distance.Between(pt.x, pt.y, p.x, p.y + 10);
+          const dBonus = import_phaser4.default.Math.Distance.Between(
+            pt.x,
+            pt.y,
+            p.x + islandDisp * 0.56,
+            p.y - islandDisp * 0.34
+          );
+          minDist = Math.min(minDist, dMain, dBonus);
+        }
+        return { pt, minDist };
+      });
+      const safeSpots = scored.filter((s) => s.minDist >= minClearance).map((s) => s.pt);
+      if (safeSpots.length > 0) {
+        this.bottleCandidates = safeSpots;
+      } else {
+        scored.sort((a, b) => b.minDist - a.minDist);
+        this.bottleCandidates = scored.slice(0, 2).map((s) => s.pt);
+      }
+    }
+    layoutMessageBottle(w, h, isPortrait, isShort) {
+      if (!this.bottleContainer || this.bottleCandidates.length === 0) return;
+      const idx = this.bottleSpotIndex % this.bottleCandidates.length;
+      const pos = this.bottleCandidates[idx];
+      this.bottleContainer.setPosition(pos.x, pos.y);
+      const bottleSize = isShort ? 46 : isPortrait ? Math.max(48, Math.min(60, Math.round(Math.min(w, h) * 0.13))) : Math.max(54, Math.min(68, Math.round(Math.min(w / 18, h / 10.5))));
+      this.bottleSprite.setDisplaySize(bottleSize, bottleSize);
+      const tagY = bottleSize * 0.5 + 11;
+      this.bottleTagText.setPosition(0, tagY);
+      this.bottleTagText.setFontSize(isShort ? "10.5px" : "12px");
+      const tagW = Math.max(78, this.bottleTagText.width + 14);
+      const tagH = isShort ? 18 : 21;
+      this.bottleTagBg.clear();
+      this.bottleTagBg.fillStyle(947344, 0.92);
+      this.bottleTagBg.fillRoundedRect(-tagW / 2, tagY - tagH / 2, tagW, tagH, 10);
+      this.bottleTagBg.lineStyle(2, 16707722, 1);
+      this.bottleTagBg.strokeRoundedRect(-tagW / 2, tagY - tagH / 2, tagW, tagH, 10);
+      const hitDim = Math.max(92, Math.round(bottleSize * 1.65));
+      this.bottleHitZone.setSize(hitDim, hitDim);
+      const hitRect = this.bottleHitZone.input?.hitArea;
+      hitRect?.setSize(hitDim, hitDim);
+      if (this.bottleVisible) {
+        gameState.snapshot.bottlePos = { x: Math.round(pos.x), y: Math.round(pos.y) };
+      }
+    }
+    scheduleNextBottle() {
+      this.bottleSpawnTimer?.remove();
+      const delay = Math.max(400, getBottleRemainingCooldownMs());
+      this.bottleSpawnTimer = this.time.delayedCall(delay, () => {
+        this.trySpawnMessageBottle();
+      });
+    }
+    trySpawnMessageBottle() {
+      if (this.bottleVisible || this.transitionStarted) return;
+      if (this.isAnyModalOpen()) {
+        this.bottleSpawnTimer = this.time.delayedCall(1500, () => {
+          this.trySpawnMessageBottle();
+        });
+        return;
+      }
+      if (this.bottleCandidates.length > 0) {
+        this.bottleSpotIndex = Math.floor(Math.random() * this.bottleCandidates.length);
+      }
+      const w = this.scale.width;
+      const h = this.scale.height;
+      this.bottleVisible = true;
+      this.layoutMessageBottle(w, h, w < h * 0.98, h < 480);
+      gameState.snapshot.bottleAvailable = true;
+      gameState.snapshot.bottlePos = {
+        x: Math.round(this.bottleContainer.x),
+        y: Math.round(this.bottleContainer.y)
+      };
+      this.bottleContainer.setVisible(true).setScale(0.2).setAlpha(0);
+      audioManager.playSfx(this, "sfx_splash", 0.35);
+      this.tweens.add({
+        targets: this.bottleContainer,
+        scaleX: 1,
+        scaleY: 1,
+        alpha: 1,
+        duration: 420,
+        ease: "Back.easeOut"
+      });
+      spawnSparkleBurst(this, this.bottleContainer.x, this.bottleContainer.y, {
+        depth: 18,
+        count: 10,
+        radius: 46,
+        colors: [16707722, 3718648, 16777215]
+      });
+    }
+    onBottleClicked() {
+      const bx = this.bottleContainer.x;
+      const by = this.bottleContainer.y;
+      audioManager.playSfx(this, "sfx_splash", 0.45);
+      audioManager.playSfx(this, "sfx_coin", 0.72);
+      spawnSparkleBurst(this, bx, by, {
+        depth: 42,
+        count: 16,
+        radius: 66,
+        colors: [16707722, 16498468, 3718648, 16777215]
+      });
+      this.bottleVisible = false;
+      this.bottleContainer.setVisible(false);
+      gameState.snapshot.bottleAvailable = false;
+      gameState.snapshot.bottlePos = null;
+      markBottleCollected();
+      gameState.recordBottleCollected();
+      this.scheduleNextBottle();
+      const encounter = createBottleEncounter(gameState.save.unlockedLevel);
+      this.openBottleModal(encounter);
+    }
+    createBottleModal() {
+      this.bottleModalContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
+      this.bottleScrim = this.add.graphics();
+      this.bottlePanel = this.add.graphics();
+      this.bottleHeaderText = this.add.text(0, 0, "GEHEIME FLASCHENPOST", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "23px",
+        color: "#fef08a",
+        stroke: "#451a03",
+        strokeThickness: 5,
+        align: "center"
+      }).setOrigin(0.5);
+      this.bottleSubtitleText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "19px",
+        color: "#0e7490",
+        align: "center"
+      }).setOrigin(0.5);
+      this.bottleJosefine = new JosefineVisual(this, 0, 0, {
+        mode: "animated",
+        anchorBottom: false
+      });
+      this.bottleArtSprite = this.add.image(0, 0, "message_bottle").setOrigin(0.5);
+      this.bottleSpeakBtn = createSpeakButton(this, 0, 0, 57, () => {
+        if (!this.bottleEncounter) return;
+        if (this.bottleEncounter.kind === "riddle" && !this.bottleAnswered) {
+          ttsManager.speakOrStop(
+            `${this.bottleBodyText.text} ${formatEquationForSpeech(this.bottleEncounter.a, this.bottleEncounter.b)}`
+          );
+        } else {
+          ttsManager.speakOrStop(`${this.bottleSubtitleText.text}. ${this.bottleBodyText.text}`);
+        }
+      });
+      this.bottleBodyText = this.add.text(0, 0, "", {
+        fontFamily: FONT_BODY,
+        fontSize: "15px",
+        color: "#451a03",
+        fontStyle: "bold",
+        align: "center",
+        lineSpacing: 4,
+        wordWrap: { width: 420 }
+      }).setOrigin(0.5);
+      this.bottleEqBg = this.add.graphics();
+      this.bottleEqText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "34px",
+        color: "#451a03",
+        align: "center"
+      }).setOrigin(0.5);
+      for (let i = 0; i < 4; i++) {
+        const idx = i;
+        const btn = createPirateButton(
+          this,
+          0,
+          0,
+          148,
+          50,
+          "0",
+          () => this.handleBottleAnswer(idx),
+          {
+            fillColor: 16096779,
+            highlightColor: 16707722,
+            borderColor: 4528643,
+            textColor: "#451a03",
+            fontSize: 24,
+            depth: 57
+          }
+        );
+        this.bottleAnswerBtns.push(btn);
+      }
+      this.bottleRewardBg = this.add.graphics();
+      this.bottleRewardCoin = this.add.image(0, 0, "gold_coin").setOrigin(0.5);
+      this.bottleRewardText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "20px",
+        color: "#15803d",
+        align: "center"
+      }).setOrigin(0.5);
+      this.bottleActionBtn = createPirateButton(
+        this,
+        0,
+        0,
+        230,
+        50,
+        "Schatz einsammeln!",
+        () => this.handleBottleAction(),
+        {
+          fillColor: 2278750,
+          highlightColor: 8843180,
+          borderColor: 1332013,
+          textColor: "#ffffff",
+          fontSize: 20,
+          depth: 57
+        }
+      );
+      this.bottleModalContainer.add([
+        this.bottleScrim,
+        this.bottlePanel,
+        this.bottleHeaderText,
+        this.bottleSubtitleText,
+        this.bottleJosefine.container,
+        this.bottleArtSprite,
+        this.bottleSpeakBtn.container,
+        this.bottleBodyText,
+        this.bottleEqBg,
+        this.bottleEqText,
+        ...this.bottleAnswerBtns.map((b) => b.container),
+        this.bottleRewardBg,
+        this.bottleRewardCoin,
+        this.bottleRewardText,
+        this.bottleActionBtn.container
+      ]);
+    }
+    openBottleModal(encounter) {
+      this.bottleEncounter = encounter;
+      this.bottleOpen = true;
+      this.bottleAnswered = false;
+      gameState.snapshot.bottleModalOpen = true;
+      this.bottleJosefine.refreshEquipment();
+      this.bottleSubtitleText.setText(encounter.title);
+      this.bottleArtSprite.setTexture("message_bottle");
+      if (encounter.kind === "riddle") {
+        this.bottleBodyText.setText(encounter.introText);
+        this.bottleEqBg.setVisible(true);
+        this.bottleEqText.setVisible(true).setText(`${encounter.a} \xD7 ${encounter.b} = ?`).setColor("#451a03");
+        this.bottleAnswerValues = [...encounter.choices];
+        this.bottleAnswerBtns.forEach((btn, i) => {
+          btn.setLabel(String(encounter.choices[i]));
+          btn.container.setVisible(true);
+        });
+        this.bottleRewardBg.setVisible(false);
+        this.bottleRewardCoin.setVisible(false);
+        this.bottleRewardText.setVisible(false);
+        this.bottleActionBtn.container.setVisible(false);
+        if (ttsManager.isEnabled()) {
+          ttsManager.speak(formatEquationForSpeech(encounter.a, encounter.b));
+        }
+      } else {
+        this.bottleBodyText.setText(encounter.storyText);
+        this.bottleEqBg.setVisible(false);
+        this.bottleEqText.setVisible(false);
+        this.bottleAnswerBtns.forEach((btn) => btn.container.setVisible(false));
+        this.bottleRewardBg.setVisible(true);
+        this.bottleRewardCoin.setVisible(true);
+        this.bottleRewardText.setVisible(true).setText(`+${encounter.rewardCoins} Goldm\xFCnzen!`).setColor("#15803d");
+        this.bottleActionBtn.setLabel("Schatz einsammeln!");
+        this.bottleActionBtn.container.setVisible(true);
+      }
+      this.bottleModalContainer.setVisible(true);
+      this.layoutBottleModal(this.scale.width, this.scale.height);
+    }
+    handleBottleAnswer(choiceIndex) {
+      if (!this.bottleOpen || this.bottleAnswered || !this.bottleEncounter) return;
+      if (this.bottleEncounter.kind !== "riddle") return;
+      this.bottleAnswered = true;
+      ttsManager.stop();
+      const chosen = this.bottleAnswerValues[choiceIndex];
+      const { a, b, answer, rewardCoins, consolationCoins } = this.bottleEncounter;
+      const isCorrect = chosen === answer;
+      this.bottleAnswerBtns.forEach((btn) => btn.container.setVisible(false));
+      this.bottleRewardBg.setVisible(true);
+      this.bottleRewardCoin.setVisible(true);
+      this.bottleRewardText.setVisible(true);
+      this.bottleActionBtn.setLabel("Weiter segeln!");
+      this.bottleActionBtn.container.setVisible(true);
+      const awarded = isCorrect ? rewardCoins : consolationCoins;
+      gameState.addBonusCoins(awarded);
+      this.coinBadge.setCoins(gameState.save.totalCoins);
+      this.animateCoinBadgeBounce();
+      this.refreshMapState();
+      if (isCorrect) {
+        audioManager.playSfx(this, "sfx_correct", 0.8);
+        this.time.delayedCall(140, () => audioManager.playSfx(this, "sfx_coin", 0.78));
+        this.time.delayedCall(260, () => audioManager.playSfx(this, "sfx_fanfare", 0.68));
+        this.tweens.add({
+          targets: this.bottleJosefine.container,
+          y: this.bottleJosefine.container.y - 10,
+          duration: 180,
+          yoyo: true,
+          repeat: 2,
+          ease: "Sine.easeOut"
+        });
+        this.bottleArtSprite.setTexture("gold_coin");
+        this.bottleEqText.setText(`${a} \xD7 ${b} = ${answer} \u2713`).setColor("#15803d");
+        this.bottleBodyText.setText(
+          formatPirateText(
+            "Juhu, Josefine! Goldrichtig gerechnet! Koko flattert begeistert vor Freude!"
+          )
+        );
+        this.bottleRewardText.setText(`+${awarded} Goldm\xFCnzen erhalten!`).setColor("#15803d");
+        spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+          depth: 62,
+          count: 20,
+          radius: 92
+        });
+      } else {
+        audioManager.playSfx(this, "sfx_wrong", 0.45);
+        this.time.delayedCall(220, () => audioManager.playSfx(this, "sfx_coin", 0.52));
+        this.bottleEqText.setText(`${a} \xD7 ${b} = ${answer}`).setColor("#b45309");
+        this.bottleBodyText.setText(
+          formatPirateText(
+            `Fast geschafft, Josefine! ${a} \xD7 ${b} ist ${answer}. Koko findet trotzdem ${awarded} Goldm\xFCnzen im Flaschenhals f\xFCr deinen Mut!`
+          )
+        );
+        this.bottleRewardText.setText(`+${awarded} Trost-Goldm\xFCnzen!`).setColor("#b45309");
+      }
+      this.layoutBottleModal(this.scale.width, this.scale.height);
+    }
+    handleBottleAction() {
+      if (!this.bottleOpen || !this.bottleEncounter) return;
+      if (this.bottleEncounter.kind === "treasure" && !this.bottleAnswered) {
+        this.bottleAnswered = true;
+        const awarded = this.bottleEncounter.rewardCoins;
+        gameState.addBonusCoins(awarded);
+        this.coinBadge.setCoins(gameState.save.totalCoins);
+        this.animateCoinBadgeBounce();
+        audioManager.playSfx(this, "sfx_coin", 0.8);
+        this.time.delayedCall(120, () => audioManager.playSfx(this, "sfx_fanfare", 0.65));
+        spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+          depth: 62,
+          count: 18,
+          radius: 86
+        });
+        this.closeBottleModal();
+        this.refreshMapState();
+        this.applyLayout(this.scale.width, this.scale.height);
+        this.showToast(`+${awarded} Goldm\xFCnzen aus der Flaschenpost!`);
+        return;
+      }
+      this.closeBottleModal();
+      this.applyLayout(this.scale.width, this.scale.height);
+    }
+    closeBottleModal() {
+      ttsManager.stop();
+      this.bottleOpen = false;
+      this.bottleEncounter = null;
+      gameState.snapshot.bottleModalOpen = false;
+      this.bottleModalContainer.setVisible(false);
+    }
+    animateCoinBadgeBounce() {
+      const badgeScale = this.coinBadge.container.scaleX || 1;
+      this.tweens.killTweensOf(this.coinBadge.container);
+      this.tweens.add({
+        targets: this.coinBadge.container,
+        scaleX: badgeScale * 1.16,
+        scaleY: badgeScale * 1.16,
+        duration: 150,
+        yoyo: true,
+        ease: "Back.easeOut"
+      });
+    }
+    layoutBottleModal(w, h) {
+      const safe = getSafeAreaInsets();
+      this.bottleScrim.clear();
+      this.bottleScrim.fillStyle(988970, 0.66);
+      this.bottleScrim.fillRect(0, 0, w, h);
+      const availW = Math.max(268, w - safe.left - safe.right - 24);
+      const availH = Math.max(300, h - safe.top - safe.bottom - 20);
+      const pw = Math.min(availW, 520);
+      const ph = Math.min(availH, 500);
+      const px = safe.left + (w - safe.left - safe.right) / 2;
+      const py = safe.top + (h - safe.top - safe.bottom) / 2;
+      const topY = py - ph / 2;
+      const bottomY = py + ph / 2;
+      this.bottlePanel.clear();
+      this.bottlePanel.fillStyle(16776171, 0.98);
+      this.bottlePanel.fillRoundedRect(px - pw / 2, topY, pw, ph, 26);
+      this.bottlePanel.lineStyle(5, 7877903, 1);
+      this.bottlePanel.strokeRoundedRect(px - pw / 2, topY, pw, ph, 26);
+      this.bottlePanel.fillStyle(947344, 1);
+      this.bottlePanel.fillRoundedRect(px - pw / 2 + 10, topY + 10, pw - 20, 48, 16);
+      this.bottleHeaderText.setPosition(px, topY + 34).setFontSize(pw < 350 ? "18px" : "22px").setWordWrapWidth(pw - 36);
+      const subY = topY + 72;
+      this.bottleSubtitleText.setPosition(px, subY).setFontSize(pw < 350 ? "16px" : "19px").setWordWrapWidth(pw - 36);
+      const artSize = Math.min(80, Math.max(58, ph * 0.16));
+      const josefineSize = artSize * 1.34;
+      const artY = subY + 18 + artSize * 0.5;
+      const hasSpeak = ttsManager.isSupported();
+      if (hasSpeak) {
+        this.bottleJosefine.setPosition(px - pw * 0.25, artY).setDisplaySize(josefineSize, josefineSize);
+        this.bottleArtSprite.setPosition(px - pw * 0.02, artY).setDisplaySize(artSize * 0.88, artSize * 0.88);
+        this.bottleSpeakBtn.setScale(Math.min(0.92, pw / 390)).setPosition(px + pw * 0.26, artY);
+        this.bottleSpeakBtn.container.setVisible(true);
+      } else {
+        this.bottleJosefine.setPosition(px - pw * 0.15, artY).setDisplaySize(josefineSize, josefineSize);
+        this.bottleArtSprite.setPosition(px + pw * 0.15, artY).setDisplaySize(artSize * 0.88, artSize * 0.88);
+        this.bottleSpeakBtn.container.setVisible(false);
+      }
+      const bodyTop = artY + artSize * 0.5 + 10;
+      const isRiddle = this.bottleEncounter?.kind === "riddle";
+      const showChoices = isRiddle && !this.bottleAnswered;
+      const lowerBlockH = showChoices ? 194 : isRiddle ? 182 : 128;
+      const availBodyH = Math.max(48, bottomY - lowerBlockH - bodyTop);
+      let bodyFontSize = pw < 360 ? 13 : 14.5;
+      this.bottleBodyText.setFontSize(`${bodyFontSize}px`).setWordWrapWidth(pw - 44);
+      while (this.bottleBodyText.height > availBodyH && bodyFontSize > 10.5) {
+        bodyFontSize -= 0.5;
+        this.bottleBodyText.setFontSize(`${bodyFontSize}px`);
+      }
+      this.bottleBodyText.setPosition(px, bodyTop + availBodyH / 2);
+      if (isRiddle) {
+        const eqW = Math.min(pw - 56, 260);
+        const eqH = 52;
+        const eqY = showChoices ? bottomY - 160 : bottomY - 154;
+        this.bottleEqBg.clear();
+        this.bottleEqBg.fillStyle(16708551, 1);
+        this.bottleEqBg.fillRoundedRect(px - eqW / 2, eqY - eqH / 2, eqW, eqH, 16);
+        this.bottleEqBg.lineStyle(3.5, 14251782, 1);
+        this.bottleEqBg.strokeRoundedRect(px - eqW / 2, eqY - eqH / 2, eqW, eqH, 16);
+        this.bottleEqText.setPosition(px, eqY).setFontSize(pw < 350 ? "26px" : "32px");
+        if (showChoices) {
+          const btnScale = Math.min(0.95, (pw - 52) / 316);
+          const colGap = 82 * btnScale;
+          const row1Y = bottomY - 94;
+          const row2Y = bottomY - 36;
+          const coords = [
+            { x: px - colGap, y: row1Y },
+            { x: px + colGap, y: row1Y },
+            { x: px - colGap, y: row2Y },
+            { x: px + colGap, y: row2Y }
+          ];
+          this.bottleAnswerBtns.forEach((btn, i) => {
+            btn.setScale(btnScale).setPosition(coords[i].x, coords[i].y);
+          });
+        }
+      }
+      if (!showChoices) {
+        const rewardW = Math.min(pw - 48, 340);
+        const rewardH = 44;
+        const rewardY = bottomY - 90;
+        this.bottleRewardBg.clear();
+        this.bottleRewardBg.fillStyle(16708551, 1);
+        this.bottleRewardBg.fillRoundedRect(px - rewardW / 2, rewardY - rewardH / 2, rewardW, rewardH, 16);
+        this.bottleRewardBg.lineStyle(3, 16096779, 1);
+        this.bottleRewardBg.strokeRoundedRect(px - rewardW / 2, rewardY - rewardH / 2, rewardW, rewardH, 16);
+        this.bottleRewardText.setFontSize(pw < 360 ? "16px" : "19px");
+        const coinSize = 28;
+        const totalRewardContentW = coinSize + 8 + this.bottleRewardText.width;
+        const startX = px - totalRewardContentW / 2;
+        this.bottleRewardCoin.setPosition(startX + coinSize / 2, rewardY).setDisplaySize(coinSize, coinSize);
+        this.bottleRewardText.setOrigin(0, 0.5).setPosition(startX + coinSize + 8, rewardY);
+        const actionScale = Math.min(0.96, (pw - 40) / 240);
+        this.bottleActionBtn.setScale(actionScale).setPosition(px, bottomY - 34);
+      }
     }
   };
 
@@ -11569,6 +13990,19 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       gameState.save.completedLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
       gameState.save.purchasedCargo = [2, 3, 4, 5, 6, 7, 8, 9, 10];
       gameState.save.unlockedLevel = 11;
+      for (let i = 1; i <= 11; i++) {
+        gameState.save.stars[i] = Math.max(gameState.save.stars[i] ?? 0, 3);
+      }
+      gameState.save.lockCompletedLevels = Array.from(
+        /* @__PURE__ */ new Set([...gameState.save.lockCompletedLevels, 1, 2, 3])
+      ).sort((a, b) => a - b);
+      gameState.save.cannonCompletedLevels = Array.from(
+        /* @__PURE__ */ new Set([...gameState.save.cannonCompletedLevels, 1, 2])
+      ).sort((a, b) => a - b);
+      gameState.save.bonusCompletedLevels = Array.from(
+        /* @__PURE__ */ new Set([...gameState.save.bonusCompletedLevels, 1, 2])
+      ).sort((a, b) => a - b);
+      gameState.save.bottlesCollected = Math.max(gameState.save.bottlesCollected ?? 0, 2);
       gameState.save.totalCoins = Math.max(gameState.save.totalCoins, 600);
       gameState.syncSnapshotMeta();
       persistSaveData(gameState.save);

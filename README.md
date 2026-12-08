@@ -4,6 +4,12 @@ Ein browserbasiertes Lernspiel, bei dem Kinder Kapitänin Josefine und Papagei K
 
 Das Projekt wurde mit **Google PillowFort** erstellt und verwendet im Browserspiel zusätzlich **Phaser**. PillowFort stellt in der ursprünglichen Plattformumgebung die optionale plattformweite Speicherung bereit. Beim selbstständigen Hosting funktioniert das Spiel mit dem lokalen Browserspeicher als Fallback.
 
+## Mit Pillowfort spielen
+
+- [Piraten Malreihe direkt in Pillowfort spielen](https://labs.google.com/pillowfort/title/bf383e79-f85f-4586-8e79-cda311c4b825)
+  Benötigt ein Google-Konto in einer für Pillowfort freigeschalteten Region.
+- [Pillowfort kennenlernen – KI-Experiment von Google Labs](https://labs.google.com/pillowfort/about)
+
 ## Eindrücke
 
 ![Titelbild von Piraten Malreihe](docs/screenshots/title-screen.jpg)
@@ -18,6 +24,8 @@ Das Projekt wurde mit **Google PillowFort** erstellt und verwendet im Browserspi
 - mehrere Spielerprofile
 - Musik, Soundeffekte und optionale Vorlesefunktion
 - automatische Speicherung im Browser
+- geheime Flaschenpost mit Rätseln und Bonusmünzen auf der Schatzkarte
+- druckbare Urkunden und Abzeichen als PNG-Download
 - Bedienung mit Maus oder Touchscreen
 
 ## Lokal starten
@@ -98,7 +106,8 @@ Phaser muss zum Starten erreichbar sein. Für eine vollständig selbst gehostete
 
 ## Lizenzen und Attribution
 
-- Erstellt mit **Google PillowFort**.
+- Erstellt mit [Google Pillowfort](https://labs.google.com/pillowfort/about), einem KI-Experiment von Google Labs.
+- [Originalveröffentlichung von Piraten Malreihe in Pillowfort](https://labs.google.com/pillowfort/title/bf383e79-f85f-4586-8e79-cda311c4b825) (Google-Konto und freigeschaltete Region erforderlich).
 - Phaser ist unter der MIT-Lizenz verfügbar; Hinweise zu enthaltenen Drittanbietern stehen in [`LICENSES.txt`](LICENSES.txt).
 - Schriftdateien und zugehörige Lizenzen befinden sich unter [`assets/fonts/`](assets/fonts/).
 

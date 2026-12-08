@@ -5,12 +5,24 @@ import { gameState } from '../gameState';
 import { LEVELS } from '../levels';
 import { getPiratePossessive } from '../pirateName';
 import { getActiveProfile } from '../platform';
+import {
+  closeCertificatesModal,
+  isCertificatesModalOpen,
+  openCertificatesModal,
+} from '../certificatesModal';
 import { closeProfileModal, isProfileModalOpen, openProfileModal } from '../profileModal';
 import { ShipVisual } from '../shipRenderer';
 import { getCannonStoryForLevel } from '../cannonStory';
+import {
+  BottleEncounter,
+  createBottleEncounter,
+  getBottleRemainingCooldownMs,
+  markBottleCollected,
+} from '../messageBottle';
+import { formatPirateText } from '../pirateName';
 import { getBonusStoryForLevel, getCargoForLevel, getStoryForLevel } from '../story';
 import { buildGearEnrichedIntro } from '../storyGear';
-import { ttsManager } from '../tts';
+import { formatEquationForSpeech, ttsManager } from '../tts';
 import { LevelConfig, PlayMode } from '../types';
 import {
   AudioControlsHandle,
@@ -61,6 +73,7 @@ export class MapScene extends Phaser.Scene {
   private backBtn!: ButtonHandle;
   private logbookBtn!: ButtonHandle;
   private shopSceneBtn!: ButtonHandle;
+  private certificatesBtn!: ButtonHandle;
   private profileBtn!: ButtonHandle;
   private coinBadge!: { container: Phaser.GameObjects.Container; setCoins: (n: number) => void };
   private audioControls!: AudioControlsHandle;
@@ -148,6 +161,43 @@ export class MapScene extends Phaser.Scene {
   private modeOpen = false;
   private modeTargetLevelId = 1;
 
+  // Mysterious Message-in-a-Bottle ("Geheime Flaschenpost") on open ocean
+  private bottleContainer!: Phaser.GameObjects.Container;
+  private bottleRippleGfx!: Phaser.GameObjects.Graphics;
+  private bottleGlowGfx!: Phaser.GameObjects.Graphics;
+  private bottleBobGroup!: Phaser.GameObjects.Container;
+  private bottleSprite!: Phaser.GameObjects.Image;
+  private bottleSparkles: Phaser.GameObjects.Graphics[] = [];
+  private bottleTagBg!: Phaser.GameObjects.Graphics;
+  private bottleTagText!: Phaser.GameObjects.Text;
+  private bottleHitZone!: Phaser.GameObjects.Zone;
+  private bottleVisible = false;
+  private bottleSpotIndex = 0;
+  private bottleSpawnTimer?: Phaser.Time.TimerEvent;
+  private bottleCandidates: Array<{ x: number; y: number }> = [];
+
+  // Flaschenpost Modal
+  private bottleModalContainer!: Phaser.GameObjects.Container;
+  private bottleScrim!: Phaser.GameObjects.Graphics;
+  private bottlePanel!: Phaser.GameObjects.Graphics;
+  private bottleHeaderText!: Phaser.GameObjects.Text;
+  private bottleSubtitleText!: Phaser.GameObjects.Text;
+  private bottleJosefine!: JosefineVisual;
+  private bottleArtSprite!: Phaser.GameObjects.Image;
+  private bottleSpeakBtn!: SpeakButtonHandle;
+  private bottleBodyText!: Phaser.GameObjects.Text;
+  private bottleEqBg!: Phaser.GameObjects.Graphics;
+  private bottleEqText!: Phaser.GameObjects.Text;
+  private bottleAnswerBtns: ButtonHandle[] = [];
+  private bottleAnswerValues: number[] = [0, 0, 0, 0];
+  private bottleRewardBg!: Phaser.GameObjects.Graphics;
+  private bottleRewardCoin!: Phaser.GameObjects.Image;
+  private bottleRewardText!: Phaser.GameObjects.Text;
+  private bottleActionBtn!: ButtonHandle;
+  private bottleOpen = false;
+  private bottleAnswered = false;
+  private bottleEncounter: BottleEncounter | null = null;
+
   private toastContainer!: Phaser.GameObjects.Container;
   private toastBg!: Phaser.GameObjects.Graphics;
   private toastText!: Phaser.GameObjects.Text;
@@ -163,10 +213,19 @@ export class MapScene extends Phaser.Scene {
     this.shopOpen = false;
     this.logOpen = false;
     this.modeOpen = false;
+    this.bottleOpen = false;
+    this.bottleAnswered = false;
+    this.bottleVisible = false;
+    this.bottleEncounter = null;
+    this.bottleSparkles = [];
+    this.bottleAnswerBtns = [];
+    this.bottleCandidates = [];
     this.logTab = 'main';
     this.nodes = [];
     gameState.recomputeUnlockedLevel();
     gameState.snapshot.screen = 'map';
+    gameState.snapshot.bottleAvailable = false;
+    gameState.snapshot.bottleModalOpen = false;
     gameState.syncSnapshotMeta();
   }
 
@@ -230,7 +289,9 @@ export class MapScene extends Phaser.Scene {
           this.transitionStarted ||
           this.shopOpen ||
           this.modeOpen ||
-          isProfileModalOpen()
+          this.bottleOpen ||
+          isProfileModalOpen() ||
+          isCertificatesModalOpen()
         ) {
           return;
         }
@@ -268,6 +329,30 @@ export class MapScene extends Phaser.Scene {
       }
     );
 
+    this.certificatesBtn = createPirateButton(
+      this,
+      0,
+      0,
+      104,
+      44,
+      'Urkunden',
+      () => {
+        if (this.isAnyModalOpen()) return;
+        openCertificatesModal({
+          onClickSfx: () => audioManager.playSfx(this, 'sfx_click', 0.6),
+          onSaveSfx: () => audioManager.playSfx(this, 'sfx_fanfare', 0.65),
+        });
+      },
+      {
+        fillColor: 0x7c3aed,
+        highlightColor: 0xc4b5fd,
+        borderColor: 0x4c1d95,
+        textColor: '#fef08a',
+        fontSize: 18,
+        depth: 25,
+      }
+    );
+
     this.profileBtn = createProfileButton(this, 0, 0, 25, () => {
       if (this.isAnyModalOpen()) return;
       openProfileModal({
@@ -280,15 +365,24 @@ export class MapScene extends Phaser.Scene {
       onTtsToggle: (enabled) => {
         if (enabled && this.logOpen) {
           ttsManager.speak(`${this.logChapterTitle.text}. ${this.logBodyText.text}`);
+        } else if (
+          enabled &&
+          this.bottleOpen &&
+          this.bottleEncounter?.kind === 'riddle' &&
+          !this.bottleAnswered
+        ) {
+          ttsManager.speak(formatEquationForSpeech(this.bottleEncounter.a, this.bottleEncounter.b));
         }
       },
     });
 
     this.createNodes();
+    this.createMessageBottle();
     this.createHarborBar();
     this.createShopModal();
     this.createLogbookModal();
     this.createModeModal();
+    this.createBottleModal();
 
     this.toastContainer = this.add.container(0, 0).setDepth(60).setAlpha(0);
     this.toastBg = this.add.graphics();
@@ -312,11 +406,17 @@ export class MapScene extends Phaser.Scene {
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
+      this.bottleSpawnTimer?.remove();
+      this.bottleSpawnTimer = undefined;
+      gameState.snapshot.bottleAvailable = false;
+      gameState.snapshot.bottleModalOpen = false;
       closeProfileModal();
+      closeCertificatesModal();
       ttsManager.stop();
     });
 
     this.applyLayout(this.scale.width, this.scale.height);
+    this.scheduleNextBottle();
     audioManager.setContext(this, 'map');
   }
 
@@ -326,7 +426,9 @@ export class MapScene extends Phaser.Scene {
       this.shopOpen ||
       this.logOpen ||
       this.modeOpen ||
-      isProfileModalOpen()
+      this.bottleOpen ||
+      isProfileModalOpen() ||
+      isCertificatesModalOpen()
     );
   }
 
@@ -1596,24 +1698,30 @@ export class MapScene extends Phaser.Scene {
         .setScale(hudScale)
         .setPosition(w - padRight - (audioW + 71) * hudScale, hudY);
 
-      // Row 2: Profil button on left + SCHATZKARTE pill filling remaining space
+      // Row 2: Profil on left, SCHATZKARTE pill in center, Urkunden on right
       headerY = padTop + 72;
-      const pScale = Math.min(0.9, Math.max(0.72, safeW / 460));
+      const pScale = Math.min(0.88, Math.max(0.64, safeW / 470));
       this.profileBtn.setScale(pScale).setPosition(padLeft + 48 * pScale, headerY);
+      this.certificatesBtn.setScale(pScale).setPosition(w - padRight - 52 * pScale, headerY);
 
       const pillLeft = padLeft + 96 * pScale + 8;
-      const pillRight = w - padRight;
-      pillW = Math.min(390, Math.max(180, pillRight - pillLeft));
+      const pillRight = w - padRight - 104 * pScale - 8;
+      pillW = Math.min(390, Math.max(150, pillRight - pillLeft));
       pillH = isShort ? 46 : 52;
       pillCenterX = pillLeft + (pillRight - pillLeft) / 2;
     } else {
-      // Wide single-row top bar
-      const neededWideW = 372 + 240 + 130 + audioW + 32;
-      const hudScale = Math.min(isShort ? 0.84 : 1, Math.max(0.64, safeW / neededWideW));
+      // Wide single-row top bar: Start, Logbuch, Laden, Urkunden, Profil | SCHATZKARTE | Coin, Audio
+      const neededWideW = 486 + 220 + 130 + audioW + 32;
+      const hudScale = Math.min(isShort ? 0.84 : 1, Math.max(0.6, safeW / neededWideW));
       this.backBtn.setScale(hudScale).setPosition(padLeft + 39 * hudScale, hudY);
       this.logbookBtn.setScale(hudScale).setPosition(padLeft + (39 + 92) * hudScale, hudY);
       this.shopSceneBtn.setScale(hudScale).setPosition(padLeft + (39 + 92 + 94) * hudScale, hudY);
-      this.profileBtn.setScale(hudScale).setPosition(padLeft + (39 + 92 + 94 + 95) * hudScale, hudY);
+      this.certificatesBtn
+        .setScale(hudScale)
+        .setPosition(padLeft + (39 + 92 + 94 + 99) * hudScale, hudY);
+      this.profileBtn
+        .setScale(hudScale)
+        .setPosition(padLeft + (39 + 92 + 94 + 99 + 106) * hudScale, hudY);
 
       this.audioControls.container
         .setScale(hudScale)
@@ -1623,10 +1731,10 @@ export class MapScene extends Phaser.Scene {
         .setPosition(w - padRight - (audioW + 71) * hudScale, hudY);
 
       headerY = padTop + (isShort ? 26 : 30);
-      const leftUsed = padLeft + 372 * hudScale;
+      const leftUsed = padLeft + 486 * hudScale;
       const rightUsed = padRight + (audioW + 136) * hudScale;
-      const freeSpace = Math.max(200, w - leftUsed - rightUsed - 16);
-      pillW = Math.min(freeSpace, isShort ? 290 : 340);
+      const freeSpace = Math.max(180, w - leftUsed - rightUsed - 16);
+      pillW = Math.min(freeSpace, isShort ? 280 : 320);
       pillH = isShort ? 48 : 54;
       pillCenterX = Phaser.Math.Clamp(
         centerX,
@@ -1833,9 +1941,23 @@ export class MapScene extends Phaser.Scene {
       hitRect?.setSize(hitW, hitH);
     });
 
+    this.updateBottleCandidates(
+      positions,
+      islandDisp,
+      topBound,
+      bottomBound,
+      leftBound,
+      rightBound,
+      centerX,
+      isPortrait,
+      isShort
+    );
+    this.layoutMessageBottle(w, h, isPortrait, isShort);
+
     if (this.shopOpen) this.layoutShopModal(w, h);
     if (this.logOpen) this.layoutLogbookModal(w, h);
     if (this.modeOpen) this.layoutModeModal(w, h);
+    if (this.bottleOpen) this.layoutBottleModal(w, h);
   }
 
   private layoutModeModal(w: number, h: number): void {
@@ -2205,5 +2327,736 @@ export class MapScene extends Phaser.Scene {
       this.logBodyText.setFontSize(`${bodyFontSize}px`);
     }
     this.logBodyText.setPosition(px, bodyTop + availBodyH / 2);
+  }
+
+  // =========================================================================
+  // Geheime Flaschenpost (Collectible Floating Message-in-a-Bottle)
+  // =========================================================================
+
+  private createMessageBottle(): void {
+    this.bottleContainer = this.add.container(0, 0).setDepth(14).setVisible(false);
+
+    this.bottleRippleGfx = this.add.graphics();
+    this.bottleRippleGfx.lineStyle(2.5, 0xe0f2fe, 0.72);
+    this.bottleRippleGfx.strokeEllipse(0, 16, 62, 20);
+    this.bottleRippleGfx.lineStyle(1.8, 0xfef08a, 0.45);
+    this.bottleRippleGfx.strokeEllipse(0, 16, 42, 13);
+
+    this.bottleGlowGfx = this.add.graphics();
+    this.bottleGlowGfx.fillStyle(0xfef08a, 0.24);
+    this.bottleGlowGfx.fillCircle(0, 0, 42);
+    this.bottleGlowGfx.fillStyle(0x38bdf8, 0.2);
+    this.bottleGlowGfx.fillCircle(0, 0, 30);
+    this.bottleGlowGfx.fillStyle(0xffffff, 0.22);
+    this.bottleGlowGfx.fillCircle(0, -2, 18);
+
+    this.bottleBobGroup = this.add.container(0, 0);
+    this.bottleSprite = this.add.image(0, 0, 'message_bottle').setOrigin(0.5);
+    this.bottleBobGroup.add(this.bottleSprite);
+
+    const sparkleOffsets = [
+      { x: -24, y: -22, size: 7, delay: 0 },
+      { x: 26, y: -14, size: 6, delay: 480 },
+      { x: 18, y: 18, size: 5.5, delay: 960 },
+    ];
+    for (const sp of sparkleOffsets) {
+      const star = this.add.graphics().setPosition(sp.x, sp.y);
+      star.fillStyle(0xfef08a, 1);
+      const s = sp.size;
+      star.fillTriangle(0, -s, s * 0.34, 0, -s * 0.34, 0);
+      star.fillTriangle(0, s, s * 0.34, 0, -s * 0.34, 0);
+      star.fillTriangle(-s, 0, 0, -s * 0.34, 0, s * 0.34);
+      star.fillTriangle(s, 0, 0, -s * 0.34, 0, s * 0.34);
+      this.bottleBobGroup.add(star);
+      this.bottleSparkles.push(star);
+
+      this.tweens.add({
+        targets: star,
+        scaleX: 0.35,
+        scaleY: 0.35,
+        alpha: 0.2,
+        duration: 750,
+        delay: sp.delay,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    this.bottleTagBg = this.add.graphics();
+    this.bottleTagText = this.add
+      .text(0, 38, 'Flaschenpost!', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '12px',
+        color: '#fef08a',
+        stroke: '#451a03',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5);
+
+    this.bottleHitZone = this.add
+      .zone(0, 4, 108, 108)
+      .setInteractive({ useHandCursor: true });
+
+    this.bottleContainer.add([
+      this.bottleRippleGfx,
+      this.bottleGlowGfx,
+      this.bottleBobGroup,
+      this.bottleTagBg,
+      this.bottleTagText,
+      this.bottleHitZone,
+    ]);
+
+    // Gentle wave bobbing + rocking
+    this.tweens.add({
+      targets: this.bottleBobGroup,
+      y: -6,
+      angle: 7,
+      duration: 1400,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    // Subtle glow pulse
+    this.tweens.add({
+      targets: this.bottleGlowGfx,
+      scaleX: 1.14,
+      scaleY: 1.14,
+      alpha: 0.55,
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    // Expanding water ripple pulse
+    this.tweens.add({
+      targets: this.bottleRippleGfx,
+      scaleX: 1.24,
+      scaleY: 1.18,
+      alpha: 0.25,
+      duration: 1650,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this.bottleHitZone.on('pointerover', () => {
+      if (this.isAnyModalOpen() || !this.bottleVisible) return;
+      this.tweens.add({
+        targets: this.bottleContainer,
+        scaleX: 1.12,
+        scaleY: 1.12,
+        duration: 100,
+        ease: 'Back.easeOut',
+      });
+    });
+
+    this.bottleHitZone.on('pointerout', () => {
+      if (!this.bottleVisible) return;
+      this.tweens.add({
+        targets: this.bottleContainer,
+        scaleX: 1,
+        scaleY: 1,
+        duration: 110,
+      });
+    });
+
+    this.bottleHitZone.on('pointerup', () => {
+      if (this.isAnyModalOpen() || !this.bottleVisible) return;
+      audioManager.unlockAndStartMusic(this);
+      this.onBottleClicked();
+    });
+  }
+
+  private updateBottleCandidates(
+    islandPositions: Array<{ x: number; y: number }>,
+    islandDisp: number,
+    topBound: number,
+    bottomBound: number,
+    leftBound: number,
+    rightBound: number,
+    centerX: number,
+    isPortrait: boolean,
+    isShort: boolean
+  ): void {
+    const rawCandidates: Array<{ x: number; y: number }> = [];
+
+    if (isPortrait) {
+      const rowStep = (bottomBound - topBound) / 5;
+      for (let r = 0; r < 4; r++) {
+        rawCandidates.push({
+          x: centerX,
+          y: topBound + (r + 0.52) * rowStep,
+        });
+      }
+    } else {
+      const row1Y = topBound + (bottomBound - topBound) * (isShort ? 0.16 : 0.22);
+      const row2Y = topBound + (bottomBound - topBound) * (isShort ? 0.8 : 0.76);
+      const midY = (row1Y + row2Y) * 0.5 + (isShort ? 6 : 12);
+      const fractions = [0.16, 0.34, 0.52, 0.7, 0.86];
+      for (const f of fractions) {
+        rawCandidates.push({
+          x: leftBound + (rightBound - leftBound) * f,
+          y: midY,
+        });
+      }
+    }
+
+    const minClearance = islandDisp * 0.78 + 26;
+    const scored = rawCandidates.map((pt) => {
+      let minDist = Infinity;
+      for (let i = 0; i < islandPositions.length; i++) {
+        const p = islandPositions[i];
+        const dMain = Phaser.Math.Distance.Between(pt.x, pt.y, p.x, p.y + 10);
+        const dBonus = Phaser.Math.Distance.Between(
+          pt.x,
+          pt.y,
+          p.x + islandDisp * 0.56,
+          p.y - islandDisp * 0.34
+        );
+        minDist = Math.min(minDist, dMain, dBonus);
+      }
+      return { pt, minDist };
+    });
+
+    const safeSpots = scored.filter((s) => s.minDist >= minClearance).map((s) => s.pt);
+    if (safeSpots.length > 0) {
+      this.bottleCandidates = safeSpots;
+    } else {
+      scored.sort((a, b) => b.minDist - a.minDist);
+      this.bottleCandidates = scored.slice(0, 2).map((s) => s.pt);
+    }
+  }
+
+  private layoutMessageBottle(
+    w: number,
+    h: number,
+    isPortrait: boolean,
+    isShort: boolean
+  ): void {
+    if (!this.bottleContainer || this.bottleCandidates.length === 0) return;
+
+    const idx = this.bottleSpotIndex % this.bottleCandidates.length;
+    const pos = this.bottleCandidates[idx];
+    this.bottleContainer.setPosition(pos.x, pos.y);
+
+    const bottleSize = isShort
+      ? 46
+      : isPortrait
+        ? Math.max(48, Math.min(60, Math.round(Math.min(w, h) * 0.13)))
+        : Math.max(54, Math.min(68, Math.round(Math.min(w / 18, h / 10.5))));
+    this.bottleSprite.setDisplaySize(bottleSize, bottleSize);
+
+    const tagY = bottleSize * 0.5 + 11;
+    this.bottleTagText.setPosition(0, tagY);
+    this.bottleTagText.setFontSize(isShort ? '10.5px' : '12px');
+    const tagW = Math.max(78, this.bottleTagText.width + 14);
+    const tagH = isShort ? 18 : 21;
+    this.bottleTagBg.clear();
+    this.bottleTagBg.fillStyle(0x0e7490, 0.92);
+    this.bottleTagBg.fillRoundedRect(-tagW / 2, tagY - tagH / 2, tagW, tagH, 10);
+    this.bottleTagBg.lineStyle(2, 0xfef08a, 1);
+    this.bottleTagBg.strokeRoundedRect(-tagW / 2, tagY - tagH / 2, tagW, tagH, 10);
+
+    const hitDim = Math.max(92, Math.round(bottleSize * 1.65));
+    this.bottleHitZone.setSize(hitDim, hitDim);
+    const hitRect = this.bottleHitZone.input?.hitArea as Phaser.Geom.Rectangle | undefined;
+    hitRect?.setSize(hitDim, hitDim);
+
+    if (this.bottleVisible) {
+      gameState.snapshot.bottlePos = { x: Math.round(pos.x), y: Math.round(pos.y) };
+    }
+  }
+
+  private scheduleNextBottle(): void {
+    this.bottleSpawnTimer?.remove();
+    const delay = Math.max(400, getBottleRemainingCooldownMs());
+    this.bottleSpawnTimer = this.time.delayedCall(delay, () => {
+      this.trySpawnMessageBottle();
+    });
+  }
+
+  private trySpawnMessageBottle(): void {
+    if (this.bottleVisible || this.transitionStarted) return;
+    if (this.isAnyModalOpen()) {
+      this.bottleSpawnTimer = this.time.delayedCall(1500, () => {
+        this.trySpawnMessageBottle();
+      });
+      return;
+    }
+
+    if (this.bottleCandidates.length > 0) {
+      this.bottleSpotIndex = Math.floor(Math.random() * this.bottleCandidates.length);
+    }
+
+    const w = this.scale.width;
+    const h = this.scale.height;
+    this.bottleVisible = true;
+    this.layoutMessageBottle(w, h, w < h * 0.98, h < 480);
+
+    gameState.snapshot.bottleAvailable = true;
+    gameState.snapshot.bottlePos = {
+      x: Math.round(this.bottleContainer.x),
+      y: Math.round(this.bottleContainer.y),
+    };
+    this.bottleContainer.setVisible(true).setScale(0.2).setAlpha(0);
+
+    audioManager.playSfx(this, 'sfx_splash', 0.35);
+    this.tweens.add({
+      targets: this.bottleContainer,
+      scaleX: 1,
+      scaleY: 1,
+      alpha: 1,
+      duration: 420,
+      ease: 'Back.easeOut',
+    });
+
+    spawnSparkleBurst(this, this.bottleContainer.x, this.bottleContainer.y, {
+      depth: 18,
+      count: 10,
+      radius: 46,
+      colors: [0xfef08a, 0x38bdf8, 0xffffff],
+    });
+  }
+
+  private onBottleClicked(): void {
+    const bx = this.bottleContainer.x;
+    const by = this.bottleContainer.y;
+
+    audioManager.playSfx(this, 'sfx_splash', 0.45);
+    audioManager.playSfx(this, 'sfx_coin', 0.72);
+    spawnSparkleBurst(this, bx, by, {
+      depth: 42,
+      count: 16,
+      radius: 66,
+      colors: [0xfef08a, 0xfbbf24, 0x38bdf8, 0xffffff],
+    });
+
+    this.bottleVisible = false;
+    this.bottleContainer.setVisible(false);
+    gameState.snapshot.bottleAvailable = false;
+    gameState.snapshot.bottlePos = null;
+
+    markBottleCollected();
+    gameState.recordBottleCollected();
+    this.scheduleNextBottle();
+
+    const encounter = createBottleEncounter(gameState.save.unlockedLevel);
+    this.openBottleModal(encounter);
+  }
+
+  private createBottleModal(): void {
+    this.bottleModalContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
+    this.bottleScrim = this.add.graphics();
+    this.bottlePanel = this.add.graphics();
+
+    this.bottleHeaderText = this.add
+      .text(0, 0, 'GEHEIME FLASCHENPOST', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '23px',
+        color: '#fef08a',
+        stroke: '#451a03',
+        strokeThickness: 5,
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    this.bottleSubtitleText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '19px',
+        color: '#0e7490',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    this.bottleJosefine = new JosefineVisual(this, 0, 0, {
+      mode: 'animated',
+      anchorBottom: false,
+    });
+
+    this.bottleArtSprite = this.add.image(0, 0, 'message_bottle').setOrigin(0.5);
+
+    this.bottleSpeakBtn = createSpeakButton(this, 0, 0, 57, () => {
+      if (!this.bottleEncounter) return;
+      if (this.bottleEncounter.kind === 'riddle' && !this.bottleAnswered) {
+        ttsManager.speakOrStop(
+          `${this.bottleBodyText.text} ${formatEquationForSpeech(this.bottleEncounter.a, this.bottleEncounter.b)}`
+        );
+      } else {
+        ttsManager.speakOrStop(`${this.bottleSubtitleText.text}. ${this.bottleBodyText.text}`);
+      }
+    });
+
+    this.bottleBodyText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_BODY,
+        fontSize: '15px',
+        color: '#451a03',
+        fontStyle: 'bold',
+        align: 'center',
+        lineSpacing: 4,
+        wordWrap: { width: 420 },
+      })
+      .setOrigin(0.5);
+
+    this.bottleEqBg = this.add.graphics();
+    this.bottleEqText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '34px',
+        color: '#451a03',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    for (let i = 0; i < 4; i++) {
+      const idx = i;
+      const btn = createPirateButton(
+        this,
+        0,
+        0,
+        148,
+        50,
+        '0',
+        () => this.handleBottleAnswer(idx),
+        {
+          fillColor: 0xf59e0b,
+          highlightColor: 0xfef08a,
+          borderColor: 0x451a03,
+          textColor: '#451a03',
+          fontSize: 24,
+          depth: 57,
+        }
+      );
+      this.bottleAnswerBtns.push(btn);
+    }
+
+    this.bottleRewardBg = this.add.graphics();
+    this.bottleRewardCoin = this.add.image(0, 0, 'gold_coin').setOrigin(0.5);
+    this.bottleRewardText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '20px',
+        color: '#15803d',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    this.bottleActionBtn = createPirateButton(
+      this,
+      0,
+      0,
+      230,
+      50,
+      'Schatz einsammeln!',
+      () => this.handleBottleAction(),
+      {
+        fillColor: 0x22c55e,
+        highlightColor: 0x86efac,
+        borderColor: 0x14532d,
+        textColor: '#ffffff',
+        fontSize: 20,
+        depth: 57,
+      }
+    );
+
+    this.bottleModalContainer.add([
+      this.bottleScrim,
+      this.bottlePanel,
+      this.bottleHeaderText,
+      this.bottleSubtitleText,
+      this.bottleJosefine.container,
+      this.bottleArtSprite,
+      this.bottleSpeakBtn.container,
+      this.bottleBodyText,
+      this.bottleEqBg,
+      this.bottleEqText,
+      ...this.bottleAnswerBtns.map((b) => b.container),
+      this.bottleRewardBg,
+      this.bottleRewardCoin,
+      this.bottleRewardText,
+      this.bottleActionBtn.container,
+    ]);
+  }
+
+  private openBottleModal(encounter: BottleEncounter): void {
+    this.bottleEncounter = encounter;
+    this.bottleOpen = true;
+    this.bottleAnswered = false;
+    gameState.snapshot.bottleModalOpen = true;
+
+    this.bottleJosefine.refreshEquipment();
+    this.bottleSubtitleText.setText(encounter.title);
+    this.bottleArtSprite.setTexture('message_bottle');
+
+    if (encounter.kind === 'riddle') {
+      this.bottleBodyText.setText(encounter.introText);
+      this.bottleEqBg.setVisible(true);
+      this.bottleEqText
+        .setVisible(true)
+        .setText(`${encounter.a} × ${encounter.b} = ?`)
+        .setColor('#451a03');
+
+      this.bottleAnswerValues = [...encounter.choices];
+      this.bottleAnswerBtns.forEach((btn, i) => {
+        btn.setLabel(String(encounter.choices[i]));
+        btn.container.setVisible(true);
+      });
+
+      this.bottleRewardBg.setVisible(false);
+      this.bottleRewardCoin.setVisible(false);
+      this.bottleRewardText.setVisible(false);
+      this.bottleActionBtn.container.setVisible(false);
+
+      if (ttsManager.isEnabled()) {
+        ttsManager.speak(formatEquationForSpeech(encounter.a, encounter.b));
+      }
+    } else {
+      this.bottleBodyText.setText(encounter.storyText);
+      this.bottleEqBg.setVisible(false);
+      this.bottleEqText.setVisible(false);
+      this.bottleAnswerBtns.forEach((btn) => btn.container.setVisible(false));
+
+      this.bottleRewardBg.setVisible(true);
+      this.bottleRewardCoin.setVisible(true);
+      this.bottleRewardText
+        .setVisible(true)
+        .setText(`+${encounter.rewardCoins} Goldmünzen!`)
+        .setColor('#15803d');
+      this.bottleActionBtn.setLabel('Schatz einsammeln!');
+      this.bottleActionBtn.container.setVisible(true);
+    }
+
+    this.bottleModalContainer.setVisible(true);
+    this.layoutBottleModal(this.scale.width, this.scale.height);
+  }
+
+  private handleBottleAnswer(choiceIndex: number): void {
+    if (!this.bottleOpen || this.bottleAnswered || !this.bottleEncounter) return;
+    if (this.bottleEncounter.kind !== 'riddle') return;
+
+    this.bottleAnswered = true;
+    ttsManager.stop();
+
+    const chosen = this.bottleAnswerValues[choiceIndex];
+    const { a, b, answer, rewardCoins, consolationCoins } = this.bottleEncounter;
+    const isCorrect = chosen === answer;
+
+    this.bottleAnswerBtns.forEach((btn) => btn.container.setVisible(false));
+    this.bottleRewardBg.setVisible(true);
+    this.bottleRewardCoin.setVisible(true);
+    this.bottleRewardText.setVisible(true);
+    this.bottleActionBtn.setLabel('Weiter segeln!');
+    this.bottleActionBtn.container.setVisible(true);
+
+    const awarded = isCorrect ? rewardCoins : consolationCoins;
+    gameState.addBonusCoins(awarded);
+    this.coinBadge.setCoins(gameState.save.totalCoins);
+    this.animateCoinBadgeBounce();
+    this.refreshMapState();
+
+    if (isCorrect) {
+      audioManager.playSfx(this, 'sfx_correct', 0.8);
+      this.time.delayedCall(140, () => audioManager.playSfx(this, 'sfx_coin', 0.78));
+      this.time.delayedCall(260, () => audioManager.playSfx(this, 'sfx_fanfare', 0.68));
+      this.tweens.add({
+        targets: this.bottleJosefine.container,
+        y: this.bottleJosefine.container.y - 10,
+        duration: 180,
+        yoyo: true,
+        repeat: 2,
+        ease: 'Sine.easeOut',
+      });
+      this.bottleArtSprite.setTexture('gold_coin');
+      this.bottleEqText.setText(`${a} × ${b} = ${answer} ✓`).setColor('#15803d');
+      this.bottleBodyText.setText(
+        formatPirateText(
+          'Juhu, Josefine! Goldrichtig gerechnet! Koko flattert begeistert vor Freude!'
+        )
+      );
+      this.bottleRewardText.setText(`+${awarded} Goldmünzen erhalten!`).setColor('#15803d');
+      spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+        depth: 62,
+        count: 20,
+        radius: 92,
+      });
+    } else {
+      audioManager.playSfx(this, 'sfx_wrong', 0.45);
+      this.time.delayedCall(220, () => audioManager.playSfx(this, 'sfx_coin', 0.52));
+      this.bottleEqText.setText(`${a} × ${b} = ${answer}`).setColor('#b45309');
+      this.bottleBodyText.setText(
+        formatPirateText(
+          `Fast geschafft, Josefine! ${a} × ${b} ist ${answer}. Koko findet trotzdem ${awarded} Goldmünzen im Flaschenhals für deinen Mut!`
+        )
+      );
+      this.bottleRewardText.setText(`+${awarded} Trost-Goldmünzen!`).setColor('#b45309');
+    }
+
+    this.layoutBottleModal(this.scale.width, this.scale.height);
+  }
+
+  private handleBottleAction(): void {
+    if (!this.bottleOpen || !this.bottleEncounter) return;
+
+    if (this.bottleEncounter.kind === 'treasure' && !this.bottleAnswered) {
+      this.bottleAnswered = true;
+      const awarded = this.bottleEncounter.rewardCoins;
+      gameState.addBonusCoins(awarded);
+      this.coinBadge.setCoins(gameState.save.totalCoins);
+      this.animateCoinBadgeBounce();
+      audioManager.playSfx(this, 'sfx_coin', 0.8);
+      this.time.delayedCall(120, () => audioManager.playSfx(this, 'sfx_fanfare', 0.65));
+      spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+        depth: 62,
+        count: 18,
+        radius: 86,
+      });
+      this.closeBottleModal();
+      this.refreshMapState();
+      this.applyLayout(this.scale.width, this.scale.height);
+      this.showToast(`+${awarded} Goldmünzen aus der Flaschenpost!`);
+      return;
+    }
+
+    this.closeBottleModal();
+    this.applyLayout(this.scale.width, this.scale.height);
+  }
+
+  private closeBottleModal(): void {
+    ttsManager.stop();
+    this.bottleOpen = false;
+    this.bottleEncounter = null;
+    gameState.snapshot.bottleModalOpen = false;
+    this.bottleModalContainer.setVisible(false);
+  }
+
+  private animateCoinBadgeBounce(): void {
+    const badgeScale = this.coinBadge.container.scaleX || 1;
+    this.tweens.killTweensOf(this.coinBadge.container);
+    this.tweens.add({
+      targets: this.coinBadge.container,
+      scaleX: badgeScale * 1.16,
+      scaleY: badgeScale * 1.16,
+      duration: 150,
+      yoyo: true,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  private layoutBottleModal(w: number, h: number): void {
+    const safe = getSafeAreaInsets();
+    this.bottleScrim.clear();
+    this.bottleScrim.fillStyle(0x0f172a, 0.66);
+    this.bottleScrim.fillRect(0, 0, w, h);
+
+    const availW = Math.max(268, w - safe.left - safe.right - 24);
+    const availH = Math.max(300, h - safe.top - safe.bottom - 20);
+    const pw = Math.min(availW, 520);
+    const ph = Math.min(availH, 500);
+    const px = safe.left + (w - safe.left - safe.right) / 2;
+    const py = safe.top + (h - safe.top - safe.bottom) / 2;
+    const topY = py - ph / 2;
+    const bottomY = py + ph / 2;
+
+    this.bottlePanel.clear();
+    this.bottlePanel.fillStyle(0xfffbeb, 0.98);
+    this.bottlePanel.fillRoundedRect(px - pw / 2, topY, pw, ph, 26);
+    this.bottlePanel.lineStyle(5, 0x78350f, 1);
+    this.bottlePanel.strokeRoundedRect(px - pw / 2, topY, pw, ph, 26);
+    this.bottlePanel.fillStyle(0x0e7490, 1);
+    this.bottlePanel.fillRoundedRect(px - pw / 2 + 10, topY + 10, pw - 20, 48, 16);
+
+    this.bottleHeaderText
+      .setPosition(px, topY + 34)
+      .setFontSize(pw < 350 ? '18px' : '22px')
+      .setWordWrapWidth(pw - 36);
+
+    const subY = topY + 72;
+    this.bottleSubtitleText
+      .setPosition(px, subY)
+      .setFontSize(pw < 350 ? '16px' : '19px')
+      .setWordWrapWidth(pw - 36);
+
+    const artSize = Math.min(80, Math.max(58, ph * 0.16));
+    const josefineSize = artSize * 1.34;
+    const artY = subY + 18 + artSize * 0.5;
+    const hasSpeak = ttsManager.isSupported();
+    if (hasSpeak) {
+      this.bottleJosefine.setPosition(px - pw * 0.25, artY).setDisplaySize(josefineSize, josefineSize);
+      this.bottleArtSprite.setPosition(px - pw * 0.02, artY).setDisplaySize(artSize * 0.88, artSize * 0.88);
+      this.bottleSpeakBtn.setScale(Math.min(0.92, pw / 390)).setPosition(px + pw * 0.26, artY);
+      this.bottleSpeakBtn.container.setVisible(true);
+    } else {
+      this.bottleJosefine.setPosition(px - pw * 0.15, artY).setDisplaySize(josefineSize, josefineSize);
+      this.bottleArtSprite.setPosition(px + pw * 0.15, artY).setDisplaySize(artSize * 0.88, artSize * 0.88);
+      this.bottleSpeakBtn.container.setVisible(false);
+    }
+
+    const bodyTop = artY + artSize * 0.5 + 10;
+    const isRiddle = this.bottleEncounter?.kind === 'riddle';
+    const showChoices = isRiddle && !this.bottleAnswered;
+
+    const lowerBlockH = showChoices ? 194 : isRiddle ? 182 : 128;
+    const availBodyH = Math.max(48, bottomY - lowerBlockH - bodyTop);
+
+    let bodyFontSize = pw < 360 ? 13 : 14.5;
+    this.bottleBodyText.setFontSize(`${bodyFontSize}px`).setWordWrapWidth(pw - 44);
+    while (this.bottleBodyText.height > availBodyH && bodyFontSize > 10.5) {
+      bodyFontSize -= 0.5;
+      this.bottleBodyText.setFontSize(`${bodyFontSize}px`);
+    }
+    this.bottleBodyText.setPosition(px, bodyTop + availBodyH / 2);
+
+    if (isRiddle) {
+      const eqW = Math.min(pw - 56, 260);
+      const eqH = 52;
+      const eqY = showChoices ? bottomY - 160 : bottomY - 154;
+      this.bottleEqBg.clear();
+      this.bottleEqBg.fillStyle(0xfef3c7, 1);
+      this.bottleEqBg.fillRoundedRect(px - eqW / 2, eqY - eqH / 2, eqW, eqH, 16);
+      this.bottleEqBg.lineStyle(3.5, 0xd97706, 1);
+      this.bottleEqBg.strokeRoundedRect(px - eqW / 2, eqY - eqH / 2, eqW, eqH, 16);
+      this.bottleEqText.setPosition(px, eqY).setFontSize(pw < 350 ? '26px' : '32px');
+
+      if (showChoices) {
+        const btnScale = Math.min(0.95, (pw - 52) / 316);
+        const colGap = 82 * btnScale;
+        const row1Y = bottomY - 94;
+        const row2Y = bottomY - 36;
+        const coords = [
+          { x: px - colGap, y: row1Y },
+          { x: px + colGap, y: row1Y },
+          { x: px - colGap, y: row2Y },
+          { x: px + colGap, y: row2Y },
+        ];
+        this.bottleAnswerBtns.forEach((btn, i) => {
+          btn.setScale(btnScale).setPosition(coords[i].x, coords[i].y);
+        });
+      }
+    }
+
+    if (!showChoices) {
+      const rewardW = Math.min(pw - 48, 340);
+      const rewardH = 44;
+      const rewardY = bottomY - 90;
+      this.bottleRewardBg.clear();
+      this.bottleRewardBg.fillStyle(0xfef3c7, 1);
+      this.bottleRewardBg.fillRoundedRect(px - rewardW / 2, rewardY - rewardH / 2, rewardW, rewardH, 16);
+      this.bottleRewardBg.lineStyle(3, 0xf59e0b, 1);
+      this.bottleRewardBg.strokeRoundedRect(px - rewardW / 2, rewardY - rewardH / 2, rewardW, rewardH, 16);
+
+      this.bottleRewardText.setFontSize(pw < 360 ? '16px' : '19px');
+      const coinSize = 28;
+      const totalRewardContentW = coinSize + 8 + this.bottleRewardText.width;
+      const startX = px - totalRewardContentW / 2;
+      this.bottleRewardCoin.setPosition(startX + coinSize / 2, rewardY).setDisplaySize(coinSize, coinSize);
+      this.bottleRewardText.setOrigin(0, 0.5).setPosition(startX + coinSize + 8, rewardY);
+
+      const actionScale = Math.min(0.96, (pw - 40) / 240);
+      this.bottleActionBtn.setScale(actionScale).setPosition(px, bottomY - 34);
+    }
   }
 }

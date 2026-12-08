@@ -89,6 +89,8 @@ export interface SaveData {
   ttsEnabled: boolean;
   ownedCosmetics: string[];
   equippedCosmetics: Partial<Record<CosmeticSlot, string>>;
+  bottlesCollected: number;
+  earnedDates: Record<string, string>;
 }
 
 export interface PirateProfile {
@@ -136,6 +138,10 @@ export interface GameStateSnapshot {
   choices?: number[];
   equippedCosmetics?: string[];
   purchasedCargo?: number[];
+  bottleAvailable?: boolean;
+  bottleModalOpen?: boolean;
+  bottlePos?: { x: number; y: number } | null;
+  certificatesModalOpen?: boolean;
   player: {
     x: number;
     y: number;

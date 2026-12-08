@@ -71,6 +71,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('star_badge', 'assets/sprites/star_badge.png');
     this.load.image('lock_icon', 'assets/sprites/lock_icon.png');
     this.load.image('map_island', 'assets/sprites/map_island.png');
+    this.load.image('message_bottle', 'assets/sprites/message_bottle.png');
 
     // Spritesheets
     this.load.spritesheet('cargo_items', 'assets/sprites/cargo_items_4x4.png', {

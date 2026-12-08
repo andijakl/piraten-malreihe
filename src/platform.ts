@@ -46,6 +46,8 @@ export const DEFAULT_SAVE: SaveData = {
   ttsEnabled: false,
   ownedCosmetics: [],
   equippedCosmetics: {},
+  bottlesCollected: 0,
+  earnedDates: {},
 };
 
 let profilesBundle: ProfilesBundle = {
@@ -248,6 +250,19 @@ export function sanitizeSave(raw: unknown): SaveData {
     }
   }
 
+  const bottlesRaw = Number(obj.bottlesCollected);
+  const bottlesCollected =
+    Number.isFinite(bottlesRaw) && bottlesRaw >= 0 ? Math.floor(bottlesRaw) : 0;
+
+  const earnedDates: Record<string, string> = {};
+  if (obj.earnedDates && typeof obj.earnedDates === 'object') {
+    for (const [k, v] of Object.entries(obj.earnedDates as Record<string, unknown>)) {
+      if (typeof k === 'string' && k.length <= 32 && typeof v === 'string' && v.length <= 24) {
+        earnedDates[k] = v;
+      }
+    }
+  }
+
   const legacyMuted = Boolean(obj.muted);
   const musicMuted = typeof obj.musicMuted === 'boolean' ? obj.musicMuted : legacyMuted;
   const sfxMuted = typeof obj.sfxMuted === 'boolean' ? obj.sfxMuted : legacyMuted;
@@ -274,6 +289,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     ttsEnabled,
     ownedCosmetics: Array.from(ownedSet),
     equippedCosmetics,
+    bottlesCollected,
+    earnedDates,
   };
 }
 

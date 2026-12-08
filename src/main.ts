@@ -292,6 +292,19 @@ window.game = {
     gameState.save.completedLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     gameState.save.purchasedCargo = [2, 3, 4, 5, 6, 7, 8, 9, 10];
     gameState.save.unlockedLevel = 11;
+    for (let i = 1; i <= 11; i++) {
+      gameState.save.stars[i] = Math.max(gameState.save.stars[i] ?? 0, 3);
+    }
+    gameState.save.lockCompletedLevels = Array.from(
+      new Set([...gameState.save.lockCompletedLevels, 1, 2, 3])
+    ).sort((a, b) => a - b);
+    gameState.save.cannonCompletedLevels = Array.from(
+      new Set([...gameState.save.cannonCompletedLevels, 1, 2])
+    ).sort((a, b) => a - b);
+    gameState.save.bonusCompletedLevels = Array.from(
+      new Set([...gameState.save.bonusCompletedLevels, 1, 2])
+    ).sort((a, b) => a - b);
+    gameState.save.bottlesCollected = Math.max(gameState.save.bottlesCollected ?? 0, 2);
     gameState.save.totalCoins = Math.max(gameState.save.totalCoins, 600);
     gameState.syncSnapshotMeta();
     persistSaveData(gameState.save);
