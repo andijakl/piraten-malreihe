@@ -1,0 +1,23 @@
+{
+  "name": "piraten-malreihe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Piraten-Malreihe, a browser game for practicing multiplication tables.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit",
+    "package:site": "npm run release && node scripts/package-site.mjs",
+    "release": "npm run check && npm run build",
+    "serve": "http-server . -p 8080 -c-1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "http-server": "14.1.1",
+    "phaser": "4.2.1",
+    "typescript": "5.9.3"
+  }
+}
