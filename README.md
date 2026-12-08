@@ -22,7 +22,7 @@ Das Projekt wurde mit **Google PillowFort** erstellt und verwendet im Browserspi
 
 ## Lokal starten
 
-Voraussetzungen: Node.js 22 oder neuer und npm.
+Voraussetzungen: Node.js 26 LTS oder neuer und npm.
 
 ```bash
 npm ci
