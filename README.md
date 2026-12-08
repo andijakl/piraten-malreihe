@@ -16,6 +16,10 @@ Das Projekt wurde mit **Google PillowFort** erstellt und verwendet im Browserspi
 
 ![Spielansicht von Piraten Malreihe](docs/screenshots/gameplay-screen.jpg)
 
+![Spielrunde in der 10er-Reihe](docs/screenshots/ingame-screen.png)
+
+![Spielrunde auf der nächtlichen Kanonen-Insel](docs/screenshots/ingame-night.png)
+
 ## Spielumfang
 
 - elf Spielinseln vom 10er- bis zum 1x1-Abschluss
