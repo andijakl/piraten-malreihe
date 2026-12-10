@@ -309,7 +309,11 @@ window.game = {
     gameState.syncSnapshotMeta();
     persistSaveData(gameState.save);
   },
-  startPlay(levelId: number, mode: import('./types').PlayMode) {
+  startPlay(
+    levelId: number,
+    mode: import('./types').PlayMode,
+    bonusDifficulty?: import('./types').BonusDifficultyId
+  ) {
     gameState.activeLevelId = levelId;
     gameState.playMode = mode;
     phaserGame.scene.getScenes(true).forEach((s) => {
@@ -317,6 +321,12 @@ window.game = {
         s.scene.stop();
       }
     });
-    phaserGame.scene.start('PlayScene', { levelId, mode });
+    phaserGame.scene.start('PlayScene', { levelId, mode, bonusDifficulty });
+  },
+  spawnBottleNow() {
+    const mapScene = phaserGame.scene.getScene('MapScene') as MapScene | null;
+    if (mapScene && mapScene.sys.isActive()) {
+      mapScene.trySpawnMessageBottle();
+    }
   },
 };

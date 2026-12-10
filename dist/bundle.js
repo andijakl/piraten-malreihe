@@ -38,7 +38,7 @@
   });
 
   // src/main.ts
-  var import_phaser9 = __toESM(require_phaser(), 1);
+  var import_phaser10 = __toESM(require_phaser(), 1);
 
   // src/levels.ts
   var MAX_LEVEL = 11;
@@ -194,7 +194,67 @@
       };
     });
   }
-  function getBonusTimeLimit(level) {
+  var BONUS_DIFFICULTIES = [
+    {
+      id: "easy",
+      label: "Leicht",
+      badgeText: "Kostenlos",
+      wager: 0,
+      multiplier: 1,
+      payout: 0,
+      timeLimitSec: 90,
+      bonusTimePerCorrect: 3,
+      fillColor: 14482663,
+      borderColor: 1483594,
+      badgeColor: 1409085
+    },
+    {
+      id: "medium",
+      label: "Mittel",
+      badgeText: "2\xD7 Gewinn",
+      wager: 10,
+      multiplier: 2,
+      payout: 20,
+      timeLimitSec: 65,
+      bonusTimePerCorrect: 2,
+      fillColor: 14742270,
+      borderColor: 165063,
+      badgeColor: 223649
+    },
+    {
+      id: "hard",
+      label: "Schwer",
+      badgeText: "3\xD7 Gewinn",
+      wager: 25,
+      multiplier: 3,
+      payout: 75,
+      timeLimitSec: 45,
+      bonusTimePerCorrect: 1,
+      fillColor: 16772565,
+      borderColor: 14251782,
+      badgeColor: 11817737
+    },
+    {
+      id: "legend",
+      label: "Piraten-Legende",
+      badgeText: "4\xD7 Gewinn",
+      wager: 50,
+      multiplier: 4,
+      payout: 200,
+      timeLimitSec: 35,
+      bonusTimePerCorrect: 0,
+      fillColor: 16770278,
+      borderColor: 14753096,
+      badgeColor: 12456508
+    }
+  ];
+  function getBonusDifficulty(id) {
+    return BONUS_DIFFICULTIES.find((d) => d.id === id) ?? BONUS_DIFFICULTIES[0];
+  }
+  function getBonusTimeLimit(level, difficultyId) {
+    if (difficultyId) {
+      return getBonusDifficulty(difficultyId).timeLimitSec;
+    }
     return level.factor === null ? 105 : 90;
   }
   function calculateStars(firstTryCorrect, totalQuestions) {
@@ -285,16 +345,26 @@
       text: "Der freundliche Leuchtturmw\xE4rter schickt Josefine und Koko einen fr\xF6hlichen Gru\xDF \xFCber die Wellen: \u201EF\xFCr eure mutige Reise gibt es heute extra R\xFCckenwind und eine Handvoll Goldm\xFCnzen!\u201C"
     }
   ];
-  var INITIAL_SPAWN_DELAY_MS = 2200;
-  var POST_COLLECT_COOLDOWN_MS = 35e3;
-  var POST_MISSION_DELAY_MS = 1800;
+  var INITIAL_SPAWN_DELAY_MIN_MS = 45e3;
+  var INITIAL_SPAWN_DELAY_MAX_MS = 75e3;
+  var POST_COLLECT_COOLDOWN_MIN_MS = 12e4;
+  var POST_COLLECT_COOLDOWN_MAX_MS = 18e4;
+  var POST_MISSION_MIN_SINCE_COLLECT_MS = 6e4;
+  var POST_MISSION_SPAWN_CHANCE = 0.3;
+  var POST_MISSION_DELAY_MIN_MS = 3500;
+  var POST_MISSION_DELAY_MAX_MS = 7500;
+  var POST_MISSION_COOLDOWN_SHAVE_MS = 15e3;
   var nextEligibleAtMs = 0;
+  var lastCollectedAtMs = 0;
   var initialized = false;
   var collectedCount = 0;
   var lastKind = null;
   var sameKindStreak = 0;
   var lastRiddleIntroIdx = -1;
   var lastTreasureIdx = -1;
+  function randomMs(minMs, maxMs) {
+    return minMs + Math.floor(Math.random() * (maxMs - minMs + 1));
+  }
   function shuffle2(arr) {
     const copy = [...arr];
     for (let i = copy.length - 1; i > 0; i--) {
@@ -359,18 +429,30 @@
   function getBottleRemainingCooldownMs(now = Date.now()) {
     if (!initialized) {
       initialized = true;
-      nextEligibleAtMs = now + INITIAL_SPAWN_DELAY_MS;
+      nextEligibleAtMs = now + randomMs(INITIAL_SPAWN_DELAY_MIN_MS, INITIAL_SPAWN_DELAY_MAX_MS);
     }
     return Math.max(0, nextEligibleAtMs - now);
   }
   function markBottleCollected(now = Date.now()) {
     initialized = true;
     collectedCount += 1;
-    nextEligibleAtMs = now + POST_COLLECT_COOLDOWN_MS;
+    lastCollectedAtMs = now;
+    nextEligibleAtMs = now + randomMs(POST_COLLECT_COOLDOWN_MIN_MS, POST_COLLECT_COOLDOWN_MAX_MS);
   }
   function notifyMissionCompletedForBottle(now = Date.now()) {
-    initialized = true;
-    nextEligibleAtMs = Math.min(nextEligibleAtMs, now + POST_MISSION_DELAY_MS);
+    if (!initialized) {
+      initialized = true;
+      nextEligibleAtMs = now + randomMs(INITIAL_SPAWN_DELAY_MIN_MS, INITIAL_SPAWN_DELAY_MAX_MS);
+    }
+    const longEnoughSinceLast = lastCollectedAtMs === 0 || now - lastCollectedAtMs >= POST_MISSION_MIN_SINCE_COLLECT_MS;
+    if (longEnoughSinceLast && Math.random() < POST_MISSION_SPAWN_CHANCE) {
+      nextEligibleAtMs = Math.min(
+        nextEligibleAtMs,
+        now + randomMs(POST_MISSION_DELAY_MIN_MS, POST_MISSION_DELAY_MAX_MS)
+      );
+    } else if (nextEligibleAtMs > now + POST_MISSION_COOLDOWN_SHAVE_MS) {
+      nextEligibleAtMs -= POST_MISSION_COOLDOWN_SHAVE_MS;
+    }
   }
   function getBottlesCollectedCount() {
     return collectedCount;
@@ -1668,6 +1750,15 @@
       }
       return this.save.totalCoins;
     }
+    deductCoins(amount) {
+      const clean = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+      if (clean === 0) return true;
+      if (this.save.totalCoins < clean) return false;
+      this.save.totalCoins -= clean;
+      this.syncSnapshotMeta();
+      persistSaveData(this.save);
+      return true;
+    }
     recomputeUnlockedLevel() {
       let unlocked = 1;
       for (let next = 2; next <= 10; next++) {
@@ -2305,7 +2396,7 @@
         sp.setOrigin(0.5, this.anchorBottom ? 1 : 0.5);
         sp.play("josefine_cheer");
         this.sprite = sp;
-        const offsetY = this.anchorBottom ? -17 : 256 * 0.76 - 17;
+        const offsetY = this.anchorBottom ? -17 : 256 - 17;
         this.backGfx.setPosition(-15, offsetY).setScale(0.76);
         this.frontGfx.setPosition(-15, offsetY).setScale(0.76);
       } else {
@@ -3321,19 +3412,52 @@
 
   // src/audio.ts
   var BGM_TARGET_VOLUME = 0.32;
-  var CROSSFADE_MS = 850;
-  var QUICK_FADE_IN_MS = 380;
-  var INSTANT_SWITCH_THRESHOLD_MS = 250;
-  var CONTEXT_ROTATE_MIN_PLAY_MS = 4e3;
+  var CONTEXT_CROSSFADE_MS = 1600;
+  var END_CROSSFADE_MS = 1800;
+  var END_CROSSFADE_S = END_CROSSFADE_MS / 1e3;
+  var END_FINISH_WINDOW_S = 5;
+  var MAX_CONTEXT_WAIT_S = 3.6;
+  var QUICK_FADE_IN_MS = 450;
+  var CONTEXT_ROTATE_MIN_PLAY_MS = 6e3;
   var MIN_ROTATABLE_TRACK_SECONDS = 2;
+  var MONITOR_INTERVAL_MS = 35;
+  var TRACK_META = {
+    pirate_theme: { bpm: 112.3, beatsPerBar: 4 },
+    pirate_harbor: { bpm: 107.7, beatsPerBar: 4 },
+    pirate_market: { bpm: 103.4, beatsPerBar: 4 },
+    pirate_voyage: { bpm: 117.5, beatsPerBar: 4 },
+    pirate_puzzle: { bpm: 112.3, beatsPerBar: 4 },
+    pirate_bonus: { bpm: 129.2, beatsPerBar: 4 },
+    pirate_shanty: { bpm: 112.3, beatsPerBar: 6 },
+    pirate_storm: { bpm: 129.2, beatsPerBar: 4 },
+    pirate_lagoon: { bpm: 117.5, beatsPerBar: 4 },
+    pirate_tavern: { bpm: 107.7, beatsPerBar: 4 },
+    pirate_compass: { bpm: 103.4, beatsPerBar: 4 },
+    pirate_victory: { bpm: 117.5, beatsPerBar: 4 }
+  };
+  var TRACK_URLS = {
+    pirate_theme: "assets/audio/pirate_theme.mp3",
+    pirate_harbor: "assets/audio/pirate_harbor.mp3",
+    pirate_market: "assets/audio/pirate_market.mp3",
+    pirate_voyage: "assets/audio/pirate_voyage.mp3",
+    pirate_puzzle: "assets/audio/pirate_puzzle.mp3",
+    pirate_bonus: "assets/audio/pirate_bonus.mp3",
+    pirate_shanty: "assets/audio/pirate_shanty.mp3",
+    pirate_storm: "assets/audio/pirate_storm.mp3",
+    pirate_lagoon: "assets/audio/pirate_lagoon.mp3",
+    pirate_tavern: "assets/audio/pirate_tavern.mp3",
+    pirate_compass: "assets/audio/pirate_compass.mp3",
+    pirate_victory: "assets/audio/pirate_victory.mp3"
+  };
   var CONTEXT_PLAYLISTS = {
-    title: ["pirate_theme", "pirate_harbor", "pirate_market"],
-    map: ["pirate_harbor", "pirate_theme", "pirate_market"],
-    shop: ["pirate_market", "pirate_harbor", "pirate_theme"],
-    voyage: ["pirate_voyage", "pirate_puzzle", "pirate_harbor", "pirate_theme"],
-    lock: ["pirate_puzzle", "pirate_voyage", "pirate_theme", "pirate_harbor"],
-    bonus: ["pirate_bonus", "pirate_voyage", "pirate_market"],
-    cannon: ["pirate_voyage", "pirate_bonus", "pirate_theme"]
+    title: ["pirate_theme", "pirate_shanty", "pirate_harbor"],
+    map: ["pirate_harbor", "pirate_shanty", "pirate_theme", "pirate_lagoon"],
+    shop: ["pirate_tavern", "pirate_market", "pirate_harbor"],
+    voyage: ["pirate_voyage", "pirate_shanty", "pirate_theme", "pirate_compass"],
+    lock: ["pirate_compass", "pirate_puzzle", "pirate_voyage"],
+    bonus: ["pirate_lagoon", "pirate_bonus", "pirate_shanty", "pirate_victory"],
+    cannon: ["pirate_storm", "pirate_voyage", "pirate_bonus"],
+    victory: ["pirate_victory", "pirate_shanty", "pirate_theme"]
   };
   var SFX_VARIANTS = {
     sfx_click: ["sfx_click", "sfx_click_2", "sfx_click_3"],
@@ -3353,6 +3477,10 @@
     currentTrackKey = null;
     currentContext = "title";
     trackStartedAt = 0;
+    isCurrentTrackTinyStub = false;
+    endCrossfadeTriggered = false;
+    pendingTransition = null;
+    recentTracks = [];
     contextIndices = {
       title: 0,
       map: 0,
@@ -3360,10 +3488,11 @@
       voyage: 0,
       lock: 0,
       bonus: 0,
-      cannon: 0
+      cannon: 0,
+      victory: 0
     };
     activeFades = [];
-    fadeTimerId;
+    monitorTimerId;
     completeHandlers = /* @__PURE__ */ new WeakMap();
     lastSfxVariant = {};
     saveRef;
@@ -3412,8 +3541,37 @@
       } catch {
       }
     }
+    preloadMissingTracks(scene, priorityContext) {
+      try {
+        if (!scene.load || !scene.cache?.audio || scene.load.isLoading()) return;
+        const priorityList = CONTEXT_PLAYLISTS[priorityContext] ?? [];
+        const allKeys = Object.keys(TRACK_URLS);
+        const ordered = [
+          ...priorityList,
+          ...allKeys.filter((k) => !priorityList.includes(k))
+        ];
+        let queued = 0;
+        for (const key of ordered) {
+          if (!scene.cache.audio.exists(key)) {
+            scene.load.audio(key, TRACK_URLS[key]);
+            queued++;
+            if (queued >= 3) break;
+          }
+        }
+        if (queued > 0) {
+          scene.load.once("complete", () => {
+            if (scene.sys && scene.sys.isActive()) {
+              this.preloadMissingTracks(scene, this.currentContext);
+            }
+          });
+          scene.load.start();
+        }
+      } catch {
+      }
+    }
     setContext(scene, context) {
       this.bindSceneRefs(scene);
+      this.preloadMissingTracks(scene, context);
       const prevContext = this.currentContext;
       if (prevContext !== context && this.currentBgm && this.currentBgm.isPlaying) {
         const elapsed = performance.now() - this.trackStartedAt;
@@ -3424,6 +3582,7 @@
       }
       this.currentContext = context;
       if (this.musicMuted || !this.unlocked) {
+        this.pendingTransition = null;
         if (prevContext !== context && this.currentBgm) {
           const list = CONTEXT_PLAYLISTS[context];
           if (!this.currentTrackKey || !list.includes(this.currentTrackKey)) {
@@ -3434,27 +3593,44 @@
         }
         return;
       }
-      const targetKey = this.pickTrackForContext(context, false);
-      if (!targetKey) return;
-      if (this.currentBgm && this.currentTrackKey === targetKey) {
+      const newPlaylist = CONTEXT_PLAYLISTS[context];
+      if (this.currentBgm && this.currentTrackKey && newPlaylist.includes(this.currentTrackKey)) {
+        this.pendingTransition = null;
         if (this.currentBgm.isPaused) {
           this.resumeCurrentBgm();
         } else if (!this.currentBgm.isPlaying) {
-          this.playTrack(targetKey, QUICK_FADE_IN_MS);
+          this.playTrack(this.currentTrackKey, QUICK_FADE_IN_MS);
         }
         return;
       }
-      if (prevContext === context && this.currentBgm && this.currentBgm.isPlaying && this.currentTrackKey && CONTEXT_PLAYLISTS[context].includes(this.currentTrackKey)) {
+      const targetKey = this.pickTrackForContext(context, false);
+      if (!targetKey) return;
+      if (!this.currentBgm || !this.currentBgm.isPlaying) {
+        this.pendingTransition = null;
+        this.playTrack(targetKey, QUICK_FADE_IN_MS);
         return;
       }
       const elapsedSinceStart = performance.now() - this.trackStartedAt;
-      if (this.currentBgm && elapsedSinceStart < INSTANT_SWITCH_THRESHOLD_MS) {
+      if (this.isCurrentTrackTinyStub || elapsedSinceStart < 350) {
+        this.pendingTransition = null;
         this.stopAndDestroySound(this.currentBgm);
         this.currentBgm = void 0;
         this.currentTrackKey = null;
         this.playTrack(targetKey, QUICK_FADE_IN_MS);
+        return;
+      }
+      const delayMs = this.computeNextBoundaryDelayMs();
+      if (delayMs <= 60) {
+        this.pendingTransition = null;
+        this.playTrack(targetKey, CONTEXT_CROSSFADE_MS);
       } else {
-        this.playTrack(targetKey, CROSSFADE_MS);
+        this.pendingTransition = {
+          targetContext: context,
+          targetKey,
+          triggerAtMs: performance.now() + delayMs,
+          fadeMs: CONTEXT_CROSSFADE_MS
+        };
+        this.ensureMonitorTimer();
       }
     }
     unlockAndStartMusic(scene) {
@@ -3483,6 +3659,7 @@
       persistAudioPrefs(this.musicMuted, this.sfxMuted);
       try {
         if (this.musicMuted) {
+          this.pendingTransition = null;
           this.stopAllFadingOutSounds();
           if (this.currentBgm) {
             this.removeFadeForSound(this.currentBgm);
@@ -3490,6 +3667,7 @@
               this.currentBgm.pause();
             }
           }
+          this.maybeClearMonitorTimer();
         } else {
           this.unlockAndStartMusic(scene);
         }
@@ -3514,6 +3692,7 @@
       persistAudioPrefs(this.musicMuted, this.sfxMuted);
       try {
         if (this.musicMuted) {
+          this.pendingTransition = null;
           this.stopAllFadingOutSounds();
           if (this.currentBgm) {
             this.removeFadeForSound(this.currentBgm);
@@ -3521,6 +3700,7 @@
               this.currentBgm.pause();
             }
           }
+          this.maybeClearMonitorTimer();
         } else {
           this.unlockAndStartMusic(scene);
         }
@@ -3562,6 +3742,251 @@
       } catch {
       }
     }
+    getWebAudioContext(scene) {
+      try {
+        if (scene.sound && "context" in scene.sound) {
+          const ctx = scene.sound.context;
+          if (ctx && ctx.state !== "closed") {
+            if (ctx.state === "suspended") {
+              ctx.resume().catch(() => {
+              });
+            }
+            return ctx;
+          }
+        }
+      } catch {
+      }
+      return null;
+    }
+    createNoiseBuffer(ctx, durationSec) {
+      const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+    /**
+     * Rich procedural Web Audio API sound effect for opening a treasure chest ("Schatztruhe"),
+     * cracking a chest padlock ("Zahlenschloss"), or claiming a treasure reward.
+     * Respects the separate "Effekte" (sfxMuted) toggle.
+     */
+    playChestOpenSfx(scene, style = "chest", volume = 0.82) {
+      if (this.sfxMuted) return;
+      if (!this.unlocked) {
+        this.ensureAudioContext(scene);
+      }
+      const ctx = this.getWebAudioContext(scene);
+      if (!ctx) {
+        this.playSfx(scene, style === "chest" ? "sfx_fanfare" : "sfx_coin", volume * 0.8);
+        return;
+      }
+      try {
+        const now = ctx.currentTime + 8e-3;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)) * 0.44, now);
+        master.connect(ctx.destination);
+        const transposeChoices = [1, 1.05946, 1.12246];
+        const rootMult = transposeChoices[Math.floor(Math.random() * transposeChoices.length)];
+        if (style === "chest" || style === "lock") {
+          const latchOsc = ctx.createOscillator();
+          const latchGain = ctx.createGain();
+          latchOsc.type = "triangle";
+          latchOsc.frequency.setValueAtTime(1420 * rootMult, now);
+          latchOsc.frequency.exponentialRampToValueAtTime(2280 * rootMult, now + 0.042);
+          latchGain.gain.setValueAtTime(1e-4, now);
+          latchGain.gain.linearRampToValueAtTime(0.45, now + 4e-3);
+          latchGain.gain.exponentialRampToValueAtTime(1e-4, now + 0.055);
+          latchOsc.connect(latchGain);
+          latchGain.connect(master);
+          latchOsc.start(now);
+          latchOsc.stop(now + 0.06);
+          const clickSrc = ctx.createBufferSource();
+          clickSrc.buffer = this.createNoiseBuffer(ctx, 0.045);
+          const clickFilter = ctx.createBiquadFilter();
+          clickFilter.type = "bandpass";
+          clickFilter.frequency.setValueAtTime(2400, now);
+          clickFilter.Q.setValueAtTime(2.5, now);
+          const clickGain = ctx.createGain();
+          clickGain.gain.setValueAtTime(0.32, now);
+          clickGain.gain.exponentialRampToValueAtTime(1e-4, now + 0.04);
+          clickSrc.connect(clickFilter);
+          clickFilter.connect(clickGain);
+          clickGain.connect(master);
+          clickSrc.start(now);
+        }
+        if (style === "chest") {
+          const creakStart = now + 0.025;
+          const creakOsc = ctx.createOscillator();
+          const creakFilter = ctx.createBiquadFilter();
+          const creakGain = ctx.createGain();
+          creakOsc.type = "sawtooth";
+          creakOsc.frequency.setValueAtTime(190, creakStart);
+          creakOsc.frequency.exponentialRampToValueAtTime(340, creakStart + 0.11);
+          creakOsc.frequency.exponentialRampToValueAtTime(260, creakStart + 0.17);
+          creakFilter.type = "bandpass";
+          creakFilter.frequency.setValueAtTime(520, creakStart);
+          creakFilter.frequency.exponentialRampToValueAtTime(980, creakStart + 0.14);
+          creakFilter.Q.setValueAtTime(4.5, creakStart);
+          creakGain.gain.setValueAtTime(1e-4, creakStart);
+          creakGain.gain.linearRampToValueAtTime(0.24, creakStart + 0.03);
+          creakGain.gain.exponentialRampToValueAtTime(1e-4, creakStart + 0.175);
+          creakOsc.connect(creakFilter);
+          creakFilter.connect(creakGain);
+          creakGain.connect(master);
+          creakOsc.start(creakStart);
+          creakOsc.stop(creakStart + 0.185);
+        }
+        const coinStart = style === "chest" ? now + 0.11 : now + 0.04;
+        const coinCount = style === "chest" ? 6 : style === "reward" ? 5 : 3;
+        for (let i = 0; i < coinCount; i++) {
+          const t = coinStart + i * 0.048 + Math.random() * 0.012;
+          const baseFreq = (2550 + i * 240 + Math.random() * 220) * rootMult;
+          const cOsc = ctx.createOscillator();
+          const cGain = ctx.createGain();
+          cOsc.type = "sine";
+          cOsc.frequency.setValueAtTime(baseFreq, t);
+          cOsc.frequency.exponentialRampToValueAtTime(baseFreq * 1.06, t + 0.075);
+          cGain.gain.setValueAtTime(1e-4, t);
+          cGain.gain.linearRampToValueAtTime(0.18, t + 5e-3);
+          cGain.gain.exponentialRampToValueAtTime(1e-4, t + 0.11);
+          cOsc.connect(cGain);
+          cGain.connect(master);
+          cOsc.start(t);
+          cOsc.stop(t + 0.12);
+        }
+        const notes = style === "chest" ? [523.25, 659.25, 783.99, 1046.5, 1174.66, 1318.51, 1567.98] : style === "reward" ? [587.33, 739.99, 880, 1174.66, 1479.98] : [523.25, 659.25, 783.99, 1046.5];
+        const arpStart = style === "chest" ? now + 0.12 : now + 0.05;
+        const stepSec = style === "chest" ? 0.068 : 0.058;
+        notes.forEach((freq, idx) => {
+          const t = arpStart + idx * stepSec;
+          const isFinal = idx === notes.length - 1;
+          const f = freq * rootMult * (0.996 + Math.random() * 8e-3);
+          const decay = isFinal ? 0.68 : 0.36;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(1e-4, t);
+          gain.gain.linearRampToValueAtTime(isFinal ? 0.34 : 0.25, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(1e-4, t + decay);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t);
+          osc.stop(t + decay + 0.02);
+          const shim = ctx.createOscillator();
+          const shimGain = ctx.createGain();
+          shim.type = "triangle";
+          shim.frequency.setValueAtTime(f * 2, t);
+          shimGain.gain.setValueAtTime(1e-4, t);
+          shimGain.gain.linearRampToValueAtTime(isFinal ? 0.13 : 0.085, t + 8e-3);
+          shimGain.gain.exponentialRampToValueAtTime(1e-4, t + decay * 0.72);
+          shim.connect(shimGain);
+          shimGain.connect(master);
+          shim.start(t);
+          shim.stop(t + decay * 0.75 + 0.02);
+        });
+      } catch {
+      }
+    }
+    /**
+     * Playful, shimmering Web Audio API sound effect for opening a bottle mail ("Flaschenpost"):
+     * hollow cork "POP!" + delicate glass/sea-foam sparkle + aquatic harp chime arpeggio.
+     * Respects the separate "Effekte" (sfxMuted) toggle.
+     */
+    playBottleOpenSfx(scene, style = "open", volume = 0.8) {
+      if (this.sfxMuted) return;
+      if (!this.unlocked) {
+        this.ensureAudioContext(scene);
+      }
+      const ctx = this.getWebAudioContext(scene);
+      if (!ctx) {
+        this.playSfx(scene, "sfx_coin", volume * 0.8);
+        return;
+      }
+      try {
+        const now = ctx.currentTime + 8e-3;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)) * 0.44, now);
+        master.connect(ctx.destination);
+        const pitchVar = 0.96 + Math.random() * 0.08;
+        if (style === "open") {
+          const popOsc = ctx.createOscillator();
+          const popGain = ctx.createGain();
+          popOsc.type = "sine";
+          popOsc.frequency.setValueAtTime(175 * pitchVar, now);
+          popOsc.frequency.exponentialRampToValueAtTime(720 * pitchVar, now + 0.036);
+          popOsc.frequency.exponentialRampToValueAtTime(480 * pitchVar, now + 0.095);
+          popGain.gain.setValueAtTime(1e-4, now);
+          popGain.gain.linearRampToValueAtTime(0.68, now + 8e-3);
+          popGain.gain.exponentialRampToValueAtTime(1e-4, now + 0.1);
+          popOsc.connect(popGain);
+          popGain.connect(master);
+          popOsc.start(now);
+          popOsc.stop(now + 0.11);
+          const puffStart = now + 0.022;
+          const puffSrc = ctx.createBufferSource();
+          puffSrc.buffer = this.createNoiseBuffer(ctx, 0.12);
+          const puffFilter = ctx.createBiquadFilter();
+          puffFilter.type = "bandpass";
+          puffFilter.frequency.setValueAtTime(1850, puffStart);
+          puffFilter.frequency.exponentialRampToValueAtTime(3600, puffStart + 0.1);
+          puffFilter.Q.setValueAtTime(1.8, puffStart);
+          const puffGain = ctx.createGain();
+          puffGain.gain.setValueAtTime(1e-4, puffStart);
+          puffGain.gain.linearRampToValueAtTime(0.24, puffStart + 0.014);
+          puffGain.gain.exponentialRampToValueAtTime(1e-4, puffStart + 0.11);
+          puffSrc.connect(puffFilter);
+          puffFilter.connect(puffGain);
+          puffGain.connect(master);
+          puffSrc.start(puffStart);
+          const glassOsc = ctx.createOscillator();
+          const glassGain = ctx.createGain();
+          glassOsc.type = "sine";
+          glassOsc.frequency.setValueAtTime(1760 * pitchVar, now + 0.03);
+          glassGain.gain.setValueAtTime(1e-4, now + 0.03);
+          glassGain.gain.linearRampToValueAtTime(0.16, now + 0.038);
+          glassGain.gain.exponentialRampToValueAtTime(1e-4, now + 0.24);
+          glassOsc.connect(glassGain);
+          glassGain.connect(master);
+          glassOsc.start(now + 0.03);
+          glassOsc.stop(now + 0.25);
+        }
+        const notes = style === "open" ? [783.99, 987.77, 1174.66, 1479.98, 1567.98, 1975.53] : [783.99, 987.77, 1174.66, 1567.98, 1975.53, 2349.32];
+        const arpStart = style === "open" ? now + 0.075 : now + 0.02;
+        const stepSec = 0.056;
+        notes.forEach((freq, idx) => {
+          const t = arpStart + idx * stepSec;
+          const isFinal = idx === notes.length - 1;
+          const f = freq * pitchVar;
+          const decay = isFinal ? 0.62 : 0.34;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(1e-4, t);
+          gain.gain.linearRampToValueAtTime(isFinal ? 0.3 : 0.22, t + 8e-3);
+          gain.gain.exponentialRampToValueAtTime(1e-4, t + decay);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t);
+          osc.stop(t + decay + 0.02);
+          const over = ctx.createOscillator();
+          const overGain = ctx.createGain();
+          over.type = "triangle";
+          over.frequency.setValueAtTime(f * 2, t);
+          overGain.gain.setValueAtTime(1e-4, t);
+          overGain.gain.linearRampToValueAtTime(isFinal ? 0.1 : 0.065, t + 6e-3);
+          overGain.gain.exponentialRampToValueAtTime(1e-4, t + decay * 0.65);
+          over.connect(overGain);
+          overGain.connect(master);
+          over.start(t);
+          over.stop(t + decay * 0.68 + 0.02);
+        });
+      } catch {
+      }
+    }
     pickTrackForContext(context, advance) {
       const list = CONTEXT_PLAYLISTS[context];
       if (!list || list.length === 0) return null;
@@ -3573,7 +3998,18 @@
         const idx = (startIdx + offset) % list.length;
         const candidate = list[idx];
         if (!this.audioCache || this.audioCache.exists(candidate)) {
-          if (advance && list.length > 1 && candidate === this.currentTrackKey && offset < list.length - 1) {
+          if (list.length > 1 && (candidate === this.currentTrackKey || advance && this.recentTracks.includes(candidate)) && offset < list.length - 1) {
+            continue;
+          }
+          this.contextIndices[context] = idx;
+          return candidate;
+        }
+      }
+      for (let offset = 0; offset < list.length; offset++) {
+        const idx = (startIdx + offset) % list.length;
+        const candidate = list[idx];
+        if (!this.audioCache || this.audioCache.exists(candidate)) {
+          if (list.length > 1 && candidate === this.currentTrackKey && offset < list.length - 1) {
             continue;
           }
           this.contextIndices[context] = idx;
@@ -3582,17 +4018,58 @@
       }
       return null;
     }
+    recordRecentTrack(key) {
+      this.recentTracks = [key, ...this.recentTracks.filter((k) => k !== key)].slice(0, 2);
+    }
+    getTrackDurationSec(sound) {
+      if (typeof sound.totalDuration === "number" && Number.isFinite(sound.totalDuration) && sound.totalDuration > 0) {
+        return sound.totalDuration;
+      }
+      return 0;
+    }
+    getTrackPositionSec(sound) {
+      if (typeof sound.seek === "number" && Number.isFinite(sound.seek) && sound.seek > 0) {
+        return sound.seek;
+      }
+      return Math.max(0, (performance.now() - this.trackStartedAt) / 1e3);
+    }
+    computeNextBoundaryDelayMs() {
+      if (!this.currentBgm || !this.currentTrackKey) return 0;
+      const posSec = this.getTrackPositionSec(this.currentBgm);
+      const durSec = this.getTrackDurationSec(this.currentBgm);
+      if (durSec >= MIN_ROTATABLE_TRACK_SECONDS) {
+        const remaining = durSec - posSec;
+        if (remaining <= END_FINISH_WINDOW_S) {
+          const untilOutro = Math.max(0, remaining - END_CROSSFADE_S);
+          return Math.round(untilOutro * 1e3);
+        }
+      }
+      const meta = TRACK_META[this.currentTrackKey] ?? { bpm: 112, beatsPerBar: 4 };
+      const barSec = 60 / meta.bpm * meta.beatsPerBar;
+      const phraseSec = meta.beatsPerBar >= 6 ? barSec : barSec * 2;
+      const minLead = 0.18;
+      const nextPhrase = Math.ceil((posSec + minLead) / phraseSec) * phraseSec;
+      const waitForPhrase = nextPhrase - posSec;
+      if (waitForPhrase <= MAX_CONTEXT_WAIT_S) {
+        return Math.round(waitForPhrase * 1e3);
+      }
+      const nextBar = Math.ceil((posSec + minLead) / barSec) * barSec;
+      const waitForBar = Math.min(MAX_CONTEXT_WAIT_S, Math.max(minLead, nextBar - posSec));
+      return Math.round(waitForBar * 1e3);
+    }
     playTrack(key, fadeInMs) {
       if (!this.soundManager || this.audioCache && !this.audioCache.exists(key)) {
         return;
       }
+      this.pendingTransition = null;
+      this.endCrossfadeTriggered = false;
       const prevBgm = this.currentBgm;
       if (prevBgm) {
         this.detachCompleteListener(prevBgm);
         this.removeFadeForSound(prevBgm);
         if (prevBgm.isPlaying) {
           const curVol = this.getSoundVolume(prevBgm);
-          this.enqueueFade(prevBgm, curVol, 0, Math.min(fadeInMs, CROSSFADE_MS), true);
+          this.enqueueFade(prevBgm, curVol, 0, Math.min(fadeInMs, END_CROSSFADE_MS), true);
         } else {
           this.stopAndDestroySound(prevBgm);
         }
@@ -3602,13 +4079,16 @@
         loop: false,
         volume: 0
       });
-      const isTinyStub = typeof nextBgm.totalDuration === "number" && nextBgm.totalDuration > 0 && nextBgm.totalDuration < MIN_ROTATABLE_TRACK_SECONDS;
+      const durSec = this.getTrackDurationSec(nextBgm);
+      const isTinyStub = durSec > 0 && durSec < MIN_ROTATABLE_TRACK_SECONDS;
       if (isTinyStub && typeof nextBgm.setLoop === "function") {
         nextBgm.setLoop(true);
       }
       this.currentBgm = nextBgm;
       this.currentTrackKey = key;
       this.trackStartedAt = performance.now();
+      this.isCurrentTrackTinyStub = isTinyStub;
+      this.recordRecentTrack(key);
       if (!isTinyStub) {
         const onComplete = () => {
           if (this.currentBgm !== nextBgm) return;
@@ -3619,8 +4099,11 @@
       }
       nextBgm.play();
       this.enqueueFade(nextBgm, 0, BGM_TARGET_VOLUME, fadeInMs, false);
+      this.ensureMonitorTimer();
     }
     onCurrentTrackCompleted() {
+      this.pendingTransition = null;
+      this.endCrossfadeTriggered = false;
       if (this.currentBgm) {
         this.detachCompleteListener(this.currentBgm);
         this.removeFadeForSound(this.currentBgm);
@@ -3631,6 +4114,7 @@
         this.currentBgm = void 0;
       }
       if (this.musicMuted || !this.unlocked) {
+        this.maybeClearMonitorTimer();
         return;
       }
       const nextKey = this.pickTrackForContext(this.currentContext, true);
@@ -3644,6 +4128,7 @@
       this.setSoundVolume(this.currentBgm, 0);
       this.currentBgm.resume();
       this.enqueueFade(this.currentBgm, 0, BGM_TARGET_VOLUME, QUICK_FADE_IN_MS, false);
+      this.ensureMonitorTimer();
     }
     enqueueFade(sound, from, to, durationMs, stopOnComplete) {
       this.removeFadeForSound(sound);
@@ -3663,7 +4148,7 @@
         durationMs,
         stopOnComplete
       });
-      this.ensureFadeTimer();
+      this.ensureMonitorTimer();
     }
     removeFadeForSound(sound) {
       this.activeFades = this.activeFades.filter((f) => f.sound !== sound);
@@ -3674,43 +4159,67 @@
       for (const s of toStop) {
         this.stopAndDestroySound(s);
       }
-      if (this.activeFades.length === 0) {
-        this.clearFadeTimer();
+      this.maybeClearMonitorTimer();
+    }
+    ensureMonitorTimer() {
+      if (this.monitorTimerId !== void 0) return;
+      this.monitorTimerId = window.setInterval(() => this.tickMonitor(), MONITOR_INTERVAL_MS);
+    }
+    maybeClearMonitorTimer() {
+      const needsMonitor = this.activeFades.length > 0 || this.pendingTransition !== null || this.currentBgm !== void 0 && this.currentBgm.isPlaying && !this.isCurrentTrackTinyStub && !this.musicMuted;
+      if (!needsMonitor && this.monitorTimerId !== void 0) {
+        window.clearInterval(this.monitorTimerId);
+        this.monitorTimerId = void 0;
       }
     }
-    ensureFadeTimer() {
-      if (this.fadeTimerId !== void 0) return;
-      this.fadeTimerId = window.setInterval(() => this.tickFades(), 25);
-    }
-    clearFadeTimer() {
-      if (this.fadeTimerId !== void 0) {
-        window.clearInterval(this.fadeTimerId);
-        this.fadeTimerId = void 0;
-      }
-    }
-    tickFades() {
+    tickMonitor() {
       const now = performance.now();
-      const remaining = [];
-      for (const fade of this.activeFades) {
-        const t = Math.min(1, Math.max(0, (now - fade.startTime) / fade.durationMs));
-        const vol = fade.from + (fade.to - fade.from) * t;
-        try {
-          this.setSoundVolume(fade.sound, vol);
-        } catch {
-          continue;
-        }
-        if (t >= 1) {
-          if (fade.stopOnComplete) {
-            this.stopAndDestroySound(fade.sound);
+      if (this.activeFades.length > 0) {
+        const remaining = [];
+        for (const fade of this.activeFades) {
+          const t = Math.min(1, Math.max(0, (now - fade.startTime) / fade.durationMs));
+          const ease = fade.to > fade.from ? Math.sin(t * Math.PI * 0.5) : 1 - Math.cos(t * Math.PI * 0.5);
+          const vol = fade.from + (fade.to - fade.from) * ease;
+          try {
+            this.setSoundVolume(fade.sound, vol);
+          } catch {
+            continue;
           }
-        } else {
-          remaining.push(fade);
+          if (t >= 1) {
+            if (fade.stopOnComplete) {
+              this.stopAndDestroySound(fade.sound);
+            }
+          } else {
+            remaining.push(fade);
+          }
+        }
+        this.activeFades = remaining;
+      }
+      if (this.pendingTransition && now >= this.pendingTransition.triggerAtMs) {
+        const pending = this.pendingTransition;
+        this.pendingTransition = null;
+        if (!this.musicMuted && this.unlocked && this.currentContext === pending.targetContext) {
+          this.playTrack(pending.targetKey, pending.fadeMs);
+          return;
         }
       }
-      this.activeFades = remaining;
-      if (this.activeFades.length === 0) {
-        this.clearFadeTimer();
+      if (this.currentBgm && this.currentBgm.isPlaying && !this.isCurrentTrackTinyStub && !this.endCrossfadeTriggered && !this.musicMuted && this.unlocked) {
+        const durSec = this.getTrackDurationSec(this.currentBgm);
+        if (durSec >= MIN_ROTATABLE_TRACK_SECONDS + END_CROSSFADE_S) {
+          const posSec = this.getTrackPositionSec(this.currentBgm);
+          const remainingSec = durSec - posSec;
+          if (remainingSec <= END_CROSSFADE_S && remainingSec > 0.05) {
+            this.endCrossfadeTriggered = true;
+            this.pendingTransition = null;
+            const nextKey = this.pickTrackForContext(this.currentContext, true);
+            if (nextKey) {
+              this.playTrack(nextKey, END_CROSSFADE_MS);
+              return;
+            }
+          }
+        }
       }
+      this.maybeClearMonitorTimer();
     }
     detachCompleteListener(sound) {
       const handler = this.completeHandlers.get(sound);
@@ -4298,10 +4807,6 @@
       });
       this.load.audio("pirate_theme", "assets/audio/pirate_theme.mp3");
       this.load.audio("pirate_harbor", "assets/audio/pirate_harbor.mp3");
-      this.load.audio("pirate_market", "assets/audio/pirate_market.mp3");
-      this.load.audio("pirate_voyage", "assets/audio/pirate_voyage.mp3");
-      this.load.audio("pirate_puzzle", "assets/audio/pirate_puzzle.mp3");
-      this.load.audio("pirate_bonus", "assets/audio/pirate_bonus.mp3");
       this.load.audio("sfx_click", "assets/audio/sfx_click.wav");
       this.load.audio("sfx_click_2", "assets/audio/sfx_click_2.wav");
       this.load.audio("sfx_click_3", "assets/audio/sfx_click_3.wav");
@@ -4382,7 +4887,419 @@
   };
 
   // src/scenes/MapScene.ts
-  var import_phaser4 = __toESM(require_phaser(), 1);
+  var import_phaser5 = __toESM(require_phaser(), 1);
+
+  // src/celebrationEffects.ts
+  var import_phaser3 = __toESM(require_phaser(), 1);
+  var GOLD_STAR_COLORS = [16707722, 16498468, 16638023, 16777215, 16096779];
+  var GEM_COLORS = [
+    { body: 16007006, highlight: 16698835, edge: 10424889 },
+    // Ruby
+    { body: 3462041, highlight: 13761253, edge: 417606 },
+    // Emerald
+    { body: 3718648, highlight: 14742270, edge: 481669 },
+    // Sapphire
+    { body: 12616956, highlight: 15984895, edge: 7020968 },
+    // Amethyst
+    { body: 16498468, highlight: 16710083, edge: 9584654 }
+    // Topaz
+  ];
+  var BOTTLE_SPARKLE_COLORS = [16707722, 16777215, 8246268, 3718648, 16498468, 7268279];
+  function isSceneAlive(scene) {
+    return Boolean(scene && scene.sys && scene.sys.isActive());
+  }
+  function drawFourPointStar(gfx, size, color) {
+    const inner = size * 0.34;
+    gfx.fillStyle(color, 1);
+    gfx.fillTriangle(0, -size, inner, 0, -inner, 0);
+    gfx.fillTriangle(0, size, inner, 0, -inner, 0);
+    gfx.fillTriangle(-size, 0, 0, -inner, 0, inner);
+    gfx.fillTriangle(size, 0, 0, -inner, 0, inner);
+    gfx.fillStyle(16777215, 0.9);
+    gfx.fillCircle(0, 0, Math.max(1.4, size * 0.22));
+  }
+  function drawFivePointStar(gfx, outerR, color) {
+    const innerR = outerR * 0.44;
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = -Math.PI / 2 + i * Math.PI / 5;
+      pts.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+    }
+    gfx.fillStyle(color, 1);
+    gfx.beginPath();
+    gfx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      gfx.lineTo(pts[i].x, pts[i].y);
+    }
+    gfx.closePath();
+    gfx.fillPath();
+    gfx.lineStyle(1.2, 16777215, 0.75);
+    gfx.strokePath();
+  }
+  function drawFacetedGem(gfx, size, palette) {
+    const w = size * 0.78;
+    const h = size;
+    gfx.fillStyle(palette.body, 1);
+    gfx.beginPath();
+    gfx.moveTo(0, -h);
+    gfx.lineTo(w, -h * 0.24);
+    gfx.lineTo(w * 0.62, h);
+    gfx.lineTo(-w * 0.62, h);
+    gfx.lineTo(-w, -h * 0.24);
+    gfx.closePath();
+    gfx.fillPath();
+    gfx.fillStyle(palette.highlight, 0.85);
+    gfx.fillTriangle(0, -h * 0.86, w * 0.66, -h * 0.22, -w * 0.66, -h * 0.22);
+    gfx.lineStyle(1.4, palette.edge, 0.9);
+    gfx.beginPath();
+    gfx.moveTo(0, -h);
+    gfx.lineTo(w, -h * 0.24);
+    gfx.lineTo(w * 0.62, h);
+    gfx.lineTo(-w * 0.62, h);
+    gfx.lineTo(-w, -h * 0.24);
+    gfx.closePath();
+    gfx.strokePath();
+  }
+  function drawGlowMote(gfx, radius, color) {
+    gfx.fillStyle(color, 0.25);
+    gfx.fillCircle(0, 0, radius * 2.1);
+    gfx.fillStyle(color, 0.65);
+    gfx.fillCircle(0, 0, radius * 1.15);
+    gfx.fillStyle(16777215, 0.95);
+    gfx.fillCircle(0, 0, radius * 0.52);
+  }
+  function drawSeaBubble(gfx, radius) {
+    gfx.fillStyle(8246268, 0.22);
+    gfx.fillCircle(0, 0, radius);
+    gfx.lineStyle(1.8, 14742270, 0.88);
+    gfx.strokeCircle(0, 0, radius);
+    gfx.fillStyle(16777215, 0.92);
+    gfx.fillCircle(-radius * 0.34, -radius * 0.34, Math.max(1.3, radius * 0.25));
+  }
+  function spawnRadialGlowAndRings(scene, x, y, depth, primaryColor, secondaryColor, maxRadius) {
+    const glow = scene.add.graphics().setPosition(x, y).setDepth(depth);
+    glow.fillStyle(primaryColor, 0.34);
+    glow.fillCircle(0, 0, 28);
+    glow.fillStyle(16777215, 0.36);
+    glow.fillCircle(0, 0, 14);
+    glow.setScale(0.35);
+    scene.tweens.add({
+      targets: glow,
+      scaleX: Math.max(2.2, maxRadius / 34),
+      scaleY: Math.max(2.2, maxRadius / 34),
+      alpha: 0,
+      duration: 520,
+      ease: "Quad.easeOut",
+      onComplete: () => glow.destroy()
+    });
+    const ringConfigs = [
+      { color: primaryColor, lineW: 4, delay: 0, targetScale: 3.4, duration: 500 },
+      { color: secondaryColor, lineW: 2.8, delay: 95, targetScale: 4.1, duration: 560 }
+    ];
+    for (const cfg of ringConfigs) {
+      const ring = scene.add.graphics().setPosition(x, y).setDepth(depth + 1);
+      ring.lineStyle(cfg.lineW, cfg.color, 0.95);
+      ring.strokeCircle(0, 0, 18);
+      ring.setScale(0.45);
+      scene.tweens.add({
+        targets: ring,
+        scaleX: cfg.targetScale,
+        scaleY: cfg.targetScale,
+        alpha: 0,
+        delay: cfg.delay,
+        duration: cfg.duration,
+        ease: "Cubic.easeOut",
+        onComplete: () => ring.destroy()
+      });
+    }
+  }
+  function spawnCoinFountain(scene, x, y, depth, count, spreadX, riseY) {
+    const hasAnimSheet = scene.textures.exists("coin_spin_sheet") && scene.anims.exists("coin_spin");
+    const hasStaticCoin = scene.textures.exists("gold_coin");
+    if (!hasAnimSheet && !hasStaticCoin) return;
+    for (let i = 0; i < count; i++) {
+      const delay = i * 38;
+      const coinSize = import_phaser3.default.Math.Between(20, 28);
+      const startX = x + import_phaser3.default.Math.FloatBetween(-12, 12);
+      const startY = y + import_phaser3.default.Math.FloatBetween(-8, 6);
+      const dx = import_phaser3.default.Math.FloatBetween(-spreadX, spreadX);
+      const peakY = startY - import_phaser3.default.Math.FloatBetween(riseY * 0.65, riseY);
+      const endY = startY + import_phaser3.default.Math.FloatBetween(10, 42);
+      const upDur = import_phaser3.default.Math.Between(270, 380);
+      const downDur = import_phaser3.default.Math.Between(320, 440);
+      const coin = hasAnimSheet ? scene.add.sprite(startX, startY, "coin_spin_sheet").setDisplaySize(coinSize, coinSize) : scene.add.image(startX, startY, "gold_coin").setDisplaySize(coinSize, coinSize);
+      coin.setDepth(depth).setAlpha(0);
+      if (hasAnimSheet && coin instanceof import_phaser3.default.GameObjects.Sprite) {
+        coin.play("coin_spin");
+      }
+      scene.tweens.add({
+        targets: coin,
+        x: startX + dx,
+        delay,
+        duration: upDur + downDur,
+        ease: "Sine.easeOut"
+      });
+      scene.tweens.add({
+        targets: coin,
+        y: peakY,
+        alpha: 1,
+        delay,
+        duration: upDur,
+        ease: "Quad.easeOut",
+        onComplete: () => {
+          if (!coin.active) return;
+          scene.tweens.add({
+            targets: coin,
+            y: endY,
+            alpha: 0,
+            duration: downDur,
+            ease: "Quad.easeIn",
+            onComplete: () => coin.destroy()
+          });
+        }
+      });
+    }
+  }
+  function spawnDriftingMotes(scene, x, y, depth, count, spreadX, riseY, colors, includeBubbles) {
+    for (let i = 0; i < count; i++) {
+      const startX = x + import_phaser3.default.Math.FloatBetween(-spreadX * 0.48, spreadX * 0.48);
+      const startY = y + import_phaser3.default.Math.FloatBetween(-16, 16);
+      const isBubble = includeBubbles && i % 3 === 0;
+      const radius = isBubble ? import_phaser3.default.Math.FloatBetween(4.5, 8.5) : import_phaser3.default.Math.FloatBetween(2.8, 5.2);
+      const mote = scene.add.graphics().setPosition(startX, startY).setDepth(depth);
+      if (isBubble) {
+        drawSeaBubble(mote, radius);
+      } else {
+        drawGlowMote(mote, radius, colors[i % colors.length]);
+      }
+      mote.setAlpha(0);
+      const delay = import_phaser3.default.Math.Between(30, 260);
+      const dur = import_phaser3.default.Math.Between(760, 1260);
+      const driftX = import_phaser3.default.Math.FloatBetween(-26, 26);
+      const travelY = import_phaser3.default.Math.FloatBetween(riseY * 0.55, riseY * 1.15);
+      scene.tweens.add({
+        targets: mote,
+        x: startX + driftX,
+        y: startY - travelY,
+        scaleX: isBubble ? 1.15 : 0.35,
+        scaleY: isBubble ? 1.15 : 0.35,
+        delay,
+        duration: dur,
+        ease: "Sine.easeOut",
+        onComplete: () => mote.destroy()
+      });
+      scene.tweens.add({
+        targets: mote,
+        alpha: 0.95,
+        delay,
+        duration: Math.round(dur * 0.24),
+        ease: "Quad.easeOut",
+        onComplete: () => {
+          if (!mote.active) return;
+          scene.tweens.add({
+            targets: mote,
+            alpha: 0,
+            duration: Math.round(dur * 0.74),
+            ease: "Sine.easeIn"
+          });
+        }
+      });
+    }
+  }
+  function spawnTreasureChestCelebration(scene, x, y, options) {
+    if (!isSceneAlive(scene)) return;
+    const intensity = options?.intensity ?? "high";
+    const depth = options?.depth ?? 56;
+    const radius = options?.radius ?? (intensity === "high" ? 112 : 82);
+    spawnRadialGlowAndRings(scene, x, y, depth, 16707722, 16498468, radius);
+    const starCount = intensity === "high" ? 22 : 14;
+    const gemCount = intensity === "high" ? 8 : 5;
+    const coinCount = intensity === "high" ? 6 : 3;
+    const moteCount = intensity === "high" ? 14 : 9;
+    for (let i = 0; i < starCount; i++) {
+      const angle = Math.PI * 2 * i / starCount + import_phaser3.default.Math.FloatBetween(-0.18, 0.18);
+      const dist = import_phaser3.default.Math.FloatBetween(radius * 0.45, radius * 1.18);
+      const color = GOLD_STAR_COLORS[i % GOLD_STAR_COLORS.length];
+      const size = import_phaser3.default.Math.FloatBetween(5.5, 10.5);
+      const star = scene.add.graphics().setPosition(x, y).setDepth(depth + 2);
+      if (i % 3 === 0) {
+        drawFivePointStar(star, size, color);
+      } else {
+        drawFourPointStar(star, size, color);
+      }
+      const dur = import_phaser3.default.Math.Between(520, 860);
+      scene.tweens.add({
+        targets: star,
+        x: x + Math.cos(angle) * dist,
+        y: y + Math.sin(angle) * dist - 18,
+        angle: import_phaser3.default.Math.Between(-150, 150),
+        scaleX: 0.15,
+        scaleY: 0.15,
+        alpha: 0,
+        duration: dur,
+        ease: "Cubic.easeOut",
+        onComplete: () => star.destroy()
+      });
+    }
+    for (let i = 0; i < gemCount; i++) {
+      const palette = GEM_COLORS[i % GEM_COLORS.length];
+      const size = import_phaser3.default.Math.FloatBetween(6.5, 9.5);
+      const gem = scene.add.graphics().setPosition(x, y).setDepth(depth + 3);
+      drawFacetedGem(gem, size, palette);
+      const dx = import_phaser3.default.Math.FloatBetween(-radius * 0.95, radius * 0.95);
+      const peakY = y - import_phaser3.default.Math.FloatBetween(radius * 0.62, radius * 1.12);
+      const endY = y + import_phaser3.default.Math.FloatBetween(12, 48);
+      const upDur = import_phaser3.default.Math.Between(280, 390);
+      const downDur = import_phaser3.default.Math.Between(340, 480);
+      scene.tweens.add({
+        targets: gem,
+        x: x + dx,
+        angle: import_phaser3.default.Math.Between(-220, 220),
+        duration: upDur + downDur,
+        ease: "Sine.easeOut"
+      });
+      scene.tweens.add({
+        targets: gem,
+        y: peakY,
+        duration: upDur,
+        ease: "Quad.easeOut",
+        onComplete: () => {
+          if (!gem.active) return;
+          scene.tweens.add({
+            targets: gem,
+            y: endY,
+            scaleX: 0.3,
+            scaleY: 0.3,
+            alpha: 0,
+            duration: downDur,
+            ease: "Quad.easeIn",
+            onComplete: () => gem.destroy()
+          });
+        }
+      });
+    }
+    spawnCoinFountain(scene, x, y, depth + 4, coinCount, radius * 0.85, radius * 0.95);
+    spawnDriftingMotes(
+      scene,
+      x,
+      y,
+      depth + 2,
+      moteCount,
+      radius * 0.9,
+      radius * 1.05,
+      [16707722, 16498468, 16777215],
+      false
+    );
+    if (intensity === "high") {
+      scene.time.delayedCall(150, () => {
+        if (!isSceneAlive(scene)) return;
+        for (let i = 0; i < 12; i++) {
+          const angle = import_phaser3.default.Math.FloatBetween(0, Math.PI * 2);
+          const dist = import_phaser3.default.Math.FloatBetween(radius * 0.35, radius * 0.95);
+          const star = scene.add.graphics().setPosition(x + import_phaser3.default.Math.FloatBetween(-14, 14), y - 6).setDepth(depth + 3);
+          drawFourPointStar(star, import_phaser3.default.Math.FloatBetween(4.5, 8.5), GOLD_STAR_COLORS[i % GOLD_STAR_COLORS.length]);
+          scene.tweens.add({
+            targets: star,
+            x: x + Math.cos(angle) * dist,
+            y: y + Math.sin(angle) * dist - 22,
+            angle: import_phaser3.default.Math.Between(-120, 120),
+            scaleX: 0.1,
+            scaleY: 0.1,
+            alpha: 0,
+            duration: import_phaser3.default.Math.Between(480, 740),
+            ease: "Quad.easeOut",
+            onComplete: () => star.destroy()
+          });
+        }
+      });
+    }
+  }
+  function spawnBottleOpenCelebration(scene, x, y, options) {
+    if (!isSceneAlive(scene)) return;
+    const variant = options?.variant ?? "open";
+    const depth = options?.depth ?? 62;
+    const radius = options?.radius ?? (variant === "reward" ? 104 : 88);
+    const primaryRing = variant === "reward" ? 16707722 : 3718648;
+    const secondaryRing = variant === "reward" ? 3718648 : 16707722;
+    spawnRadialGlowAndRings(scene, x, y, depth, primaryRing, secondaryRing, radius);
+    const starCount = variant === "reward" ? 20 : 16;
+    const moteCount = variant === "reward" ? 14 : 12;
+    for (let i = 0; i < starCount; i++) {
+      const angle = Math.PI * 2 * i / starCount + import_phaser3.default.Math.FloatBetween(-0.2, 0.2);
+      const dist = import_phaser3.default.Math.FloatBetween(radius * 0.42, radius * 1.16);
+      const color = BOTTLE_SPARKLE_COLORS[i % BOTTLE_SPARKLE_COLORS.length];
+      const size = import_phaser3.default.Math.FloatBetween(5, 9.5);
+      const star = scene.add.graphics().setPosition(x, y).setDepth(depth + 2);
+      if (i % 4 === 0) {
+        drawFivePointStar(star, size, color);
+      } else {
+        drawFourPointStar(star, size, color);
+      }
+      scene.tweens.add({
+        targets: star,
+        x: x + Math.cos(angle) * dist,
+        y: y + Math.sin(angle) * dist - 16,
+        angle: import_phaser3.default.Math.Between(-130, 130),
+        scaleX: 0.15,
+        scaleY: 0.15,
+        alpha: 0,
+        duration: import_phaser3.default.Math.Between(500, 820),
+        ease: "Cubic.easeOut",
+        onComplete: () => star.destroy()
+      });
+    }
+    spawnDriftingMotes(
+      scene,
+      x,
+      y,
+      depth + 2,
+      moteCount,
+      radius * 0.9,
+      radius * 1.08,
+      [16707722, 8246268, 16777215, 7268279],
+      true
+    );
+    const gemCount = variant === "reward" ? 6 : 3;
+    const coinCount = variant === "reward" ? 5 : 2;
+    for (let i = 0; i < gemCount; i++) {
+      const palette = GEM_COLORS[(i + 2) % GEM_COLORS.length];
+      const gem = scene.add.graphics().setPosition(x, y).setDepth(depth + 3);
+      drawFacetedGem(gem, import_phaser3.default.Math.FloatBetween(5.5, 8.5), palette);
+      const dx = import_phaser3.default.Math.FloatBetween(-radius * 0.85, radius * 0.85);
+      const peakY = y - import_phaser3.default.Math.FloatBetween(radius * 0.55, radius * 0.98);
+      const endY = y + import_phaser3.default.Math.FloatBetween(8, 36);
+      const upDur = import_phaser3.default.Math.Between(260, 360);
+      const downDur = import_phaser3.default.Math.Between(300, 420);
+      scene.tweens.add({
+        targets: gem,
+        x: x + dx,
+        angle: import_phaser3.default.Math.Between(-180, 180),
+        duration: upDur + downDur,
+        ease: "Sine.easeOut"
+      });
+      scene.tweens.add({
+        targets: gem,
+        y: peakY,
+        duration: upDur,
+        ease: "Quad.easeOut",
+        onComplete: () => {
+          if (!gem.active) return;
+          scene.tweens.add({
+            targets: gem,
+            y: endY,
+            scaleX: 0.25,
+            scaleY: 0.25,
+            alpha: 0,
+            duration: downDur,
+            ease: "Quad.easeIn",
+            onComplete: () => gem.destroy()
+          });
+        }
+      });
+    }
+    spawnCoinFountain(scene, x, y, depth + 4, coinCount, radius * 0.78, radius * 0.86);
+  }
 
   // src/certificates.ts
   function formatTodayGerman() {
@@ -6465,7 +7382,7 @@
   }
 
   // src/shipRenderer.ts
-  var import_phaser3 = __toESM(require_phaser(), 1);
+  var import_phaser4 = __toESM(require_phaser(), 1);
   var ShipVisual = class {
     container;
     sprite;
@@ -6546,7 +7463,7 @@
       const baseX = this.container.x + this.cannonContainer.x * s;
       const baseY = this.container.y + this.cannonContainer.y * s;
       const angle = Math.atan2(worldY - baseY, worldX - baseX);
-      this.cannonContainer.rotation = import_phaser3.default.Math.Clamp(angle * 0.38, -0.35, 0.45);
+      this.cannonContainer.rotation = import_phaser4.default.Math.Clamp(angle * 0.38, -0.35, 0.45);
     }
     triggerCannonRecoil() {
       if (!this.cannonContainer) return;
@@ -7430,7 +8347,7 @@ ${formatPirateText(picked.outro)}`;
   }
 
   // src/scenes/MapScene.ts
-  var MapScene = class extends import_phaser4.default.Scene {
+  var MapScene = class extends import_phaser5.default.Scene {
     bg;
     pathGfx;
     titlePill;
@@ -7522,6 +8439,24 @@ ${formatPirateText(picked.outro)}`;
     modeCloseBtn;
     modeOpen = false;
     modeTargetLevelId = 1;
+    // Bonus-Insel Difficulty & Coin Wager Modal
+    bonusSetupContainer;
+    bonusSetupScrim;
+    bonusSetupPanel;
+    bonusSetupHeader;
+    bonusSetupSubtitle;
+    bonusSetupGoldBg;
+    bonusSetupGoldCoin;
+    bonusSetupGoldText;
+    bonusTierCards = [];
+    bonusSetupSummaryBg;
+    bonusSetupSummaryText;
+    bonusSetupStartBtn;
+    bonusSetupBackBtn;
+    bonusSetupOpen = false;
+    bonusSetupLevelId = 1;
+    selectedBonusDifficulty = "easy";
+    pendingBonusModalLevelId = null;
     // Mysterious Message-in-a-Bottle ("Geheime Flaschenpost") on open ocean
     bottleContainer;
     bottleRippleGfx;
@@ -7565,11 +8500,15 @@ ${formatPirateText(picked.outro)}`;
     constructor() {
       super({ key: "MapScene" });
     }
-    init() {
+    init(data) {
       this.transitionStarted = false;
       this.shopOpen = false;
       this.logOpen = false;
       this.modeOpen = false;
+      this.bonusSetupOpen = false;
+      this.selectedBonusDifficulty = "easy";
+      this.bonusTierCards = [];
+      this.pendingBonusModalLevelId = data?.openBonusForLevel ?? null;
       this.bottleOpen = false;
       this.bottleAnswered = false;
       this.bottleVisible = false;
@@ -7631,7 +8570,7 @@ ${formatPirateText(picked.outro)}`;
         44,
         "Logbuch",
         () => {
-          if (this.transitionStarted || this.shopOpen || this.modeOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen()) {
+          if (this.isAnyModalOpen()) {
             return;
           }
           this.openLogbook();
@@ -7711,6 +8650,7 @@ ${formatPirateText(picked.outro)}`;
       this.createShopModal();
       this.createLogbookModal();
       this.createModeModal();
+      this.createBonusSetupModal();
       this.createBottleModal();
       this.toastContainer = this.add.container(0, 0).setDepth(60).setAlpha(0);
       this.toastBg = this.add.graphics();
@@ -7741,9 +8681,14 @@ ${formatPirateText(picked.outro)}`;
       this.applyLayout(this.scale.width, this.scale.height);
       this.scheduleNextBottle();
       audioManager.setContext(this, "map");
+      if (this.pendingBonusModalLevelId !== null) {
+        const targetId = this.pendingBonusModalLevelId;
+        this.pendingBonusModalLevelId = null;
+        this.openBonusSetupModal(targetId);
+      }
     }
     isAnyModalOpen() {
-      return this.transitionStarted || this.shopOpen || this.logOpen || this.modeOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen();
+      return this.transitionStarted || this.shopOpen || this.logOpen || this.modeOpen || this.bonusSetupOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen();
     }
     refreshFromProfile() {
       this.refreshMapState();
@@ -8264,7 +9209,7 @@ ${formatPirateText(picked.outro)}`;
         `\u2605 Bonus-Insel: ${bonusStory.bonusIslandName}${bonusDone ? " \u2713" : ""}`
       );
       this.modeBonusDesc.setText(
-        bonusDone && bestTime !== void 0 ? `Bestzeit: ${bestTime}s \xB7 Schatz: ${reward?.name ?? "Sonderpreis"} (gesammelt!)` : `Freiwillige Zeit-Jagd (${bonusStory.timeLimitSec}s) \xB7 Schatz: ${reward?.name ?? "Sonderpreis"}!`
+        bonusDone && bestTime !== void 0 ? `Bestzeit: ${bestTime}s \xB7 4 Stufen & M\xFCnz-Einsatz (bis 4\xD7 Gewinn!)` : `Zeit-Jagd mit M\xFCnz-Einsatz (bis 4\xD7) \xB7 Schatz: ${reward?.name ?? "Sonderpreis"}!`
       );
       if (reward) {
         drawCosmeticIcon(this.modeBonusIcon, reward.id, 38);
@@ -8280,8 +9225,242 @@ ${formatPirateText(picked.outro)}`;
     }
     launchMode(mode) {
       if (!this.modeOpen || this.transitionStarted) return;
+      if (mode === "bonus") {
+        const targetLevel = this.modeTargetLevelId;
+        this.closeModeModal();
+        this.openBonusSetupModal(targetLevel);
+        return;
+      }
       this.closeModeModal();
       this.startLevel(this.modeTargetLevelId, mode);
+    }
+    createBonusSetupModal() {
+      this.bonusSetupContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
+      this.bonusSetupScrim = this.add.graphics();
+      this.bonusSetupPanel = this.add.graphics();
+      this.bonusSetupHeader = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "23px",
+        color: "#fef08a",
+        stroke: "#451a03",
+        strokeThickness: 5,
+        align: "center"
+      }).setOrigin(0.5);
+      this.bonusSetupSubtitle = this.add.text(0, 0, "W\xE4hle Schwierigkeit & M\xFCnz-Einsatz:", {
+        fontFamily: FONT_BODY,
+        fontSize: "14.5px",
+        color: "#451a03",
+        fontStyle: "bold",
+        align: "center"
+      }).setOrigin(0.5);
+      this.bonusSetupGoldBg = this.add.graphics();
+      this.bonusSetupGoldCoin = this.add.image(0, 0, "gold_coin").setOrigin(0.5);
+      this.bonusSetupGoldText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "16px",
+        color: "#fef08a"
+      }).setOrigin(0, 0.5);
+      this.bonusTierCards = [];
+      for (const cfg of BONUS_DIFFICULTIES) {
+        const bg = this.add.graphics();
+        const badgeBg = this.add.graphics();
+        const badgeText = this.add.text(0, 0, cfg.badgeText, {
+          fontFamily: FONT_DISPLAY,
+          fontSize: "12px",
+          color: "#ffffff"
+        }).setOrigin(0.5);
+        const titleText = this.add.text(0, 0, cfg.label, {
+          fontFamily: FONT_DISPLAY,
+          fontSize: "19px",
+          color: "#451a03",
+          align: "left"
+        }).setOrigin(0, 0.5);
+        const wagerText = this.add.text(0, 0, "", {
+          fontFamily: FONT_DISPLAY,
+          fontSize: "14.5px",
+          color: "#78350f",
+          align: "left"
+        }).setOrigin(0, 0.5);
+        const detailText = this.add.text(0, 0, "", {
+          fontFamily: FONT_BODY,
+          fontSize: "12px",
+          color: "#475569",
+          fontStyle: "bold",
+          align: "left"
+        }).setOrigin(0, 0.5);
+        const zone = this.add.zone(0, 0, 200, 100).setInteractive({ useHandCursor: true });
+        zone.on("pointerup", () => this.selectBonusDifficulty(cfg.id));
+        this.bonusTierCards.push({
+          config: cfg,
+          bg,
+          badgeBg,
+          badgeText,
+          titleText,
+          wagerText,
+          detailText,
+          zone
+        });
+      }
+      this.bonusSetupSummaryBg = this.add.graphics();
+      this.bonusSetupSummaryText = this.add.text(0, 0, "", {
+        fontFamily: FONT_BODY,
+        fontSize: "13.5px",
+        color: "#4c1d95",
+        fontStyle: "bold",
+        align: "center"
+      }).setOrigin(0.5);
+      this.bonusSetupStartBtn = createPirateButton(
+        this,
+        0,
+        0,
+        224,
+        46,
+        "Bonus-Jagd starten!",
+        () => this.confirmBonusSetupStart(),
+        {
+          fillColor: 9647082,
+          highlightColor: 14202110,
+          borderColor: 4988309,
+          textColor: "#ffffff",
+          fontSize: 17,
+          depth: 57
+        }
+      );
+      this.bonusSetupBackBtn = createPirateButton(
+        this,
+        0,
+        0,
+        138,
+        46,
+        "Zur\xFCck",
+        () => {
+          const lvlId = this.bonusSetupLevelId;
+          this.closeBonusSetupModal();
+          this.openModeModal(lvlId);
+        },
+        {
+          fillColor: 16096779,
+          highlightColor: 16639626,
+          borderColor: 4528643,
+          textColor: "#451a03",
+          fontSize: 17,
+          depth: 57
+        }
+      );
+      const tierObjects = [];
+      for (const c of this.bonusTierCards) {
+        tierObjects.push(c.bg, c.zone, c.badgeBg, c.badgeText, c.titleText, c.wagerText, c.detailText);
+      }
+      this.bonusSetupContainer.add([
+        this.bonusSetupScrim,
+        this.bonusSetupPanel,
+        this.bonusSetupHeader,
+        this.bonusSetupSubtitle,
+        this.bonusSetupGoldBg,
+        this.bonusSetupGoldCoin,
+        this.bonusSetupGoldText,
+        ...tierObjects,
+        this.bonusSetupSummaryBg,
+        this.bonusSetupSummaryText,
+        this.bonusSetupStartBtn.container,
+        this.bonusSetupBackBtn.container
+      ]);
+    }
+    openBonusSetupModal(levelId) {
+      const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
+      const bonusStory = getBonusStoryForLevel(level.id);
+      this.bonusSetupLevelId = level.id;
+      this.bonusSetupOpen = true;
+      this.selectedBonusDifficulty = "easy";
+      this.bonusSetupHeader.setText(`\u2605 Bonus-Insel: ${bonusStory.bonusIslandName}`);
+      this.bonusSetupGoldText.setText(`Dein Gold: ${gameState.save.totalCoins}`);
+      this.refreshBonusSetupState();
+      this.bonusSetupContainer.setVisible(true);
+      this.layoutBonusSetupModal(this.scale.width, this.scale.height);
+    }
+    closeBonusSetupModal() {
+      this.bonusSetupOpen = false;
+      this.bonusSetupContainer.setVisible(false);
+    }
+    selectBonusDifficulty(id) {
+      if (!this.bonusSetupOpen) return;
+      const cfg = getBonusDifficulty(id);
+      if (gameState.save.totalCoins < cfg.wager) {
+        const missing = cfg.wager - gameState.save.totalCoins;
+        audioManager.playSfx(this, "sfx_wrong", 0.48);
+        this.showToast(`F\xFCr \u201E${cfg.label}\u201C fehlen noch ${missing} Goldm\xFCnzen!`);
+        return;
+      }
+      audioManager.playSfx(this, "sfx_click", 0.65);
+      this.selectedBonusDifficulty = id;
+      this.refreshBonusSetupState();
+      this.layoutBonusSetupModal(this.scale.width, this.scale.height);
+    }
+    refreshBonusSetupState() {
+      const coins = gameState.save.totalCoins;
+      this.bonusSetupGoldText.setText(`Dein Gold: ${coins}`);
+      const selected = getBonusDifficulty(this.selectedBonusDifficulty);
+      if (coins < selected.wager) {
+        this.selectedBonusDifficulty = "easy";
+      }
+      const active = getBonusDifficulty(this.selectedBonusDifficulty);
+      for (const card of this.bonusTierCards) {
+        const cfg = card.config;
+        const canAfford = coins >= cfg.wager;
+        const isSelected = cfg.id === active.id;
+        card.titleText.setText(isSelected ? `\u2713 ${cfg.label}` : cfg.label);
+        card.titleText.setColor(canAfford ? "#451a03" : "#64748b");
+        if (cfg.wager === 0) {
+          card.wagerText.setText("0 M\xFCnzen Einsatz \xB7 Sicher");
+          card.wagerText.setColor("#15803d");
+          card.detailText.setText(`\u23F3 ${cfg.timeLimitSec}s \xB7 +${cfg.bonusTimePerCorrect}s Zeitbonus`);
+          card.detailText.setColor("#166534");
+        } else if (canAfford) {
+          card.wagerText.setText(`Einsatz: ${cfg.wager} \u2192 +${cfg.payout} Gold`);
+          card.wagerText.setColor("#78350f");
+          const bonusNote = cfg.bonusTimePerCorrect > 0 ? `+${cfg.bonusTimePerCorrect}s Zeitbonus` : "Kein Zeitbonus!";
+          card.detailText.setText(`\u23F3 ${cfg.timeLimitSec}s \xB7 ${bonusNote}`);
+          card.detailText.setColor("#451a03");
+        } else {
+          const missing = cfg.wager - coins;
+          card.wagerText.setText(`Einsatz: ${cfg.wager} \u2192 +${cfg.payout} Gold`);
+          card.wagerText.setColor("#64748b");
+          card.detailText.setText(`\u23F3 ${cfg.timeLimitSec}s \xB7 Noch ${missing} Gold n\xF6tig`);
+          card.detailText.setColor("#94a3b8");
+        }
+        card.badgeText.setText(cfg.badgeText);
+      }
+      if (active.wager === 0) {
+        this.bonusSetupSummaryText.setText(
+          "Kein Risiko: 0 M\xFCnzen Einsatz \xB7 Normaler Gewinn + Exklusiv-Schatz!"
+        );
+        this.bonusSetupSummaryText.setColor("#15803d");
+        this.bonusSetupStartBtn.setLabel("Kostenlos starten!");
+      } else {
+        this.bonusSetupSummaryText.setText(
+          `Einsatz: ${active.wager} M\xFCnzen \xB7 Sieg: +${active.payout} Gold (${active.multiplier}\xD7)! Zeit vorbei = Einsatz weg.`
+        );
+        this.bonusSetupSummaryText.setColor("#6b21a8");
+        this.bonusSetupStartBtn.setLabel(`Mit ${active.wager} Gold starten!`);
+      }
+    }
+    confirmBonusSetupStart() {
+      if (!this.bonusSetupOpen || this.transitionStarted) return;
+      const cfg = getBonusDifficulty(this.selectedBonusDifficulty);
+      if (cfg.wager > 0) {
+        if (!gameState.deductCoins(cfg.wager)) {
+          audioManager.playSfx(this, "sfx_wrong", 0.55);
+          this.showToast(`Du hast nicht genug Gold f\xFCr ${cfg.wager} M\xFCnzen Einsatz!`);
+          this.refreshBonusSetupState();
+          this.layoutBonusSetupModal(this.scale.width, this.scale.height);
+          return;
+        }
+        audioManager.playSfx(this, "sfx_coin", 0.72);
+        this.coinBadge.setCoins(gameState.save.totalCoins);
+      }
+      const targetLevel = this.bonusSetupLevelId;
+      this.closeBonusSetupModal();
+      this.startLevel(targetLevel, "bonus", cfg.id, cfg.wager);
     }
     createShopModal() {
       this.shopContainer = this.add.container(0, 0).setDepth(50).setVisible(false);
@@ -8783,12 +9962,12 @@ ${story.outroText}` : introEnriched;
         this.harborActionBtn.container.setVisible(true);
       }
     }
-    startLevel(levelId, mode) {
+    startLevel(levelId, mode, bonusDifficulty, wagerPaid) {
       if (this.transitionStarted) return;
       this.transitionStarted = true;
       gameState.activeLevelId = levelId;
       gameState.playMode = mode;
-      this.scene.start("PlayScene", { levelId, mode });
+      this.scene.start("PlayScene", { levelId, mode, bonusDifficulty, wagerPaid });
     }
     showToast(msg) {
       const maxW = Math.max(200, this.scale.width - 56);
@@ -8865,7 +10044,7 @@ ${story.outroText}` : introEnriched;
         const freeSpace = Math.max(180, w - leftUsed - rightUsed - 16);
         pillW = Math.min(freeSpace, isShort ? 280 : 320);
         pillH = isShort ? 48 : 54;
-        pillCenterX = import_phaser4.default.Math.Clamp(
+        pillCenterX = import_phaser5.default.Math.Clamp(
           centerX,
           leftUsed + pillW / 2 + 8,
           w - rightUsed - pillW / 2 - 8
@@ -8954,12 +10133,12 @@ ${story.outroText}` : introEnriched;
         const unlockedSegment = i + 2 <= gameState.save.unlockedLevel;
         const color = unlockedSegment ? 16707722 : 7877903;
         const alpha = unlockedSegment ? 0.95 : 0.5;
-        const dist = import_phaser4.default.Math.Distance.Between(a.x, a.y, b.x, b.y);
+        const dist = import_phaser5.default.Math.Distance.Between(a.x, a.y, b.x, b.y);
         const steps = Math.max(4, Math.floor(dist / 22));
         for (let s = 1; s < steps; s++) {
           const t = s / steps;
-          const px = import_phaser4.default.Math.Linear(a.x, b.x, t);
-          const py = import_phaser4.default.Math.Linear(a.y, b.y, t);
+          const px = import_phaser5.default.Math.Linear(a.x, b.x, t);
+          const py = import_phaser5.default.Math.Linear(a.y, b.y, t);
           this.pathGfx.fillStyle(4528643, alpha * 0.65);
           this.pathGfx.fillCircle(px, py + 2, 5.5);
           this.pathGfx.fillStyle(color, alpha);
@@ -8992,8 +10171,8 @@ ${story.outroText}` : introEnriched;
         const bonusUnlocked = gameState.isBonusUnlocked(node.level.id);
         const bonusDone = gameState.isBonusCompleted(node.level.id);
         for (let t = 0.35; t <= 0.75; t += 0.2) {
-          const tx = import_phaser4.default.Math.Linear(pos.x, bonusX, t);
-          const ty = import_phaser4.default.Math.Linear(pos.y - 4, bonusY, t);
+          const tx = import_phaser5.default.Math.Linear(pos.x, bonusX, t);
+          const ty = import_phaser5.default.Math.Linear(pos.y - 4, bonusY, t);
           this.pathGfx.fillStyle(bonusUnlocked ? 16707722 : 9741240, bonusUnlocked ? 0.9 : 0.45);
           this.pathGfx.fillCircle(tx, ty, 2.5);
         }
@@ -9044,7 +10223,160 @@ ${story.outroText}` : introEnriched;
       if (this.shopOpen) this.layoutShopModal(w, h);
       if (this.logOpen) this.layoutLogbookModal(w, h);
       if (this.modeOpen) this.layoutModeModal(w, h);
+      if (this.bonusSetupOpen) this.layoutBonusSetupModal(w, h);
       if (this.bottleOpen) this.layoutBottleModal(w, h);
+    }
+    layoutBonusSetupModal(w, h) {
+      const safe = getSafeAreaInsets();
+      this.bonusSetupScrim.clear();
+      this.bonusSetupScrim.fillStyle(988970, 0.68);
+      this.bonusSetupScrim.fillRect(0, 0, w, h);
+      const isPortrait = w < h * 0.95;
+      const availW = Math.max(264, w - safe.left - safe.right - 22);
+      const availH = Math.max(300, h - safe.top - safe.bottom - 16);
+      const pw = Math.min(availW, isPortrait ? 430 : 640);
+      const ph = Math.min(availH, isPortrait ? 650 : 548);
+      const px = safe.left + (w - safe.left - safe.right) / 2;
+      const py = safe.top + (h - safe.top - safe.bottom) / 2;
+      const topY = py - ph / 2;
+      const bottomY = py + ph / 2;
+      this.bonusSetupPanel.clear();
+      this.bonusSetupPanel.fillStyle(16776171, 0.98);
+      this.bonusSetupPanel.fillRoundedRect(px - pw / 2, topY, pw, ph, 26);
+      this.bonusSetupPanel.lineStyle(6, 7020968, 1);
+      this.bonusSetupPanel.strokeRoundedRect(px - pw / 2, topY, pw, ph, 26);
+      this.bonusSetupPanel.fillStyle(9647082, 1);
+      this.bonusSetupPanel.fillRoundedRect(px - pw / 2 + 12, topY + 12, pw - 24, 46, 16);
+      this.bonusSetupHeader.setPosition(px, topY + 35).setFontSize(pw < 360 ? "17px" : "21px").setWordWrapWidth(pw - 36);
+      const subRowY = topY + 78;
+      const goldFontSize = pw < 380 ? 13.5 : 15;
+      this.bonusSetupGoldText.setFontSize(`${goldFontSize}px`);
+      const goldCoinSize = pw < 380 ? 20 : 22;
+      const goldPillW = Math.max(118, goldCoinSize + 10 + this.bonusSetupGoldText.width + 20);
+      const goldPillH = 30;
+      if (isPortrait || pw < 480) {
+        this.bonusSetupSubtitle.setPosition(px, topY + 70).setFontSize(pw < 360 ? "12.5px" : "13.5px").setWordWrapWidth(pw - 32);
+        const pillY = topY + 96;
+        this.bonusSetupGoldBg.clear();
+        this.bonusSetupGoldBg.fillStyle(4528643, 0.92);
+        this.bonusSetupGoldBg.fillRoundedRect(px - goldPillW / 2, pillY - goldPillH / 2, goldPillW, goldPillH, 15);
+        this.bonusSetupGoldBg.lineStyle(2.5, 16498468, 1);
+        this.bonusSetupGoldBg.strokeRoundedRect(px - goldPillW / 2, pillY - goldPillH / 2, goldPillW, goldPillH, 15);
+        const startX = px - (goldCoinSize + 8 + this.bonusSetupGoldText.width) / 2;
+        this.bonusSetupGoldCoin.setPosition(startX + goldCoinSize / 2, pillY).setDisplaySize(goldCoinSize, goldCoinSize);
+        this.bonusSetupGoldText.setPosition(startX + goldCoinSize + 8, pillY);
+      } else {
+        const goldPillX = px + pw / 2 - 18 - goldPillW / 2;
+        this.bonusSetupGoldBg.clear();
+        this.bonusSetupGoldBg.fillStyle(4528643, 0.92);
+        this.bonusSetupGoldBg.fillRoundedRect(goldPillX - goldPillW / 2, subRowY - goldPillH / 2, goldPillW, goldPillH, 15);
+        this.bonusSetupGoldBg.lineStyle(2.5, 16498468, 1);
+        this.bonusSetupGoldBg.strokeRoundedRect(goldPillX - goldPillW / 2, subRowY - goldPillH / 2, goldPillW, goldPillH, 15);
+        const startX = goldPillX - (goldCoinSize + 8 + this.bonusSetupGoldText.width) / 2;
+        this.bonusSetupGoldCoin.setPosition(startX + goldCoinSize / 2, subRowY).setDisplaySize(goldCoinSize, goldCoinSize);
+        this.bonusSetupGoldText.setPosition(startX + goldCoinSize + 8, subRowY);
+        const subMaxW = goldPillX - goldPillW / 2 - (px - pw / 2 + 20) - 10;
+        const subCenterX = px - pw / 2 + 18 + subMaxW / 2;
+        this.bonusSetupSubtitle.setPosition(subCenterX, subRowY).setFontSize("14.5px").setWordWrapWidth(Math.max(140, subMaxW));
+      }
+      const btnY = bottomY - 34;
+      const btnScale = Math.min(0.96, (pw - 36) / 382);
+      this.bonusSetupStartBtn.setScale(btnScale).setPosition(px - 74 * btnScale, btnY);
+      this.bonusSetupBackBtn.setScale(btnScale).setPosition(px + 114 * btnScale, btnY);
+      const summaryW = pw - 32;
+      const summaryH = isPortrait ? 44 : 38;
+      const summaryY = btnY - 26 * btnScale - summaryH / 2 - 8;
+      const activeCfg = getBonusDifficulty(this.selectedBonusDifficulty);
+      this.bonusSetupSummaryBg.clear();
+      this.bonusSetupSummaryBg.fillStyle(activeCfg.wager === 0 ? 14482663 : 15984895, 1);
+      this.bonusSetupSummaryBg.fillRoundedRect(px - summaryW / 2, summaryY - summaryH / 2, summaryW, summaryH, 12);
+      this.bonusSetupSummaryBg.lineStyle(2.5, activeCfg.wager === 0 ? 1483594 : 9647082, 1);
+      this.bonusSetupSummaryBg.strokeRoundedRect(px - summaryW / 2, summaryY - summaryH / 2, summaryW, summaryH, 12);
+      let sumFont = pw < 380 ? 11.5 : 13;
+      this.bonusSetupSummaryText.setFontSize(`${sumFont}px`).setWordWrapWidth(summaryW - 20);
+      while (this.bonusSetupSummaryText.height > summaryH - 6 && sumFont > 9.5) {
+        sumFont -= 0.5;
+        this.bonusSetupSummaryText.setFontSize(`${sumFont}px`);
+      }
+      this.bonusSetupSummaryText.setPosition(px, summaryY);
+      const cardsTop = isPortrait || pw < 480 ? topY + 118 : topY + 100;
+      const cardsBottom = summaryY - summaryH / 2 - 10;
+      const cardsAvailH = Math.max(160, cardsBottom - cardsTop);
+      const coins = gameState.save.totalCoins;
+      const useSingleCol = isPortrait || pw < 460;
+      const cols = useSingleCol ? 1 : 2;
+      const rows = useSingleCol ? 4 : 2;
+      const gapX = 12;
+      const gapY = useSingleCol ? 8 : 12;
+      const cardW = Math.floor((pw - 32 - gapX * (cols - 1)) / cols);
+      const cardH = Math.floor((cardsAvailH - gapY * (rows - 1)) / rows);
+      this.bonusTierCards.forEach((card, idx) => {
+        const cfg = card.config;
+        const canAfford = coins >= cfg.wager;
+        const isSelected = cfg.id === this.selectedBonusDifficulty;
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = px - (cols - 1) * (cardW + gapX) / 2 + col * (cardW + gapX);
+        const cy = cardsTop + cardH / 2 + row * (cardH + gapY);
+        card.bg.clear();
+        const fill = canAfford ? cfg.fillColor : 14870768;
+        const border = isSelected ? 9647082 : canAfford ? cfg.borderColor : 9741240;
+        card.bg.fillStyle(fill, canAfford ? 1 : 0.78);
+        card.bg.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 16);
+        if (isSelected) {
+          card.bg.lineStyle(5, 16096779, 1);
+          card.bg.strokeRoundedRect(cx - cardW / 2 - 2, cy - cardH / 2 - 2, cardW + 4, cardH + 4, 18);
+        }
+        card.bg.lineStyle(isSelected ? 3.5 : 2.5, border, 1);
+        card.bg.strokeRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 16);
+        card.zone.setPosition(cx, cy).setSize(cardW, cardH);
+        const hitRect = card.zone.input?.hitArea;
+        hitRect?.setSize(cardW, cardH);
+        const badgeFont = pw < 380 ? 10.5 : 11.5;
+        card.badgeText.setFontSize(`${badgeFont}px`);
+        const badgeW = Math.max(72, card.badgeText.width + 16);
+        const badgeH = 22;
+        const badgeX = cx + cardW / 2 - badgeW / 2 - 10;
+        const badgeY = cy - cardH / 2 + badgeH / 2 + 8;
+        card.badgeBg.clear();
+        card.badgeBg.fillStyle(canAfford ? cfg.badgeColor : 6583435, 1);
+        card.badgeBg.fillRoundedRect(badgeX - badgeW / 2, badgeY - badgeH / 2, badgeW, badgeH, 10);
+        card.badgeText.setPosition(badgeX, badgeY);
+        const textLeft = cx - cardW / 2 + 12;
+        const titleMaxW = Math.max(90, badgeX - badgeW / 2 - textLeft - 6);
+        const fullTextW = cardW - 24;
+        let tSize = useSingleCol ? cardH < 72 ? 15 : 16.5 : 18.5;
+        let wSize = useSingleCol ? cardH < 72 ? 12.5 : 13.5 : 14.5;
+        let dSize = useSingleCol ? cardH < 72 ? 10.5 : 11.5 : 12;
+        card.titleText.setFontSize(`${tSize}px`).setWordWrapWidth(titleMaxW);
+        card.wagerText.setFontSize(`${wSize}px`).setWordWrapWidth(fullTextW);
+        card.detailText.setFontSize(`${dSize}px`).setWordWrapWidth(fullTextW);
+        while (card.titleText.height + card.wagerText.height + card.detailText.height + 10 > cardH - 12 && dSize > 9.5) {
+          tSize = Math.max(13, tSize - 0.5);
+          wSize = Math.max(11, wSize - 0.5);
+          dSize = Math.max(9.5, dSize - 0.5);
+          card.titleText.setFontSize(`${tSize}px`);
+          card.wagerText.setFontSize(`${wSize}px`);
+          card.detailText.setFontSize(`${dSize}px`);
+        }
+        const rowGap = useSingleCol ? 2 : 5;
+        const blockH = card.titleText.height + rowGap + card.wagerText.height + rowGap + card.detailText.height;
+        const blockTop = cy - blockH / 2;
+        card.titleText.setPosition(textLeft, blockTop + card.titleText.height / 2);
+        card.wagerText.setPosition(
+          textLeft,
+          blockTop + card.titleText.height + rowGap + card.wagerText.height / 2
+        );
+        card.detailText.setPosition(
+          textLeft,
+          blockTop + card.titleText.height + rowGap + card.wagerText.height + rowGap + card.detailText.height / 2
+        );
+        const alpha = canAfford ? 1 : 0.72;
+        card.badgeText.setAlpha(alpha);
+        card.titleText.setAlpha(alpha);
+        card.wagerText.setAlpha(alpha);
+        card.detailText.setAlpha(alpha);
+      });
     }
     layoutModeModal(w, h) {
       const safe = getSafeAreaInsets();
@@ -9480,8 +10812,8 @@ ${story.outroText}` : introEnriched;
         let minDist = Infinity;
         for (let i = 0; i < islandPositions.length; i++) {
           const p = islandPositions[i];
-          const dMain = import_phaser4.default.Math.Distance.Between(pt.x, pt.y, p.x, p.y + 10);
-          const dBonus = import_phaser4.default.Math.Distance.Between(
+          const dMain = import_phaser5.default.Math.Distance.Between(pt.x, pt.y, p.x, p.y + 10);
+          const dBonus = import_phaser5.default.Math.Distance.Between(
             pt.x,
             pt.y,
             p.x + islandDisp * 0.56,
@@ -9571,13 +10903,11 @@ ${story.outroText}` : introEnriched;
     onBottleClicked() {
       const bx = this.bottleContainer.x;
       const by = this.bottleContainer.y;
-      audioManager.playSfx(this, "sfx_splash", 0.45);
-      audioManager.playSfx(this, "sfx_coin", 0.72);
-      spawnSparkleBurst(this, bx, by, {
-        depth: 42,
-        count: 16,
-        radius: 66,
-        colors: [16707722, 16498468, 3718648, 16777215]
+      audioManager.playBottleOpenSfx(this, "open", 0.85);
+      spawnBottleOpenCelebration(this, bx, by, {
+        depth: 62,
+        variant: "open",
+        radius: 90
       });
       this.bottleVisible = false;
       this.bottleContainer.setVisible(false);
@@ -9588,6 +10918,14 @@ ${story.outroText}` : introEnriched;
       this.scheduleNextBottle();
       const encounter = createBottleEncounter(gameState.save.unlockedLevel);
       this.openBottleModal(encounter);
+      this.time.delayedCall(120, () => {
+        if (!this.sys || !this.sys.isActive() || !this.bottleOpen) return;
+        spawnBottleOpenCelebration(this, this.bottleArtSprite.x, this.bottleArtSprite.y, {
+          depth: 62,
+          variant: "open",
+          radius: 76
+        });
+      });
     }
     createBottleModal() {
       this.bottleModalContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
@@ -9761,8 +11099,12 @@ ${story.outroText}` : introEnriched;
       this.refreshMapState();
       if (isCorrect) {
         audioManager.playSfx(this, "sfx_correct", 0.8);
-        this.time.delayedCall(140, () => audioManager.playSfx(this, "sfx_coin", 0.78));
-        this.time.delayedCall(260, () => audioManager.playSfx(this, "sfx_fanfare", 0.68));
+        this.time.delayedCall(120, () => {
+          if (this.sys && this.sys.isActive()) audioManager.playBottleOpenSfx(this, "reward", 0.82);
+        });
+        this.time.delayedCall(260, () => {
+          if (this.sys && this.sys.isActive()) audioManager.playSfx(this, "sfx_fanfare", 0.65);
+        });
         this.tweens.add({
           targets: this.bottleJosefine.container,
           y: this.bottleJosefine.container.y - 10,
@@ -9779,14 +11121,16 @@ ${story.outroText}` : introEnriched;
           )
         );
         this.bottleRewardText.setText(`+${awarded} Goldm\xFCnzen erhalten!`).setColor("#15803d");
-        spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+        spawnBottleOpenCelebration(this, this.bottleArtSprite.x, this.bottleArtSprite.y, {
           depth: 62,
-          count: 20,
-          radius: 92
+          variant: "reward",
+          radius: 102
         });
       } else {
         audioManager.playSfx(this, "sfx_wrong", 0.45);
-        this.time.delayedCall(220, () => audioManager.playSfx(this, "sfx_coin", 0.52));
+        this.time.delayedCall(220, () => {
+          if (this.sys && this.sys.isActive()) audioManager.playSfx(this, "sfx_coin", 0.52);
+        });
         this.bottleEqText.setText(`${a} \xD7 ${b} = ${answer}`).setColor("#b45309");
         this.bottleBodyText.setText(
           formatPirateText(
@@ -9805,12 +11149,14 @@ ${story.outroText}` : introEnriched;
         gameState.addBonusCoins(awarded);
         this.coinBadge.setCoins(gameState.save.totalCoins);
         this.animateCoinBadgeBounce();
-        audioManager.playSfx(this, "sfx_coin", 0.8);
-        this.time.delayedCall(120, () => audioManager.playSfx(this, "sfx_fanfare", 0.65));
-        spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+        audioManager.playChestOpenSfx(this, "reward", 0.85);
+        this.time.delayedCall(160, () => {
+          if (this.sys && this.sys.isActive()) audioManager.playSfx(this, "sfx_fanfare", 0.62);
+        });
+        spawnTreasureChestCelebration(this, this.scale.width / 2, this.scale.height / 2, {
           depth: 62,
-          count: 18,
-          radius: 86
+          intensity: "high",
+          radius: 104
         });
         this.closeBottleModal();
         this.refreshMapState();
@@ -9937,10 +11283,10 @@ ${story.outroText}` : introEnriched;
   };
 
   // src/scenes/PlayScene.ts
-  var import_phaser6 = __toESM(require_phaser(), 1);
+  var import_phaser7 = __toESM(require_phaser(), 1);
 
   // src/weather.ts
-  var import_phaser5 = __toESM(require_phaser(), 1);
+  var import_phaser6 = __toESM(require_phaser(), 1);
   var WEATHER_PROFILES = {
     sunny: {
       bgTint: [255, 255, 255],
@@ -10210,7 +11556,7 @@ ${story.outroText}` : introEnriched;
         this.lightningCooldown -= dt;
         if (this.lightningCooldown <= 0) {
           this.lightningAlpha = 0.22;
-          this.lightningCooldown = import_phaser5.default.Math.FloatBetween(4.5, 8.5);
+          this.lightningCooldown = import_phaser6.default.Math.FloatBetween(4.5, 8.5);
         }
       }
       if (this.lightningAlpha > 0) {
@@ -10398,7 +11744,7 @@ ${story.outroText}` : introEnriched;
   };
 
   // src/scenes/PlayScene.ts
-  var PlayScene = class extends import_phaser6.default.Scene {
+  var PlayScene = class extends import_phaser7.default.Scene {
     level;
     playMode = "choice";
     questions = [];
@@ -10419,7 +11765,9 @@ ${story.outroText}` : introEnriched;
     aimArcGfx;
     hoveredBarrel = null;
     shipDisplaySize = 110;
-    // Bonus-Insel gentle timer state
+    // Bonus-Insel gentle timer & wager state
+    bonusDifficulty = getBonusDifficulty("easy");
+    bonusWager = 0;
     bonusTimeLeft = 90;
     bonusMaxTime = 90;
     bonusElapsedSec = 0;
@@ -10527,12 +11875,16 @@ ${story.outroText}` : introEnriched;
       gameState.playMode = this.playMode;
       if (this.playMode === "bonus") {
         const bonusStory = getBonusStoryForLevel(this.level.id);
+        this.bonusDifficulty = getBonusDifficulty(data?.bonusDifficulty ?? "easy");
+        this.bonusWager = Math.max(0, Math.floor(data?.wagerPaid ?? 0));
         this.questions = generateQuestionsForBonusLevel(this.level, bonusStory.questionCount);
-        this.bonusMaxTime = getBonusTimeLimit(this.level);
+        this.bonusMaxTime = getBonusTimeLimit(this.level, this.bonusDifficulty.id);
         this.bonusTimeLeft = this.bonusMaxTime;
         this.bonusElapsedSec = 0;
         this.bonusTimerPaused = false;
       } else {
+        this.bonusDifficulty = getBonusDifficulty("easy");
+        this.bonusWager = 0;
         this.questions = generateQuestionsForLevel(this.level);
         this.bonusMaxTime = 0;
         this.bonusTimeLeft = 0;
@@ -10567,6 +11919,8 @@ ${story.outroText}` : introEnriched;
       gameState.snapshot.weather = this.currentWeather;
       gameState.snapshot.typedAnswer = "";
       gameState.snapshot.bonusTimeRemaining = this.playMode === "bonus" ? Math.ceil(this.bonusTimeLeft) : void 0;
+      gameState.snapshot.bonusDifficulty = this.playMode === "bonus" ? this.bonusDifficulty.id : void 0;
+      gameState.snapshot.bonusWager = this.playMode === "bonus" ? this.bonusWager : void 0;
       gameState.syncSnapshotMeta();
       gameState.snapshot.lives = 3;
       gameState.snapshot.storyIntroOpen = true;
@@ -10765,7 +12119,7 @@ ${story.outroText}` : introEnriched;
         }
         if (this.timeUpShown) {
           if (ev.key === "Enter" || ev.key === " ") {
-            this.scene.start("PlayScene", { levelId: this.level.id, mode: "bonus" });
+            this.scene.start("MapScene", { openBonusForLevel: this.level.id });
           }
           return;
         }
@@ -10999,8 +12353,13 @@ ${story.outroText}` : introEnriched;
           persistSaveData(gameState.save);
         }
         audioManager.playSfx(this, "sfx_correct", 0.72);
-        audioManager.playSfx(this, "sfx_cannon", 0.45);
+        audioManager.playChestOpenSfx(this, "lock", 0.78);
         this.equationText.setColor("#15803d");
+        spawnTreasureChestCelebration(this, this.lockSlotText.x, this.lockSlotText.y, {
+          depth: 42,
+          intensity: "medium",
+          radius: 82
+        });
         if (earned > 0) {
           const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
           const gearRemark = getGearPraiseRemark(
@@ -11131,8 +12490,10 @@ ${story.outroText}` : introEnriched;
       if (this.playMode === "bonus" && bonusReward) {
         drawCosmeticIcon(this.introBonusRewardIcon, bonusReward.id, 40);
         const owned = gameState.isCosmeticOwned(bonusReward.id);
+        const timeBonusHint = this.bonusDifficulty.bonusTimePerCorrect > 0 ? ` (+${this.bonusDifficulty.bonusTimePerCorrect}s pro 1. Versuch)` : " (kein Zeitbonus!)";
+        const topLine = this.bonusWager > 0 ? `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s \xB7 Einsatz: ${this.bonusWager} \u2192 +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}\xD7)` : `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s${timeBonusHint}`;
         this.introBonusRewardText.setText(
-          `\u23F3 ${this.bonusMaxTime}s Zeit (+3s Bonus pro 1. Versuch!)
+          `${topLine}
 \u2605 Schatz: ${bonusReward.name}${owned ? " (schon freigeschaltet \u2713)" : " (nur hier!)"}`
         );
       }
@@ -11308,7 +12669,7 @@ ${story.outroText}` : introEnriched;
           ball.setScale(s);
           trailStep++;
           if (trailStep % 2 === 0) {
-            const spark = this.add.circle(px, py, import_phaser6.default.Math.FloatBetween(3.5, 6), trailStep % 4 === 0 ? 16707722 : 16347926, 0.9).setDepth(18);
+            const spark = this.add.circle(px, py, import_phaser7.default.Math.FloatBetween(3.5, 6), trailStep % 4 === 0 ? 16707722 : 16347926, 0.9).setDepth(18);
             this.tweens.add({
               targets: spark,
               alpha: 0,
@@ -11341,11 +12702,11 @@ ${story.outroText}` : introEnriched;
         }
       });
       for (let i = 0; i < 5; i++) {
-        const puff = this.add.circle(x + import_phaser6.default.Math.Between(-6, 8), y + import_phaser6.default.Math.Between(-6, 6), import_phaser6.default.Math.Between(8, 14), 14870768, 0.68).setDepth(19);
+        const puff = this.add.circle(x + import_phaser7.default.Math.Between(-6, 8), y + import_phaser7.default.Math.Between(-6, 6), import_phaser7.default.Math.Between(8, 14), 14870768, 0.68).setDepth(19);
         this.tweens.add({
           targets: puff,
-          x: puff.x + import_phaser6.default.Math.Between(14, 38),
-          y: puff.y - import_phaser6.default.Math.Between(10, 28),
+          x: puff.x + import_phaser7.default.Math.Between(14, 38),
+          y: puff.y - import_phaser7.default.Math.Between(10, 28),
           scaleX: 1.9,
           scaleY: 1.9,
           alpha: 0,
@@ -11368,9 +12729,9 @@ ${story.outroText}` : introEnriched;
       const count = isHit ? 14 : 9;
       for (let i = 0; i < count; i++) {
         const col = isHit ? i % 2 === 0 ? 16707722 : i % 3 === 0 ? 16347926 : 3718648 : i % 2 === 0 ? 14742270 : 8246268;
-        const drop = this.add.circle(x, y, import_phaser6.default.Math.FloatBetween(3.5, isHit ? 7 : 5.5), col, 0.95).setDepth(20);
-        const ang = import_phaser6.default.Math.FloatBetween(-Math.PI * 0.92, -Math.PI * 0.08);
-        const dist = import_phaser6.default.Math.Between(isHit ? 48 : 30, isHit ? 105 : 64);
+        const drop = this.add.circle(x, y, import_phaser7.default.Math.FloatBetween(3.5, isHit ? 7 : 5.5), col, 0.95).setDepth(20);
+        const ang = import_phaser7.default.Math.FloatBetween(-Math.PI * 0.92, -Math.PI * 0.08);
+        const dist = import_phaser7.default.Math.Between(isHit ? 48 : 30, isHit ? 105 : 64);
         this.tweens.add({
           targets: drop,
           x: x + Math.cos(ang) * dist,
@@ -11474,21 +12835,26 @@ ${story.outroText}` : introEnriched;
         this.inputLocked = true;
         this.bonusTimerPaused = true;
         const earned = getQuestionCoins(this.playMode, this.mistakesOnCurrent);
+        const timeBonusSec = this.playMode === "bonus" && this.mistakesOnCurrent === 0 ? this.bonusDifficulty.bonusTimePerCorrect : 0;
         if (this.mistakesOnCurrent === 0) {
           this.firstTryCorrect++;
-          if (this.playMode === "bonus") {
-            this.bonusTimeLeft = Math.min(this.bonusMaxTime + 15, this.bonusTimeLeft + 3);
+          if (timeBonusSec > 0) {
+            this.bonusTimeLeft = Math.min(this.bonusMaxTime + 15, this.bonusTimeLeft + timeBonusSec);
             gameState.snapshot.bonusTimeRemaining = Math.ceil(this.bonusTimeLeft);
+            this.timerPlusText.setText(`+${timeBonusSec}s!`);
             this.updateTimerBar();
             this.flashTimerBonus();
           }
         }
         this.levelCoinsEarned += earned;
-        if (earned > 0) {
+        const holdUntilVictory = this.playMode === "bonus" && this.bonusWager > 0;
+        if (earned > 0 && !holdUntilVictory) {
           gameState.save.totalCoins += earned;
           gameState.syncSnapshotMeta();
           this.coinBadge.setCoins(gameState.save.totalCoins);
           persistSaveData(gameState.save);
+          this.time.delayedCall(220, () => audioManager.playSfx(this, "sfx_coin", 0.56));
+        } else if (earned > 0) {
           this.time.delayedCall(220, () => audioManager.playSfx(this, "sfx_coin", 0.56));
         }
         audioManager.playSfx(this, "sfx_correct", 0.72);
@@ -11508,9 +12874,10 @@ ${story.outroText}` : introEnriched;
             gameState.save.equippedCosmetics,
             gameState.save.purchasedCargo
           );
-          const timeSuffix = this.playMode === "bonus" && this.mistakesOnCurrent === 0 ? " \xB7 +3s Zeit!" : "";
+          const timeSuffix = timeBonusSec > 0 ? ` \xB7 +${timeBonusSec}s Zeit!` : "";
           const lead = gearRemark ? `${praise} ${gearRemark}` : praise;
-          this.setFeedback(`${lead} +${earned} Goldm\xFCnzen!${timeSuffix}`, 14482663, "#14532d");
+          const coinSuffix = holdUntilVictory ? `+${earned} im Schatz!` : `+${earned} Goldm\xFCnzen!`;
+          this.setFeedback(`${lead} ${coinSuffix}${timeSuffix}`, 14482663, "#14532d");
           this.spawnCoinAndConfettiBurst(barrel.container.x, barrel.container.y, earned);
         } else {
           this.setFeedback("Richtig! Leider +0 M\xFCnzen (zu viele Fehler).", 16708551, "#92400e");
@@ -11566,7 +12933,7 @@ ${story.outroText}` : introEnriched;
     }
     advanceShip(step) {
       this.currentProgress = step / this.questions.length;
-      const targetX = import_phaser6.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress);
+      const targetX = import_phaser7.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress);
       this.tweens.add({
         targets: this.ship.container,
         x: targetX,
@@ -11578,9 +12945,9 @@ ${story.outroText}` : introEnriched;
     spawnConfettiOnly() {
       const colors = [16498468, 3718648, 4906624, 16020150, 16486972];
       for (let i = 0; i < 12; i++) {
-        const p = this.add.circle(this.ship.x + 25, this.ship.y - 25, import_phaser6.default.Math.Between(4, 7), colors[i % colors.length]).setDepth(20);
-        const angle = import_phaser6.default.Math.FloatBetween(-Math.PI * 0.9, -Math.PI * 0.1);
-        const dist = import_phaser6.default.Math.Between(45, 110);
+        const p = this.add.circle(this.ship.x + 25, this.ship.y - 25, import_phaser7.default.Math.Between(4, 7), colors[i % colors.length]).setDepth(20);
+        const angle = import_phaser7.default.Math.FloatBetween(-Math.PI * 0.9, -Math.PI * 0.1);
+        const dist = import_phaser7.default.Math.Between(45, 110);
         this.tweens.add({
           targets: p,
           x: p.x + Math.cos(angle) * dist,
@@ -11669,19 +13036,20 @@ ${story.outroText}` : introEnriched;
       const safeW = Math.max(240, w - pad * 2 - safe.left - safe.right);
       const centerX = pad + safe.left + safeW / 2;
       const isNarrow = w < 720;
-      const barW = isNarrow ? Math.min(250, safeW - 16) : Math.min(260, safeW * 0.25);
+      const barW = isNarrow ? Math.min(264, safeW - 16) : Math.min(300, safeW * 0.28);
       const barH = isNarrow ? 22 : 24;
       const bx = centerX;
       const by = padTop + (isNarrow ? 94 : 48);
       this.timerContainer.setPosition(bx, by);
-      const ratio = import_phaser6.default.Math.Clamp(this.bonusTimeLeft / Math.max(1, this.bonusMaxTime), 0, 1);
+      const ratio = import_phaser7.default.Math.Clamp(this.bonusTimeLeft / Math.max(1, this.bonusMaxTime), 0, 1);
       const secs = Math.max(0, Math.ceil(this.bonusTimeLeft));
       const mins = Math.floor(secs / 60);
       const rem = secs % 60;
       const timeStr = mins > 0 ? `${mins}:${rem.toString().padStart(2, "0")}` : `${secs}s`;
-      this.timerText.setText(`\u23F3 ${timeStr} \xFCbrig`);
-      this.timerText.setFontSize(isNarrow ? "13.5px" : "15px");
-      const fillCol = secs > 35 ? 2278750 : secs > 15 ? 16096779 : 16347926;
+      const wagerTag = this.bonusWager > 0 ? ` \xB7 Einsatz ${this.bonusWager} (${this.bonusDifficulty.multiplier}\xD7)` : "";
+      this.timerText.setText(`\u23F3 ${timeStr}${wagerTag}`);
+      this.timerText.setFontSize(isNarrow ? "12.5px" : "14px");
+      const fillCol = ratio > 0.45 ? 2278750 : ratio > 0.2 ? 16096779 : 15680580;
       this.timerBg.clear();
       this.timerBg.fillStyle(4988309, 0.88);
       this.timerBg.fillRoundedRect(-barW / 2, -barH / 2, barW, barH, 12);
@@ -11744,7 +13112,7 @@ ${story.outroText}` : introEnriched;
         200,
         50,
         "Noch mal versuchen",
-        () => this.scene.start("PlayScene", { levelId: this.level.id, mode: "bonus" }),
+        () => this.scene.start("MapScene", { openBonusForLevel: this.level.id }),
         {
           fillColor: 9647082,
           highlightColor: 14202110,
@@ -11790,11 +13158,22 @@ ${story.outroText}` : introEnriched;
       gameState.snapshot.bonusTimeRemaining = 0;
       audioManager.playSfx(this, "sfx_wrong", 0.55);
       const bonusStory = getBonusStoryForLevel(this.level.id);
-      this.timeUpBodyText.setText(
-        `Fast geschafft auf \u201E${bonusStory.bonusIslandName}\u201C!
+      if (this.bonusWager > 0) {
+        this.timeUpTitle.setText("Zeit abgelaufen!");
+        this.timeUpBodyText.setText(
+          `Schade auf \u201E${bonusStory.bonusIslandName}\u201C (${this.bonusDifficulty.label})!
+Du hast ${this.questionIndex} von ${this.questions.length} Aufgaben gel\xF6st.
+Dein Einsatz von ${this.bonusWager} Goldm\xFCnzen ist leider verloren.
+Gold \xFCbrig: ${gameState.save.totalCoins} \xB7 W\xE4hle einfach einen neuen Einsatz!`
+        );
+      } else {
+        this.timeUpTitle.setText("Sanduhr abgelaufen!");
+        this.timeUpBodyText.setText(
+          `Fast geschafft auf \u201E${bonusStory.bonusIslandName}\u201C!
 Du hast schon ${this.questionIndex} von ${this.questions.length} Aufgaben gel\xF6st und ${this.levelCoinsEarned} M\xFCnzen behalten.
 Probiere die Bonus-Insel gleich noch einmal!`
-      );
+        );
+      }
       this.timeUpContainer.setVisible(true);
       this.layoutTimeUpOverlay(this.scale.width, this.scale.height);
     }
@@ -11931,8 +13310,10 @@ Probiere die Bonus-Insel gleich noch einmal!`
       gameState.snapshot.questionIndex = this.questions.length;
       const starsEarned = calculateStars(this.firstTryCorrect, this.questions.length);
       this.lastBonusCoins = getCompletionBonusCoins(this.playMode, starsEarned, this.level.id);
+      const wagerPayout = this.playMode === "bonus" && this.bonusWager > 0 ? this.bonusWager * this.bonusDifficulty.multiplier : 0;
+      const heldQuestionCoins = this.playMode === "bonus" && this.bonusWager > 0 ? this.levelCoinsEarned : 0;
       this.levelCoinsEarned += this.lastBonusCoins;
-      gameState.save.totalCoins += this.lastBonusCoins;
+      gameState.save.totalCoins += this.lastBonusCoins + heldQuestionCoins + wagerPayout;
       this.coinBadge.setCoins(gameState.save.totalCoins);
       if (this.playMode === "bonus") {
         const reward = getExclusiveCosmeticForBonusLevel(this.level.id);
@@ -11949,6 +13330,12 @@ Probiere die Bonus-Insel gleich noch einmal!`
         gameState.markLevelCompleted(this.level.id, starsEarned, this.playMode);
       }
       audioManager.playSfx(this, "sfx_fanfare", 0.78);
+      audioManager.setContext(this, "victory");
+      if (wagerPayout > 0) {
+        this.time.delayedCall(260, () => {
+          if (this.scene.isActive()) audioManager.playSfx(this, "sfx_coin", 0.75);
+        });
+      }
       if (this.level.id === 11) {
         this.triggerGrandFinaleCelebration();
       }
@@ -11956,7 +13343,7 @@ Probiere die Bonus-Insel gleich noch einmal!`
         const bonusStory = getBonusStoryForLevel(this.level.id);
         const elapsed = Math.max(1, Math.round(this.bonusElapsedSec));
         this.victoryTitle.setText(
-          this.level.id === 11 ? "\u2605 Kronen-Lagune gemeistert! \u2605" : "Bonus-Insel geschafft!"
+          this.level.id === 11 ? "\u2605 Kronen-Lagune gemeistert! \u2605" : wagerPayout > 0 ? "\u2605 Wette gewonnen! \u2605" : "Bonus-Insel geschafft!"
         );
         this.victoryOutroText.setText(
           buildGearEnrichedOutro(
@@ -11968,9 +13355,15 @@ Probiere die Bonus-Insel gleich noch einmal!`
             this.introGearKey
           )
         );
-        this.victoryStatsText.setText(
-          `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 Zeit: ${elapsed}s \xB7 +${this.levelCoinsEarned} M\xFCnzen`
-        );
+        if (wagerPayout > 0) {
+          this.victoryStatsText.setText(
+            `${this.bonusDifficulty.label} (${elapsed}s) \xB7 Einsatz-Gewinn: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}\xD7) + ${this.levelCoinsEarned} Bonus \xB7 Gold: ${gameState.save.totalCoins}`
+          );
+        } else {
+          this.victoryStatsText.setText(
+            `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 Zeit: ${elapsed}s \xB7 +${this.levelCoinsEarned} M\xFCnzen`
+          );
+        }
       } else {
         const story = getStoryForLevel(this.level.id);
         const cannonStory = getCannonStoryForLevel(this.level.id);
@@ -12002,8 +13395,20 @@ Probiere die Bonus-Insel gleich noch einmal!`
         yoyo: true,
         repeat: 4,
         onComplete: () => {
+          if (!this.sys || !this.sys.isActive()) return;
           this.victoryChest.setAngle(0);
           this.victoryChest.setFrame(1);
+          audioManager.playChestOpenSfx(this, "chest", 0.86);
+          spawnTreasureChestCelebration(
+            this,
+            this.victoryChest.x,
+            this.victoryChest.y - 6,
+            {
+              depth: 56,
+              intensity: "high",
+              radius: Math.min(126, Math.min(this.scale.width, this.scale.height) * 0.21)
+            }
+          );
           this.tweens.add({
             targets: this.victoryChest,
             scaleX: this.victoryChest.scaleX * 1.12,
@@ -12067,15 +13472,15 @@ Probiere die Bonus-Insel gleich noch einmal!`
       for (let i = 0; i < 36; i++) {
         this.time.delayedCall(i * 45, () => {
           if (!this.scene.isActive()) return;
-          const cx = import_phaser6.default.Math.Between(Math.round(w * 0.08), Math.round(w * 0.92));
+          const cx = import_phaser7.default.Math.Between(Math.round(w * 0.08), Math.round(w * 0.92));
           const col = palette[i % palette.length];
-          const piece = this.add.rectangle(cx, -12, import_phaser6.default.Math.Between(7, 12), import_phaser6.default.Math.Between(4, 8), col, 0.96).setDepth(57).setAngle(import_phaser6.default.Math.Between(0, 180));
+          const piece = this.add.rectangle(cx, -12, import_phaser7.default.Math.Between(7, 12), import_phaser7.default.Math.Between(4, 8), col, 0.96).setDepth(57).setAngle(import_phaser7.default.Math.Between(0, 180));
           this.tweens.add({
             targets: piece,
-            x: cx + import_phaser6.default.Math.Between(-60, 60),
+            x: cx + import_phaser7.default.Math.Between(-60, 60),
             y: h + 24,
-            angle: piece.angle + import_phaser6.default.Math.Between(180, 420),
-            duration: import_phaser6.default.Math.Between(1400, 2200),
+            angle: piece.angle + import_phaser7.default.Math.Between(180, 420),
+            duration: import_phaser7.default.Math.Between(1400, 2200),
             ease: "Sine.easeIn",
             onComplete: () => piece.destroy()
           });
@@ -12203,6 +13608,10 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         return;
       }
       if (this.victoryPrimaryAction === "replay") {
+        if (this.playMode === "bonus") {
+          this.scene.start("MapScene", { openBonusForLevel: this.level.id });
+          return;
+        }
         this.scene.start("PlayScene", { levelId: this.level.id, mode: this.playMode });
         return;
       }
@@ -12282,14 +13691,20 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         this.levelPillText.setFontSize("15px");
         this.levelPillText.setVisible(safeW >= 440);
       } else {
-        const lpX = padLeft + 114 + 92;
-        const lpW = 194;
-        const lpH = 38;
+        const progBarW = Math.min(230, safeW * 0.23);
+        const maxLpW = Math.max(132, Math.floor(centerX - progBarW / 2 - (padLeft + 114) - 10));
+        const lpLabel = this.playMode === "bonus" ? maxLpW < 210 ? `\u2605 Bonus ${this.level.id}` : `\u2605 Bonus ${this.level.id} \xB7 ${this.bonusDifficulty.label}` : this.playMode === "lock" ? `Lv ${this.level.id} \xB7 Schloss` : this.playMode === "cannon" ? `Lv ${this.level.id} \xB7 Kanone` : `Lv ${this.level.id} \xB7 ${this.level.title}`;
         this.levelPillText.setVisible(true);
-        this.levelPillText.setText(
-          this.playMode === "bonus" ? `\u2605 Bonus ${this.level.id}` : this.playMode === "lock" ? `Lv ${this.level.id} \xB7 Schloss` : this.playMode === "cannon" ? `Lv ${this.level.id} \xB7 Kanone` : `Lv ${this.level.id} \xB7 ${this.level.title}`
-        );
-        this.levelPillText.setFontSize("16px");
+        this.levelPillText.setText(lpLabel);
+        let lpFont = this.playMode === "bonus" && lpLabel.length > 22 ? 14 : 16;
+        this.levelPillText.setFontSize(`${lpFont}px`);
+        while (this.levelPillText.width > maxLpW - 18 && lpFont > 11.5) {
+          lpFont -= 0.5;
+          this.levelPillText.setFontSize(`${lpFont}px`);
+        }
+        const lpW = Math.min(maxLpW, Math.max(150, Math.ceil(this.levelPillText.width + 24)));
+        const lpH = 38;
+        const lpX = padLeft + 114 + lpW / 2;
         this.levelPillText.setPosition(lpX, hudY);
         this.levelPillBg.clear();
         this.levelPillBg.fillStyle(
@@ -12398,13 +13813,13 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.shipDisplaySize = shipSize;
       this.island.setPosition(islandX, voyageY - islandSize * 0.08).setDisplaySize(islandSize, islandSize);
       this.ship.setPosition(
-        import_phaser6.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress),
+        import_phaser7.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress),
         this.shipBaseY
       ).setDisplaySize(shipSize, shipSize);
       this.trackGfx.clear();
       const steps = isPortrait ? 12 : 16;
       for (let s = 1; s < steps; s++) {
-        const px = import_phaser6.default.Math.Linear(this.shipStartX, islandX - 18, s / steps);
+        const px = import_phaser7.default.Math.Linear(this.shipStartX, islandX - 18, s / steps);
         this.trackGfx.fillStyle(947344, 0.55);
         this.trackGfx.fillCircle(px, voyageY + shipSize * 0.34 + 2, 5);
         this.trackGfx.fillStyle(16777215, 0.92);
@@ -12779,8 +14194,8 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   };
 
   // src/scenes/ShopScene.ts
-  var import_phaser7 = __toESM(require_phaser(), 1);
-  var ShopScene = class extends import_phaser7.default.Scene {
+  var import_phaser8 = __toESM(require_phaser(), 1);
+  var ShopScene = class extends import_phaser8.default.Scene {
     returnTo = "MapScene";
     activeTab = "josefine";
     pageIndex = 0;
@@ -13089,7 +14504,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         this.tabBtns[t].container.setAlpha(t === this.activeTab ? 1 : 0.72);
       });
       const totalPages = this.getTotalPages();
-      this.pageIndex = import_phaser7.default.Math.Clamp(this.pageIndex, 0, totalPages - 1);
+      this.pageIndex = import_phaser8.default.Math.Clamp(this.pageIndex, 0, totalPages - 1);
       this.pageText.setText(`Seite ${this.pageIndex + 1} / ${totalPages}`);
       this.prevPageBtn.container.setAlpha(this.pageIndex > 0 ? 1 : 0.45);
       this.nextPageBtn.container.setAlpha(this.pageIndex < totalPages - 1 ? 1 : 0.45);
@@ -13515,8 +14930,8 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   };
 
   // src/scenes/TitleScene.ts
-  var import_phaser8 = __toESM(require_phaser(), 1);
-  var TitleScene = class extends import_phaser8.default.Scene {
+  var import_phaser9 = __toESM(require_phaser(), 1);
+  var TitleScene = class extends import_phaser9.default.Scene {
     bg;
     waves;
     ship;
@@ -13815,7 +15230,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       origRun.call(this, ctx, go, el);
       const f = this.frame;
       const glTex = f?.source?.glTexture;
-      const hwRepeat = !go.isCropped && glTex?.wrapS === import_phaser9.default.Textures.WrapMode.REPEAT && glTex?.wrapT === import_phaser9.default.Textures.WrapMode.REPEAT && f?.u0 === 0 && f?.v0 === 1 && f?.u1 === 1 && f?.v1 === 0;
+      const hwRepeat = !go.isCropped && glTex?.wrapS === import_phaser10.default.Textures.WrapMode.REPEAT && glTex?.wrapT === import_phaser10.default.Textures.WrapMode.REPEAT && f?.u0 === 0 && f?.v0 === 1 && f?.u1 === 1 && f?.v1 === 0;
       if (submitter._renderOptions) {
         submitter._renderOptions.wrapFrame = !hwRepeat;
       }
@@ -13829,7 +15244,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     };
   }
   function patchPhaserTextResolution() {
-    const factoryProto = import_phaser9.default.GameObjects.GameObjectFactory.prototype;
+    const factoryProto = import_phaser10.default.GameObjects.GameObjectFactory.prototype;
     if (!factoryProto._hiDpiTextPatched) {
       factoryProto._hiDpiTextPatched = true;
       const origFactoryText = factoryProto.text;
@@ -13838,7 +15253,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         return origFactoryText.call(this, x, y, text, mergedStyle);
       };
     }
-    const creatorProto = import_phaser9.default.GameObjects.GameObjectCreator.prototype;
+    const creatorProto = import_phaser10.default.GameObjects.GameObjectCreator.prototype;
     if (!creatorProto._hiDpiTextPatched) {
       creatorProto._hiDpiTextPatched = true;
       const origCreatorText = creatorProto.text;
@@ -13860,11 +15275,11 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   }
   function updateContainerTextResolutions(objects, targetRes) {
     for (const obj of objects) {
-      if (obj instanceof import_phaser9.default.GameObjects.Text) {
+      if (obj instanceof import_phaser10.default.GameObjects.Text) {
         if (obj.style.resolution !== targetRes) {
           obj.setResolution(targetRes);
         }
-      } else if (obj instanceof import_phaser9.default.GameObjects.Container) {
+      } else if (obj instanceof import_phaser10.default.GameObjects.Container) {
         updateContainerTextResolutions(obj.list, targetRes);
       }
     }
@@ -13879,7 +15294,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     }
   }
   function enableHiDpiRendering(game) {
-    if (game.renderer.type !== import_phaser9.default.WEBGL) return;
+    if (game.renderer.type !== import_phaser10.default.WEBGL) return;
     const renderer = game.renderer;
     if (renderer._hiDpiPatched) return;
     renderer._hiDpiPatched = true;
@@ -13928,7 +15343,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     };
     renderer.resize(game.scale.width, game.scale.height);
     syncSceneTextResolutions(game);
-    game.scale.on(import_phaser9.default.Scale.Events.RESIZE, (gameSize) => {
+    game.scale.on(import_phaser10.default.Scale.Events.RESIZE, (gameSize) => {
       const dpr = getRenderDpr();
       const expectedW = Math.max(1, Math.round(gameSize.width * dpr));
       const expectedH = Math.max(1, Math.round(gameSize.height * dpr));
@@ -13940,14 +15355,14 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   }
   patchPhaserTextResolution();
   var config = {
-    type: import_phaser9.default.AUTO,
+    type: import_phaser10.default.AUTO,
     parent: "game-container",
     width: window.innerWidth || 1280,
     height: window.innerHeight || 720,
     backgroundColor: "#0e7490",
     scale: {
-      mode: import_phaser9.default.Scale.RESIZE,
-      autoCenter: import_phaser9.default.Scale.CENTER_BOTH
+      mode: import_phaser10.default.Scale.RESIZE,
+      autoCenter: import_phaser10.default.Scale.CENTER_BOTH
     },
     render: {
       antialias: true,
@@ -13961,7 +15376,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       }
     }
   };
-  var phaserGame = new import_phaser9.default.Game(config);
+  var phaserGame = new import_phaser10.default.Game(config);
   window.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
   });
@@ -14007,7 +15422,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       gameState.syncSnapshotMeta();
       persistSaveData(gameState.save);
     },
-    startPlay(levelId, mode) {
+    startPlay(levelId, mode, bonusDifficulty) {
       gameState.activeLevelId = levelId;
       gameState.playMode = mode;
       phaserGame.scene.getScenes(true).forEach((s) => {
@@ -14015,7 +15430,13 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
           s.scene.stop();
         }
       });
-      phaserGame.scene.start("PlayScene", { levelId, mode });
+      phaserGame.scene.start("PlayScene", { levelId, mode, bonusDifficulty });
+    },
+    spawnBottleNow() {
+      const mapScene = phaserGame.scene.getScene("MapScene");
+      if (mapScene && mapScene.sys.isActive()) {
+        mapScene.trySpawnMessageBottle();
+      }
     }
   };
 })();

@@ -2,6 +2,22 @@ export type ScreenState = 'title' | 'map' | 'shop' | 'playing' | 'victory' | 'ga
 
 export type PlayMode = 'choice' | 'lock' | 'bonus' | 'cannon';
 
+export type BonusDifficultyId = 'easy' | 'medium' | 'hard' | 'legend';
+
+export interface BonusDifficultyConfig {
+  id: BonusDifficultyId;
+  label: string;
+  badgeText: string;
+  wager: number;
+  multiplier: number;
+  payout: number;
+  timeLimitSec: number;
+  bonusTimePerCorrect: number;
+  fillColor: number;
+  borderColor: number;
+  badgeColor: number;
+}
+
 export type WeatherType = 'sunny' | 'sunset' | 'mist' | 'storm' | 'night';
 
 export interface LevelConfig {
@@ -133,6 +149,8 @@ export interface GameStateSnapshot {
   storyPrompt?: string;
   storyIntroOpen?: boolean;
   bonusTimeRemaining?: number;
+  bonusDifficulty?: BonusDifficultyId;
+  bonusWager?: number;
   bonusCompletedLevels?: number[];
   cannonCompletedLevels?: number[];
   choices?: number[];
@@ -155,7 +173,8 @@ export interface GameHandle {
   pause(): void;
   resume(): void;
   unlockAll(): void;
-  startPlay(levelId: number, mode: PlayMode): void;
+  startPlay(levelId: number, mode: PlayMode, bonusDifficulty?: BonusDifficultyId): void;
+  spawnBottleNow?(): void;
 }
 
 declare global {

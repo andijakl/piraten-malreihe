@@ -1,4 +1,4 @@
-import { LevelConfig, PlayMode, Question } from './types';
+import { BonusDifficultyConfig, BonusDifficultyId, LevelConfig, PlayMode, Question } from './types';
 
 export const MAX_LEVEL = 11;
 
@@ -175,7 +175,69 @@ export function generateQuestionsForBonusLevel(level: LevelConfig, count = 8): Q
   });
 }
 
-export function getBonusTimeLimit(level: LevelConfig): number {
+export const BONUS_DIFFICULTIES: BonusDifficultyConfig[] = [
+  {
+    id: 'easy',
+    label: 'Leicht',
+    badgeText: 'Kostenlos',
+    wager: 0,
+    multiplier: 1,
+    payout: 0,
+    timeLimitSec: 90,
+    bonusTimePerCorrect: 3,
+    fillColor: 0xdcfce7,
+    borderColor: 0x16a34a,
+    badgeColor: 0x15803d,
+  },
+  {
+    id: 'medium',
+    label: 'Mittel',
+    badgeText: '2× Gewinn',
+    wager: 10,
+    multiplier: 2,
+    payout: 20,
+    timeLimitSec: 65,
+    bonusTimePerCorrect: 2,
+    fillColor: 0xe0f2fe,
+    borderColor: 0x0284c7,
+    badgeColor: 0x0369a1,
+  },
+  {
+    id: 'hard',
+    label: 'Schwer',
+    badgeText: '3× Gewinn',
+    wager: 25,
+    multiplier: 3,
+    payout: 75,
+    timeLimitSec: 45,
+    bonusTimePerCorrect: 1,
+    fillColor: 0xffedd5,
+    borderColor: 0xd97706,
+    badgeColor: 0xb45309,
+  },
+  {
+    id: 'legend',
+    label: 'Piraten-Legende',
+    badgeText: '4× Gewinn',
+    wager: 50,
+    multiplier: 4,
+    payout: 200,
+    timeLimitSec: 35,
+    bonusTimePerCorrect: 0,
+    fillColor: 0xffe4e6,
+    borderColor: 0xe11d48,
+    badgeColor: 0xbe123c,
+  },
+];
+
+export function getBonusDifficulty(id?: BonusDifficultyId): BonusDifficultyConfig {
+  return BONUS_DIFFICULTIES.find((d) => d.id === id) ?? BONUS_DIFFICULTIES[0];
+}
+
+export function getBonusTimeLimit(level: LevelConfig, difficultyId?: BonusDifficultyId): number {
+  if (difficultyId) {
+    return getBonusDifficulty(difficultyId).timeLimitSec;
+  }
   return level.factor === null ? 105 : 90;
 }
 

@@ -587,7 +587,7 @@ export class JosefineVisual {
       this.sprite = sp;
 
       // josefine_cheer_8x4 frame sits at ~0.76x scale and shifted slightly left/up inside 512x512
-      const offsetY = this.anchorBottom ? -17 : 256 * 0.76 - 17;
+      const offsetY = this.anchorBottom ? -17 : 256 - 17;
       this.backGfx.setPosition(-15, offsetY).setScale(0.76);
       this.frontGfx.setPosition(-15, offsetY).setScale(0.76);
     } else {
