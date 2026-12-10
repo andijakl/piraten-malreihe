@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { audioManager, MusicContext } from '../audio';
 import { generateCannonStoryPrompt, getCannonStoryForLevel } from '../cannonStory';
+import { spawnTreasureChestCelebration } from '../celebrationEffects';
 import { drawCosmeticIcon, getExclusiveCosmeticForBonusLevel, JosefineVisual } from '../cosmetics';
 import { gameState } from '../gameState';
 import {
@@ -8,6 +9,7 @@ import {
   ENCOURAGE_MESSAGES,
   generateQuestionsForBonusLevel,
   generateQuestionsForLevel,
+  getBonusDifficulty,
   getBonusTimeLimit,
   getCompletionBonusCoins,
   getQuestionCoins,
@@ -34,7 +36,14 @@ import {
   getGearPraiseRemark,
 } from '../storyGear';
 import { formatEquationForSpeech, ttsManager } from '../tts';
-import { LevelConfig, PlayMode, Question, WeatherType } from '../types';
+import {
+  BonusDifficultyConfig,
+  BonusDifficultyId,
+  LevelConfig,
+  PlayMode,
+  Question,
+  WeatherType,
+} from '../types';
 import {
   AudioControlsHandle,
   ButtonHandle,
@@ -104,7 +113,9 @@ export class PlayScene extends Phaser.Scene {
   private hoveredBarrel: AnswerBarrel | null = null;
   private shipDisplaySize = 110;
 
-  // Bonus-Insel gentle timer state
+  // Bonus-Insel gentle timer & wager state
+  private bonusDifficulty: BonusDifficultyConfig = getBonusDifficulty('easy');
+  private bonusWager = 0;
   private bonusTimeLeft = 90;
   private bonusMaxTime = 90;
   private bonusElapsedSec = 0;
@@ -216,7 +227,12 @@ export class PlayScene extends Phaser.Scene {
     super({ key: 'PlayScene' });
   }
 
-  public init(data?: { levelId?: number; mode?: PlayMode }): void {
+  public init(data?: {
+    levelId?: number;
+    mode?: PlayMode;
+    bonusDifficulty?: BonusDifficultyId;
+    wagerPaid?: number;
+  }): void {
     const id = data?.levelId ?? gameState.activeLevelId ?? 1;
     this.level = LEVELS.find((l) => l.id === id) ?? LEVELS[0];
     this.playMode = data?.mode ?? gameState.playMode ?? 'choice';
@@ -225,12 +241,16 @@ export class PlayScene extends Phaser.Scene {
 
     if (this.playMode === 'bonus') {
       const bonusStory = getBonusStoryForLevel(this.level.id);
+      this.bonusDifficulty = getBonusDifficulty(data?.bonusDifficulty ?? 'easy');
+      this.bonusWager = Math.max(0, Math.floor(data?.wagerPaid ?? 0));
       this.questions = generateQuestionsForBonusLevel(this.level, bonusStory.questionCount);
-      this.bonusMaxTime = getBonusTimeLimit(this.level);
+      this.bonusMaxTime = getBonusTimeLimit(this.level, this.bonusDifficulty.id);
       this.bonusTimeLeft = this.bonusMaxTime;
       this.bonusElapsedSec = 0;
       this.bonusTimerPaused = false;
     } else {
+      this.bonusDifficulty = getBonusDifficulty('easy');
+      this.bonusWager = 0;
       this.questions = generateQuestionsForLevel(this.level);
       this.bonusMaxTime = 0;
       this.bonusTimeLeft = 0;
@@ -268,6 +288,9 @@ export class PlayScene extends Phaser.Scene {
     gameState.snapshot.typedAnswer = '';
     gameState.snapshot.bonusTimeRemaining =
       this.playMode === 'bonus' ? Math.ceil(this.bonusTimeLeft) : undefined;
+    gameState.snapshot.bonusDifficulty =
+      this.playMode === 'bonus' ? this.bonusDifficulty.id : undefined;
+    gameState.snapshot.bonusWager = this.playMode === 'bonus' ? this.bonusWager : undefined;
     gameState.syncSnapshotMeta();
     gameState.snapshot.lives = 3;
     gameState.snapshot.storyIntroOpen = true;
@@ -539,7 +562,7 @@ export class PlayScene extends Phaser.Scene {
       }
       if (this.timeUpShown) {
         if (ev.key === 'Enter' || ev.key === ' ') {
-          this.scene.start('PlayScene', { levelId: this.level.id, mode: 'bonus' });
+          this.scene.start('MapScene', { openBonusForLevel: this.level.id });
         }
         return;
       }
@@ -822,9 +845,15 @@ export class PlayScene extends Phaser.Scene {
       }
 
       audioManager.playSfx(this, 'sfx_correct', 0.72);
-      audioManager.playSfx(this, 'sfx_cannon', 0.45);
+      audioManager.playChestOpenSfx(this, 'lock', 0.78);
 
       this.equationText.setColor('#15803d');
+
+      spawnTreasureChestCelebration(this, this.lockSlotText.x, this.lockSlotText.y, {
+        depth: 42,
+        intensity: 'medium',
+        radius: 82,
+      });
 
       if (earned > 0) {
         const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
@@ -1016,8 +1045,16 @@ export class PlayScene extends Phaser.Scene {
     if (this.playMode === 'bonus' && bonusReward) {
       drawCosmeticIcon(this.introBonusRewardIcon, bonusReward.id, 40);
       const owned = gameState.isCosmeticOwned(bonusReward.id);
+      const timeBonusHint =
+        this.bonusDifficulty.bonusTimePerCorrect > 0
+          ? ` (+${this.bonusDifficulty.bonusTimePerCorrect}s pro 1. Versuch)`
+          : ' (kein Zeitbonus!)';
+      const topLine =
+        this.bonusWager > 0
+          ? `${this.bonusDifficulty.label} · ⏳ ${this.bonusMaxTime}s · Einsatz: ${this.bonusWager} → +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}×)`
+          : `${this.bonusDifficulty.label} · ⏳ ${this.bonusMaxTime}s${timeBonusHint}`;
       this.introBonusRewardText.setText(
-        `⏳ ${this.bonusMaxTime}s Zeit (+3s Bonus pro 1. Versuch!)\n★ Schatz: ${bonusReward.name}${owned ? ' (schon freigeschaltet ✓)' : ' (nur hier!)'}`
+        `${topLine}\n★ Schatz: ${bonusReward.name}${owned ? ' (schon freigeschaltet ✓)' : ' (nur hier!)'}`
       );
     }
 
@@ -1479,21 +1516,29 @@ export class PlayScene extends Phaser.Scene {
       this.bonusTimerPaused = true;
 
       const earned = getQuestionCoins(this.playMode, this.mistakesOnCurrent);
+      const timeBonusSec =
+        this.playMode === 'bonus' && this.mistakesOnCurrent === 0
+          ? this.bonusDifficulty.bonusTimePerCorrect
+          : 0;
       if (this.mistakesOnCurrent === 0) {
         this.firstTryCorrect++;
-        if (this.playMode === 'bonus') {
-          this.bonusTimeLeft = Math.min(this.bonusMaxTime + 15, this.bonusTimeLeft + 3);
+        if (timeBonusSec > 0) {
+          this.bonusTimeLeft = Math.min(this.bonusMaxTime + 15, this.bonusTimeLeft + timeBonusSec);
           gameState.snapshot.bonusTimeRemaining = Math.ceil(this.bonusTimeLeft);
+          this.timerPlusText.setText(`+${timeBonusSec}s!`);
           this.updateTimerBar();
           this.flashTimerBonus();
         }
       }
       this.levelCoinsEarned += earned;
-      if (earned > 0) {
+      const holdUntilVictory = this.playMode === 'bonus' && this.bonusWager > 0;
+      if (earned > 0 && !holdUntilVictory) {
         gameState.save.totalCoins += earned;
         gameState.syncSnapshotMeta();
         this.coinBadge.setCoins(gameState.save.totalCoins);
         persistSaveData(gameState.save);
+        this.time.delayedCall(220, () => audioManager.playSfx(this, 'sfx_coin', 0.56));
+      } else if (earned > 0) {
         this.time.delayedCall(220, () => audioManager.playSfx(this, 'sfx_coin', 0.56));
       }
 
@@ -1517,10 +1562,12 @@ export class PlayScene extends Phaser.Scene {
           gameState.save.equippedCosmetics,
           gameState.save.purchasedCargo
         );
-        const timeSuffix =
-          this.playMode === 'bonus' && this.mistakesOnCurrent === 0 ? ' · +3s Zeit!' : '';
+        const timeSuffix = timeBonusSec > 0 ? ` · +${timeBonusSec}s Zeit!` : '';
         const lead = gearRemark ? `${praise} ${gearRemark}` : praise;
-        this.setFeedback(`${lead} +${earned} Goldmünzen!${timeSuffix}`, 0xdcfce7, '#14532d');
+        const coinSuffix = holdUntilVictory
+          ? `+${earned} im Schatz!`
+          : `+${earned} Goldmünzen!`;
+        this.setFeedback(`${lead} ${coinSuffix}${timeSuffix}`, 0xdcfce7, '#14532d');
         this.spawnCoinAndConfettiBurst(barrel.container.x, barrel.container.y, earned);
       } else {
         this.setFeedback('Richtig! Leider +0 Münzen (zu viele Fehler).', 0xfef3c7, '#92400e');
@@ -1703,7 +1750,7 @@ export class PlayScene extends Phaser.Scene {
     const centerX = pad + safe.left + safeW / 2;
 
     const isNarrow = w < 720;
-    const barW = isNarrow ? Math.min(250, safeW - 16) : Math.min(260, safeW * 0.25);
+    const barW = isNarrow ? Math.min(264, safeW - 16) : Math.min(300, safeW * 0.28);
     const barH = isNarrow ? 22 : 24;
     const bx = centerX;
     const by = padTop + (isNarrow ? 94 : 48);
@@ -1714,10 +1761,14 @@ export class PlayScene extends Phaser.Scene {
     const mins = Math.floor(secs / 60);
     const rem = secs % 60;
     const timeStr = mins > 0 ? `${mins}:${rem.toString().padStart(2, '0')}` : `${secs}s`;
-    this.timerText.setText(`⏳ ${timeStr} übrig`);
-    this.timerText.setFontSize(isNarrow ? '13.5px' : '15px');
+    const wagerTag =
+      this.bonusWager > 0
+        ? ` · Einsatz ${this.bonusWager} (${this.bonusDifficulty.multiplier}×)`
+        : '';
+    this.timerText.setText(`⏳ ${timeStr}${wagerTag}`);
+    this.timerText.setFontSize(isNarrow ? '12.5px' : '14px');
 
-    const fillCol = secs > 35 ? 0x22c55e : secs > 15 ? 0xf59e0b : 0xf97316;
+    const fillCol = ratio > 0.45 ? 0x22c55e : ratio > 0.2 ? 0xf59e0b : 0xef4444;
 
     this.timerBg.clear();
     this.timerBg.fillStyle(0x4c1d95, 0.88);
@@ -1793,7 +1844,7 @@ export class PlayScene extends Phaser.Scene {
       200,
       50,
       'Noch mal versuchen',
-      () => this.scene.start('PlayScene', { levelId: this.level.id, mode: 'bonus' }),
+      () => this.scene.start('MapScene', { openBonusForLevel: this.level.id }),
       {
         fillColor: 0x9333ea,
         highlightColor: 0xd8b4fe,
@@ -1844,9 +1895,17 @@ export class PlayScene extends Phaser.Scene {
     audioManager.playSfx(this, 'sfx_wrong', 0.55);
 
     const bonusStory = getBonusStoryForLevel(this.level.id);
-    this.timeUpBodyText.setText(
-      `Fast geschafft auf „${bonusStory.bonusIslandName}“!\nDu hast schon ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst und ${this.levelCoinsEarned} Münzen behalten.\nProbiere die Bonus-Insel gleich noch einmal!`
-    );
+    if (this.bonusWager > 0) {
+      this.timeUpTitle.setText('Zeit abgelaufen!');
+      this.timeUpBodyText.setText(
+        `Schade auf „${bonusStory.bonusIslandName}“ (${this.bonusDifficulty.label})!\nDu hast ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst.\nDein Einsatz von ${this.bonusWager} Goldmünzen ist leider verloren.\nGold übrig: ${gameState.save.totalCoins} · Wähle einfach einen neuen Einsatz!`
+      );
+    } else {
+      this.timeUpTitle.setText('Sanduhr abgelaufen!');
+      this.timeUpBodyText.setText(
+        `Fast geschafft auf „${bonusStory.bonusIslandName}“!\nDu hast schon ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst und ${this.levelCoinsEarned} Münzen behalten.\nProbiere die Bonus-Insel gleich noch einmal!`
+      );
+    }
 
     this.timeUpContainer.setVisible(true);
     this.layoutTimeUpOverlay(this.scale.width, this.scale.height);
@@ -2007,8 +2066,14 @@ export class PlayScene extends Phaser.Scene {
 
     const starsEarned = calculateStars(this.firstTryCorrect, this.questions.length);
     this.lastBonusCoins = getCompletionBonusCoins(this.playMode, starsEarned, this.level.id);
+    const wagerPayout =
+      this.playMode === 'bonus' && this.bonusWager > 0
+        ? this.bonusWager * this.bonusDifficulty.multiplier
+        : 0;
+    const heldQuestionCoins =
+      this.playMode === 'bonus' && this.bonusWager > 0 ? this.levelCoinsEarned : 0;
     this.levelCoinsEarned += this.lastBonusCoins;
-    gameState.save.totalCoins += this.lastBonusCoins;
+    gameState.save.totalCoins += this.lastBonusCoins + heldQuestionCoins + wagerPayout;
     this.coinBadge.setCoins(gameState.save.totalCoins);
 
     if (this.playMode === 'bonus') {
@@ -2027,6 +2092,12 @@ export class PlayScene extends Phaser.Scene {
     }
 
     audioManager.playSfx(this, 'sfx_fanfare', 0.78);
+    audioManager.setContext(this, 'victory');
+    if (wagerPayout > 0) {
+      this.time.delayedCall(260, () => {
+        if (this.scene.isActive()) audioManager.playSfx(this, 'sfx_coin', 0.75);
+      });
+    }
     if (this.level.id === 11) {
       this.triggerGrandFinaleCelebration();
     }
@@ -2035,7 +2106,11 @@ export class PlayScene extends Phaser.Scene {
       const bonusStory = getBonusStoryForLevel(this.level.id);
       const elapsed = Math.max(1, Math.round(this.bonusElapsedSec));
       this.victoryTitle.setText(
-        this.level.id === 11 ? '★ Kronen-Lagune gemeistert! ★' : 'Bonus-Insel geschafft!'
+        this.level.id === 11
+          ? '★ Kronen-Lagune gemeistert! ★'
+          : wagerPayout > 0
+            ? '★ Wette gewonnen! ★'
+            : 'Bonus-Insel geschafft!'
       );
       this.victoryOutroText.setText(
         buildGearEnrichedOutro(
@@ -2047,9 +2122,15 @@ export class PlayScene extends Phaser.Scene {
           this.introGearKey
         )
       );
-      this.victoryStatsText.setText(
-        `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · Zeit: ${elapsed}s · +${this.levelCoinsEarned} Münzen`
-      );
+      if (wagerPayout > 0) {
+        this.victoryStatsText.setText(
+          `${this.bonusDifficulty.label} (${elapsed}s) · Einsatz-Gewinn: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}×) + ${this.levelCoinsEarned} Bonus · Gold: ${gameState.save.totalCoins}`
+        );
+      } else {
+        this.victoryStatsText.setText(
+          `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · Zeit: ${elapsed}s · +${this.levelCoinsEarned} Münzen`
+        );
+      }
     } else {
       const story = getStoryForLevel(this.level.id);
       const cannonStory = getCannonStoryForLevel(this.level.id);
@@ -2095,8 +2176,20 @@ export class PlayScene extends Phaser.Scene {
       yoyo: true,
       repeat: 4,
       onComplete: () => {
+        if (!this.sys || !this.sys.isActive()) return;
         this.victoryChest.setAngle(0);
         this.victoryChest.setFrame(1);
+        audioManager.playChestOpenSfx(this, 'chest', 0.86);
+        spawnTreasureChestCelebration(
+          this,
+          this.victoryChest.x,
+          this.victoryChest.y - 6,
+          {
+            depth: 56,
+            intensity: 'high',
+            radius: Math.min(126, Math.min(this.scale.width, this.scale.height) * 0.21),
+          }
+        );
         this.tweens.add({
           targets: this.victoryChest,
           scaleX: this.victoryChest.scaleX * 1.12,
@@ -2310,6 +2403,10 @@ export class PlayScene extends Phaser.Scene {
     }
 
     if (this.victoryPrimaryAction === 'replay') {
+      if (this.playMode === 'bonus') {
+        this.scene.start('MapScene', { openBonusForLevel: this.level.id });
+        return;
+      }
       this.scene.start('PlayScene', { levelId: this.level.id, mode: this.playMode });
       return;
     }
@@ -2410,20 +2507,29 @@ export class PlayScene extends Phaser.Scene {
       this.levelPillText.setFontSize('15px');
       this.levelPillText.setVisible(safeW >= 440);
     } else {
-      const lpX = padLeft + 114 + 92;
-      const lpW = 194;
-      const lpH = 38;
-      this.levelPillText.setVisible(true);
-      this.levelPillText.setText(
+      const progBarW = Math.min(230, safeW * 0.23);
+      const maxLpW = Math.max(132, Math.floor(centerX - progBarW / 2 - (padLeft + 114) - 10));
+      const lpLabel =
         this.playMode === 'bonus'
-          ? `★ Bonus ${this.level.id}`
+          ? maxLpW < 210
+            ? `★ Bonus ${this.level.id}`
+            : `★ Bonus ${this.level.id} · ${this.bonusDifficulty.label}`
           : this.playMode === 'lock'
             ? `Lv ${this.level.id} · Schloss`
             : this.playMode === 'cannon'
               ? `Lv ${this.level.id} · Kanone`
-              : `Lv ${this.level.id} · ${this.level.title}`
-      );
-      this.levelPillText.setFontSize('16px');
+              : `Lv ${this.level.id} · ${this.level.title}`;
+      this.levelPillText.setVisible(true);
+      this.levelPillText.setText(lpLabel);
+      let lpFont = this.playMode === 'bonus' && lpLabel.length > 22 ? 14 : 16;
+      this.levelPillText.setFontSize(`${lpFont}px`);
+      while (this.levelPillText.width > maxLpW - 18 && lpFont > 11.5) {
+        lpFont -= 0.5;
+        this.levelPillText.setFontSize(`${lpFont}px`);
+      }
+      const lpW = Math.min(maxLpW, Math.max(150, Math.ceil(this.levelPillText.width + 24)));
+      const lpH = 38;
+      const lpX = padLeft + 114 + lpW / 2;
       this.levelPillText.setPosition(lpX, hudY);
       this.levelPillBg.clear();
       this.levelPillBg.fillStyle(

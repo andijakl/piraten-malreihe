@@ -95,13 +95,9 @@ export class BootScene extends Phaser.Scene {
       frameHeight: 256,
     });
 
-    // Audio
+    // Core initial music tracks (remaining 10 pirate tracks stream in smoothly via AudioController)
     this.load.audio('pirate_theme', 'assets/audio/pirate_theme.mp3');
     this.load.audio('pirate_harbor', 'assets/audio/pirate_harbor.mp3');
-    this.load.audio('pirate_market', 'assets/audio/pirate_market.mp3');
-    this.load.audio('pirate_voyage', 'assets/audio/pirate_voyage.mp3');
-    this.load.audio('pirate_puzzle', 'assets/audio/pirate_puzzle.mp3');
-    this.load.audio('pirate_bonus', 'assets/audio/pirate_bonus.mp3');
     this.load.audio('sfx_click', 'assets/audio/sfx_click.wav');
     this.load.audio('sfx_click_2', 'assets/audio/sfx_click_2.wav');
     this.load.audio('sfx_click_3', 'assets/audio/sfx_click_3.wav');

@@ -251,6 +251,16 @@ class GameRuntimeState {
     return this.save.totalCoins;
   }
 
+  public deductCoins(amount: number): boolean {
+    const clean = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    if (clean === 0) return true;
+    if (this.save.totalCoins < clean) return false;
+    this.save.totalCoins -= clean;
+    this.syncSnapshotMeta();
+    persistSaveData(this.save);
+    return true;
+  }
+
   public recomputeUnlockedLevel(): number {
     let unlocked = 1;
     for (let next = 2; next <= 10; next++) {

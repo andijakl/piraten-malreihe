@@ -1,8 +1,12 @@
 import Phaser from 'phaser';
 import { audioManager } from '../audio';
+import {
+  spawnBottleOpenCelebration,
+  spawnTreasureChestCelebration,
+} from '../celebrationEffects';
 import { drawCosmeticIcon, getExclusiveCosmeticForBonusLevel, JosefineVisual } from '../cosmetics';
 import { gameState } from '../gameState';
-import { LEVELS } from '../levels';
+import { BONUS_DIFFICULTIES, getBonusDifficulty, LEVELS } from '../levels';
 import { getPiratePossessive } from '../pirateName';
 import { getActiveProfile } from '../platform';
 import {
@@ -23,7 +27,7 @@ import { formatPirateText } from '../pirateName';
 import { getBonusStoryForLevel, getCargoForLevel, getStoryForLevel } from '../story';
 import { buildGearEnrichedIntro } from '../storyGear';
 import { formatEquationForSpeech, ttsManager } from '../tts';
-import { LevelConfig, PlayMode } from '../types';
+import { BonusDifficultyConfig, BonusDifficultyId, LevelConfig, PlayMode } from '../types';
 import {
   AudioControlsHandle,
   ButtonHandle,
@@ -161,6 +165,34 @@ export class MapScene extends Phaser.Scene {
   private modeOpen = false;
   private modeTargetLevelId = 1;
 
+  // Bonus-Insel Difficulty & Coin Wager Modal
+  private bonusSetupContainer!: Phaser.GameObjects.Container;
+  private bonusSetupScrim!: Phaser.GameObjects.Graphics;
+  private bonusSetupPanel!: Phaser.GameObjects.Graphics;
+  private bonusSetupHeader!: Phaser.GameObjects.Text;
+  private bonusSetupSubtitle!: Phaser.GameObjects.Text;
+  private bonusSetupGoldBg!: Phaser.GameObjects.Graphics;
+  private bonusSetupGoldCoin!: Phaser.GameObjects.Image;
+  private bonusSetupGoldText!: Phaser.GameObjects.Text;
+  private bonusTierCards: Array<{
+    config: BonusDifficultyConfig;
+    bg: Phaser.GameObjects.Graphics;
+    badgeBg: Phaser.GameObjects.Graphics;
+    badgeText: Phaser.GameObjects.Text;
+    titleText: Phaser.GameObjects.Text;
+    wagerText: Phaser.GameObjects.Text;
+    detailText: Phaser.GameObjects.Text;
+    zone: Phaser.GameObjects.Zone;
+  }> = [];
+  private bonusSetupSummaryBg!: Phaser.GameObjects.Graphics;
+  private bonusSetupSummaryText!: Phaser.GameObjects.Text;
+  private bonusSetupStartBtn!: ButtonHandle;
+  private bonusSetupBackBtn!: ButtonHandle;
+  private bonusSetupOpen = false;
+  private bonusSetupLevelId = 1;
+  private selectedBonusDifficulty: BonusDifficultyId = 'easy';
+  private pendingBonusModalLevelId: number | null = null;
+
   // Mysterious Message-in-a-Bottle ("Geheime Flaschenpost") on open ocean
   private bottleContainer!: Phaser.GameObjects.Container;
   private bottleRippleGfx!: Phaser.GameObjects.Graphics;
@@ -208,11 +240,15 @@ export class MapScene extends Phaser.Scene {
     super({ key: 'MapScene' });
   }
 
-  public init(): void {
+  public init(data?: { openBonusForLevel?: number }): void {
     this.transitionStarted = false;
     this.shopOpen = false;
     this.logOpen = false;
     this.modeOpen = false;
+    this.bonusSetupOpen = false;
+    this.selectedBonusDifficulty = 'easy';
+    this.bonusTierCards = [];
+    this.pendingBonusModalLevelId = data?.openBonusForLevel ?? null;
     this.bottleOpen = false;
     this.bottleAnswered = false;
     this.bottleVisible = false;
@@ -285,14 +321,7 @@ export class MapScene extends Phaser.Scene {
       44,
       'Logbuch',
       () => {
-        if (
-          this.transitionStarted ||
-          this.shopOpen ||
-          this.modeOpen ||
-          this.bottleOpen ||
-          isProfileModalOpen() ||
-          isCertificatesModalOpen()
-        ) {
+        if (this.isAnyModalOpen()) {
           return;
         }
         this.openLogbook();
@@ -382,6 +411,7 @@ export class MapScene extends Phaser.Scene {
     this.createShopModal();
     this.createLogbookModal();
     this.createModeModal();
+    this.createBonusSetupModal();
     this.createBottleModal();
 
     this.toastContainer = this.add.container(0, 0).setDepth(60).setAlpha(0);
@@ -418,6 +448,12 @@ export class MapScene extends Phaser.Scene {
     this.applyLayout(this.scale.width, this.scale.height);
     this.scheduleNextBottle();
     audioManager.setContext(this, 'map');
+
+    if (this.pendingBonusModalLevelId !== null) {
+      const targetId = this.pendingBonusModalLevelId;
+      this.pendingBonusModalLevelId = null;
+      this.openBonusSetupModal(targetId);
+    }
   }
 
   private isAnyModalOpen(): boolean {
@@ -426,6 +462,7 @@ export class MapScene extends Phaser.Scene {
       this.shopOpen ||
       this.logOpen ||
       this.modeOpen ||
+      this.bonusSetupOpen ||
       this.bottleOpen ||
       isProfileModalOpen() ||
       isCertificatesModalOpen()
@@ -1044,8 +1081,8 @@ export class MapScene extends Phaser.Scene {
     );
     this.modeBonusDesc.setText(
       bonusDone && bestTime !== undefined
-        ? `Bestzeit: ${bestTime}s · Schatz: ${reward?.name ?? 'Sonderpreis'} (gesammelt!)`
-        : `Freiwillige Zeit-Jagd (${bonusStory.timeLimitSec}s) · Schatz: ${reward?.name ?? 'Sonderpreis'}!`
+        ? `Bestzeit: ${bestTime}s · 4 Stufen & Münz-Einsatz (bis 4× Gewinn!)`
+        : `Zeit-Jagd mit Münz-Einsatz (bis 4×) · Schatz: ${reward?.name ?? 'Sonderpreis'}!`
     );
     if (reward) {
       drawCosmeticIcon(this.modeBonusIcon, reward.id, 38);
@@ -1064,8 +1101,283 @@ export class MapScene extends Phaser.Scene {
 
   private launchMode(mode: PlayMode): void {
     if (!this.modeOpen || this.transitionStarted) return;
+    if (mode === 'bonus') {
+      const targetLevel = this.modeTargetLevelId;
+      this.closeModeModal();
+      this.openBonusSetupModal(targetLevel);
+      return;
+    }
     this.closeModeModal();
     this.startLevel(this.modeTargetLevelId, mode);
+  }
+
+  private createBonusSetupModal(): void {
+    this.bonusSetupContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
+    this.bonusSetupScrim = this.add.graphics();
+    this.bonusSetupPanel = this.add.graphics();
+
+    this.bonusSetupHeader = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '23px',
+        color: '#fef08a',
+        stroke: '#451a03',
+        strokeThickness: 5,
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    this.bonusSetupSubtitle = this.add
+      .text(0, 0, 'Wähle Schwierigkeit & Münz-Einsatz:', {
+        fontFamily: FONT_BODY,
+        fontSize: '14.5px',
+        color: '#451a03',
+        fontStyle: 'bold',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    this.bonusSetupGoldBg = this.add.graphics();
+    this.bonusSetupGoldCoin = this.add.image(0, 0, 'gold_coin').setOrigin(0.5);
+    this.bonusSetupGoldText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '16px',
+        color: '#fef08a',
+      })
+      .setOrigin(0, 0.5);
+
+    this.bonusTierCards = [];
+    for (const cfg of BONUS_DIFFICULTIES) {
+      const bg = this.add.graphics();
+      const badgeBg = this.add.graphics();
+      const badgeText = this.add
+        .text(0, 0, cfg.badgeText, {
+          fontFamily: FONT_DISPLAY,
+          fontSize: '12px',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5);
+      const titleText = this.add
+        .text(0, 0, cfg.label, {
+          fontFamily: FONT_DISPLAY,
+          fontSize: '19px',
+          color: '#451a03',
+          align: 'left',
+        })
+        .setOrigin(0, 0.5);
+      const wagerText = this.add
+        .text(0, 0, '', {
+          fontFamily: FONT_DISPLAY,
+          fontSize: '14.5px',
+          color: '#78350f',
+          align: 'left',
+        })
+        .setOrigin(0, 0.5);
+      const detailText = this.add
+        .text(0, 0, '', {
+          fontFamily: FONT_BODY,
+          fontSize: '12px',
+          color: '#475569',
+          fontStyle: 'bold',
+          align: 'left',
+        })
+        .setOrigin(0, 0.5);
+      const zone = this.add.zone(0, 0, 200, 100).setInteractive({ useHandCursor: true });
+      zone.on('pointerup', () => this.selectBonusDifficulty(cfg.id));
+
+      this.bonusTierCards.push({
+        config: cfg,
+        bg,
+        badgeBg,
+        badgeText,
+        titleText,
+        wagerText,
+        detailText,
+        zone,
+      });
+    }
+
+    this.bonusSetupSummaryBg = this.add.graphics();
+    this.bonusSetupSummaryText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_BODY,
+        fontSize: '13.5px',
+        color: '#4c1d95',
+        fontStyle: 'bold',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    this.bonusSetupStartBtn = createPirateButton(
+      this,
+      0,
+      0,
+      224,
+      46,
+      'Bonus-Jagd starten!',
+      () => this.confirmBonusSetupStart(),
+      {
+        fillColor: 0x9333ea,
+        highlightColor: 0xd8b4fe,
+        borderColor: 0x4c1d95,
+        textColor: '#ffffff',
+        fontSize: 17,
+        depth: 57,
+      }
+    );
+
+    this.bonusSetupBackBtn = createPirateButton(
+      this,
+      0,
+      0,
+      138,
+      46,
+      'Zurück',
+      () => {
+        const lvlId = this.bonusSetupLevelId;
+        this.closeBonusSetupModal();
+        this.openModeModal(lvlId);
+      },
+      {
+        fillColor: 0xf59e0b,
+        highlightColor: 0xfde68a,
+        borderColor: 0x451a03,
+        textColor: '#451a03',
+        fontSize: 17,
+        depth: 57,
+      }
+    );
+
+    const tierObjects: Phaser.GameObjects.GameObject[] = [];
+    for (const c of this.bonusTierCards) {
+      tierObjects.push(c.bg, c.zone, c.badgeBg, c.badgeText, c.titleText, c.wagerText, c.detailText);
+    }
+
+    this.bonusSetupContainer.add([
+      this.bonusSetupScrim,
+      this.bonusSetupPanel,
+      this.bonusSetupHeader,
+      this.bonusSetupSubtitle,
+      this.bonusSetupGoldBg,
+      this.bonusSetupGoldCoin,
+      this.bonusSetupGoldText,
+      ...tierObjects,
+      this.bonusSetupSummaryBg,
+      this.bonusSetupSummaryText,
+      this.bonusSetupStartBtn.container,
+      this.bonusSetupBackBtn.container,
+    ]);
+  }
+
+  private openBonusSetupModal(levelId: number): void {
+    const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
+    const bonusStory = getBonusStoryForLevel(level.id);
+    this.bonusSetupLevelId = level.id;
+    this.bonusSetupOpen = true;
+    this.selectedBonusDifficulty = 'easy';
+
+    this.bonusSetupHeader.setText(`★ Bonus-Insel: ${bonusStory.bonusIslandName}`);
+    this.bonusSetupGoldText.setText(`Dein Gold: ${gameState.save.totalCoins}`);
+    this.refreshBonusSetupState();
+
+    this.bonusSetupContainer.setVisible(true);
+    this.layoutBonusSetupModal(this.scale.width, this.scale.height);
+  }
+
+  private closeBonusSetupModal(): void {
+    this.bonusSetupOpen = false;
+    this.bonusSetupContainer.setVisible(false);
+  }
+
+  private selectBonusDifficulty(id: BonusDifficultyId): void {
+    if (!this.bonusSetupOpen) return;
+    const cfg = getBonusDifficulty(id);
+    if (gameState.save.totalCoins < cfg.wager) {
+      const missing = cfg.wager - gameState.save.totalCoins;
+      audioManager.playSfx(this, 'sfx_wrong', 0.48);
+      this.showToast(`Für „${cfg.label}“ fehlen noch ${missing} Goldmünzen!`);
+      return;
+    }
+    audioManager.playSfx(this, 'sfx_click', 0.65);
+    this.selectedBonusDifficulty = id;
+    this.refreshBonusSetupState();
+    this.layoutBonusSetupModal(this.scale.width, this.scale.height);
+  }
+
+  private refreshBonusSetupState(): void {
+    const coins = gameState.save.totalCoins;
+    this.bonusSetupGoldText.setText(`Dein Gold: ${coins}`);
+
+    const selected = getBonusDifficulty(this.selectedBonusDifficulty);
+    if (coins < selected.wager) {
+      this.selectedBonusDifficulty = 'easy';
+    }
+    const active = getBonusDifficulty(this.selectedBonusDifficulty);
+
+    for (const card of this.bonusTierCards) {
+      const cfg = card.config;
+      const canAfford = coins >= cfg.wager;
+      const isSelected = cfg.id === active.id;
+
+      card.titleText.setText(isSelected ? `✓ ${cfg.label}` : cfg.label);
+      card.titleText.setColor(canAfford ? '#451a03' : '#64748b');
+
+      if (cfg.wager === 0) {
+        card.wagerText.setText('0 Münzen Einsatz · Sicher');
+        card.wagerText.setColor('#15803d');
+        card.detailText.setText(`⏳ ${cfg.timeLimitSec}s · +${cfg.bonusTimePerCorrect}s Zeitbonus`);
+        card.detailText.setColor('#166534');
+      } else if (canAfford) {
+        card.wagerText.setText(`Einsatz: ${cfg.wager} → +${cfg.payout} Gold`);
+        card.wagerText.setColor('#78350f');
+        const bonusNote =
+          cfg.bonusTimePerCorrect > 0 ? `+${cfg.bonusTimePerCorrect}s Zeitbonus` : 'Kein Zeitbonus!';
+        card.detailText.setText(`⏳ ${cfg.timeLimitSec}s · ${bonusNote}`);
+        card.detailText.setColor('#451a03');
+      } else {
+        const missing = cfg.wager - coins;
+        card.wagerText.setText(`Einsatz: ${cfg.wager} → +${cfg.payout} Gold`);
+        card.wagerText.setColor('#64748b');
+        card.detailText.setText(`⏳ ${cfg.timeLimitSec}s · Noch ${missing} Gold nötig`);
+        card.detailText.setColor('#94a3b8');
+      }
+
+      card.badgeText.setText(cfg.badgeText);
+    }
+
+    if (active.wager === 0) {
+      this.bonusSetupSummaryText.setText(
+        'Kein Risiko: 0 Münzen Einsatz · Normaler Gewinn + Exklusiv-Schatz!'
+      );
+      this.bonusSetupSummaryText.setColor('#15803d');
+      this.bonusSetupStartBtn.setLabel('Kostenlos starten!');
+    } else {
+      this.bonusSetupSummaryText.setText(
+        `Einsatz: ${active.wager} Münzen · Sieg: +${active.payout} Gold (${active.multiplier}×)! Zeit vorbei = Einsatz weg.`
+      );
+      this.bonusSetupSummaryText.setColor('#6b21a8');
+      this.bonusSetupStartBtn.setLabel(`Mit ${active.wager} Gold starten!`);
+    }
+  }
+
+  private confirmBonusSetupStart(): void {
+    if (!this.bonusSetupOpen || this.transitionStarted) return;
+    const cfg = getBonusDifficulty(this.selectedBonusDifficulty);
+    if (cfg.wager > 0) {
+      if (!gameState.deductCoins(cfg.wager)) {
+        audioManager.playSfx(this, 'sfx_wrong', 0.55);
+        this.showToast(`Du hast nicht genug Gold für ${cfg.wager} Münzen Einsatz!`);
+        this.refreshBonusSetupState();
+        this.layoutBonusSetupModal(this.scale.width, this.scale.height);
+        return;
+      }
+      audioManager.playSfx(this, 'sfx_coin', 0.72);
+      this.coinBadge.setCoins(gameState.save.totalCoins);
+    }
+    const targetLevel = this.bonusSetupLevelId;
+    this.closeBonusSetupModal();
+    this.startLevel(targetLevel, 'bonus', cfg.id, cfg.wager);
   }
 
   private createShopModal(): void {
@@ -1624,12 +1936,17 @@ export class MapScene extends Phaser.Scene {
     }
   }
 
-  private startLevel(levelId: number, mode: PlayMode): void {
+  private startLevel(
+    levelId: number,
+    mode: PlayMode,
+    bonusDifficulty?: BonusDifficultyId,
+    wagerPaid?: number
+  ): void {
     if (this.transitionStarted) return;
     this.transitionStarted = true;
     gameState.activeLevelId = levelId;
     gameState.playMode = mode;
-    this.scene.start('PlayScene', { levelId, mode });
+    this.scene.start('PlayScene', { levelId, mode, bonusDifficulty, wagerPaid });
   }
 
   private showToast(msg: string): void {
@@ -1957,7 +2274,207 @@ export class MapScene extends Phaser.Scene {
     if (this.shopOpen) this.layoutShopModal(w, h);
     if (this.logOpen) this.layoutLogbookModal(w, h);
     if (this.modeOpen) this.layoutModeModal(w, h);
+    if (this.bonusSetupOpen) this.layoutBonusSetupModal(w, h);
     if (this.bottleOpen) this.layoutBottleModal(w, h);
+  }
+
+  private layoutBonusSetupModal(w: number, h: number): void {
+    const safe = getSafeAreaInsets();
+    this.bonusSetupScrim.clear();
+    this.bonusSetupScrim.fillStyle(0x0f172a, 0.68);
+    this.bonusSetupScrim.fillRect(0, 0, w, h);
+
+    const isPortrait = w < h * 0.95;
+    const availW = Math.max(264, w - safe.left - safe.right - 22);
+    const availH = Math.max(300, h - safe.top - safe.bottom - 16);
+    const pw = Math.min(availW, isPortrait ? 430 : 640);
+    const ph = Math.min(availH, isPortrait ? 650 : 548);
+    const px = safe.left + (w - safe.left - safe.right) / 2;
+    const py = safe.top + (h - safe.top - safe.bottom) / 2;
+    const topY = py - ph / 2;
+    const bottomY = py + ph / 2;
+
+    this.bonusSetupPanel.clear();
+    this.bonusSetupPanel.fillStyle(0xfffbeb, 0.98);
+    this.bonusSetupPanel.fillRoundedRect(px - pw / 2, topY, pw, ph, 26);
+    this.bonusSetupPanel.lineStyle(6, 0x6b21a8, 1);
+    this.bonusSetupPanel.strokeRoundedRect(px - pw / 2, topY, pw, ph, 26);
+    this.bonusSetupPanel.fillStyle(0x9333ea, 1);
+    this.bonusSetupPanel.fillRoundedRect(px - pw / 2 + 12, topY + 12, pw - 24, 46, 16);
+
+    this.bonusSetupHeader
+      .setPosition(px, topY + 35)
+      .setFontSize(pw < 360 ? '17px' : '21px')
+      .setWordWrapWidth(pw - 36);
+
+    // Subtitle + Gold Pill row
+    const subRowY = topY + 78;
+    const goldFontSize = pw < 380 ? 13.5 : 15;
+    this.bonusSetupGoldText.setFontSize(`${goldFontSize}px`);
+    const goldCoinSize = pw < 380 ? 20 : 22;
+    const goldPillW = Math.max(118, goldCoinSize + 10 + this.bonusSetupGoldText.width + 20);
+    const goldPillH = 30;
+
+    if (isPortrait || pw < 480) {
+      this.bonusSetupSubtitle
+        .setPosition(px, topY + 70)
+        .setFontSize(pw < 360 ? '12.5px' : '13.5px')
+        .setWordWrapWidth(pw - 32);
+      const pillY = topY + 96;
+      this.bonusSetupGoldBg.clear();
+      this.bonusSetupGoldBg.fillStyle(0x451a03, 0.92);
+      this.bonusSetupGoldBg.fillRoundedRect(px - goldPillW / 2, pillY - goldPillH / 2, goldPillW, goldPillH, 15);
+      this.bonusSetupGoldBg.lineStyle(2.5, 0xfbbf24, 1);
+      this.bonusSetupGoldBg.strokeRoundedRect(px - goldPillW / 2, pillY - goldPillH / 2, goldPillW, goldPillH, 15);
+      const startX = px - (goldCoinSize + 8 + this.bonusSetupGoldText.width) / 2;
+      this.bonusSetupGoldCoin.setPosition(startX + goldCoinSize / 2, pillY).setDisplaySize(goldCoinSize, goldCoinSize);
+      this.bonusSetupGoldText.setPosition(startX + goldCoinSize + 8, pillY);
+    } else {
+      const goldPillX = px + pw / 2 - 18 - goldPillW / 2;
+      this.bonusSetupGoldBg.clear();
+      this.bonusSetupGoldBg.fillStyle(0x451a03, 0.92);
+      this.bonusSetupGoldBg.fillRoundedRect(goldPillX - goldPillW / 2, subRowY - goldPillH / 2, goldPillW, goldPillH, 15);
+      this.bonusSetupGoldBg.lineStyle(2.5, 0xfbbf24, 1);
+      this.bonusSetupGoldBg.strokeRoundedRect(goldPillX - goldPillW / 2, subRowY - goldPillH / 2, goldPillW, goldPillH, 15);
+      const startX = goldPillX - (goldCoinSize + 8 + this.bonusSetupGoldText.width) / 2;
+      this.bonusSetupGoldCoin.setPosition(startX + goldCoinSize / 2, subRowY).setDisplaySize(goldCoinSize, goldCoinSize);
+      this.bonusSetupGoldText.setPosition(startX + goldCoinSize + 8, subRowY);
+
+      const subMaxW = goldPillX - goldPillW / 2 - (px - pw / 2 + 20) - 10;
+      const subCenterX = px - pw / 2 + 18 + subMaxW / 2;
+      this.bonusSetupSubtitle
+        .setPosition(subCenterX, subRowY)
+        .setFontSize('14.5px')
+        .setWordWrapWidth(Math.max(140, subMaxW));
+    }
+
+    // Bottom buttons
+    const btnY = bottomY - 34;
+    const btnScale = Math.min(0.96, (pw - 36) / 382);
+    this.bonusSetupStartBtn.setScale(btnScale).setPosition(px - 74 * btnScale, btnY);
+    this.bonusSetupBackBtn.setScale(btnScale).setPosition(px + 114 * btnScale, btnY);
+
+    // Summary strip above buttons
+    const summaryW = pw - 32;
+    const summaryH = isPortrait ? 44 : 38;
+    const summaryY = btnY - 26 * btnScale - summaryH / 2 - 8;
+    const activeCfg = getBonusDifficulty(this.selectedBonusDifficulty);
+    this.bonusSetupSummaryBg.clear();
+    this.bonusSetupSummaryBg.fillStyle(activeCfg.wager === 0 ? 0xdcfce7 : 0xf3e8ff, 1);
+    this.bonusSetupSummaryBg.fillRoundedRect(px - summaryW / 2, summaryY - summaryH / 2, summaryW, summaryH, 12);
+    this.bonusSetupSummaryBg.lineStyle(2.5, activeCfg.wager === 0 ? 0x16a34a : 0x9333ea, 1);
+    this.bonusSetupSummaryBg.strokeRoundedRect(px - summaryW / 2, summaryY - summaryH / 2, summaryW, summaryH, 12);
+
+    let sumFont = pw < 380 ? 11.5 : 13;
+    this.bonusSetupSummaryText.setFontSize(`${sumFont}px`).setWordWrapWidth(summaryW - 20);
+    while (this.bonusSetupSummaryText.height > summaryH - 6 && sumFont > 9.5) {
+      sumFont -= 0.5;
+      this.bonusSetupSummaryText.setFontSize(`${sumFont}px`);
+    }
+    this.bonusSetupSummaryText.setPosition(px, summaryY);
+
+    // Tier cards area
+    const cardsTop = isPortrait || pw < 480 ? topY + 118 : topY + 100;
+    const cardsBottom = summaryY - summaryH / 2 - 10;
+    const cardsAvailH = Math.max(160, cardsBottom - cardsTop);
+    const coins = gameState.save.totalCoins;
+    const useSingleCol = isPortrait || pw < 460;
+
+    const cols = useSingleCol ? 1 : 2;
+    const rows = useSingleCol ? 4 : 2;
+    const gapX = 12;
+    const gapY = useSingleCol ? 8 : 12;
+    const cardW = Math.floor((pw - 32 - gapX * (cols - 1)) / cols);
+    const cardH = Math.floor((cardsAvailH - gapY * (rows - 1)) / rows);
+
+    this.bonusTierCards.forEach((card, idx) => {
+      const cfg = card.config;
+      const canAfford = coins >= cfg.wager;
+      const isSelected = cfg.id === this.selectedBonusDifficulty;
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = px - ((cols - 1) * (cardW + gapX)) / 2 + col * (cardW + gapX);
+      const cy = cardsTop + cardH / 2 + row * (cardH + gapY);
+
+      card.bg.clear();
+      const fill = canAfford ? cfg.fillColor : 0xe2e8f0;
+      const border = isSelected ? 0x9333ea : canAfford ? cfg.borderColor : 0x94a3b8;
+      card.bg.fillStyle(fill, canAfford ? 1 : 0.78);
+      card.bg.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 16);
+      if (isSelected) {
+        card.bg.lineStyle(5, 0xf59e0b, 1);
+        card.bg.strokeRoundedRect(cx - cardW / 2 - 2, cy - cardH / 2 - 2, cardW + 4, cardH + 4, 18);
+      }
+      card.bg.lineStyle(isSelected ? 3.5 : 2.5, border, 1);
+      card.bg.strokeRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 16);
+
+      card.zone.setPosition(cx, cy).setSize(cardW, cardH);
+      const hitRect = card.zone.input?.hitArea as Phaser.Geom.Rectangle | undefined;
+      hitRect?.setSize(cardW, cardH);
+
+      // Top-right multiplier/free badge inside card
+      const badgeFont = pw < 380 ? 10.5 : 11.5;
+      card.badgeText.setFontSize(`${badgeFont}px`);
+      const badgeW = Math.max(72, card.badgeText.width + 16);
+      const badgeH = 22;
+      const badgeX = cx + cardW / 2 - badgeW / 2 - 10;
+      const badgeY = cy - cardH / 2 + badgeH / 2 + 8;
+
+      card.badgeBg.clear();
+      card.badgeBg.fillStyle(canAfford ? cfg.badgeColor : 0x64748b, 1);
+      card.badgeBg.fillRoundedRect(badgeX - badgeW / 2, badgeY - badgeH / 2, badgeW, badgeH, 10);
+      card.badgeText.setPosition(badgeX, badgeY);
+
+      const textLeft = cx - cardW / 2 + 12;
+      const titleMaxW = Math.max(90, badgeX - badgeW / 2 - textLeft - 6);
+      const fullTextW = cardW - 24;
+
+      let tSize = useSingleCol ? (cardH < 72 ? 15 : 16.5) : 18.5;
+      let wSize = useSingleCol ? (cardH < 72 ? 12.5 : 13.5) : 14.5;
+      let dSize = useSingleCol ? (cardH < 72 ? 10.5 : 11.5) : 12;
+
+      card.titleText.setFontSize(`${tSize}px`).setWordWrapWidth(titleMaxW);
+      card.wagerText.setFontSize(`${wSize}px`).setWordWrapWidth(fullTextW);
+      card.detailText.setFontSize(`${dSize}px`).setWordWrapWidth(fullTextW);
+
+      while (
+        card.titleText.height + card.wagerText.height + card.detailText.height + 10 > cardH - 12 &&
+        dSize > 9.5
+      ) {
+        tSize = Math.max(13, tSize - 0.5);
+        wSize = Math.max(11, wSize - 0.5);
+        dSize = Math.max(9.5, dSize - 0.5);
+        card.titleText.setFontSize(`${tSize}px`);
+        card.wagerText.setFontSize(`${wSize}px`);
+        card.detailText.setFontSize(`${dSize}px`);
+      }
+
+      const rowGap = useSingleCol ? 2 : 5;
+      const blockH =
+        card.titleText.height + rowGap + card.wagerText.height + rowGap + card.detailText.height;
+      const blockTop = cy - blockH / 2;
+
+      card.titleText.setPosition(textLeft, blockTop + card.titleText.height / 2);
+      card.wagerText.setPosition(
+        textLeft,
+        blockTop + card.titleText.height + rowGap + card.wagerText.height / 2
+      );
+      card.detailText.setPosition(
+        textLeft,
+        blockTop +
+          card.titleText.height +
+          rowGap +
+          card.wagerText.height +
+          rowGap +
+          card.detailText.height / 2
+      );
+
+      const alpha = canAfford ? 1 : 0.72;
+      card.badgeText.setAlpha(alpha);
+      card.titleText.setAlpha(alpha);
+      card.wagerText.setAlpha(alpha);
+      card.detailText.setAlpha(alpha);
+    });
   }
 
   private layoutModeModal(w: number, h: number): void {
@@ -2578,7 +3095,7 @@ export class MapScene extends Phaser.Scene {
     });
   }
 
-  private trySpawnMessageBottle(): void {
+  public trySpawnMessageBottle(): void {
     if (this.bottleVisible || this.transitionStarted) return;
     if (this.isAnyModalOpen()) {
       this.bottleSpawnTimer = this.time.delayedCall(1500, () => {
@@ -2625,13 +3142,11 @@ export class MapScene extends Phaser.Scene {
     const bx = this.bottleContainer.x;
     const by = this.bottleContainer.y;
 
-    audioManager.playSfx(this, 'sfx_splash', 0.45);
-    audioManager.playSfx(this, 'sfx_coin', 0.72);
-    spawnSparkleBurst(this, bx, by, {
-      depth: 42,
-      count: 16,
-      radius: 66,
-      colors: [0xfef08a, 0xfbbf24, 0x38bdf8, 0xffffff],
+    audioManager.playBottleOpenSfx(this, 'open', 0.85);
+    spawnBottleOpenCelebration(this, bx, by, {
+      depth: 62,
+      variant: 'open',
+      radius: 90,
     });
 
     this.bottleVisible = false;
@@ -2645,6 +3160,16 @@ export class MapScene extends Phaser.Scene {
 
     const encounter = createBottleEncounter(gameState.save.unlockedLevel);
     this.openBottleModal(encounter);
+
+    // Secondary sparkling shimmer bursting from the newly uncorked bottle inside the modal
+    this.time.delayedCall(120, () => {
+      if (!this.sys || !this.sys.isActive() || !this.bottleOpen) return;
+      spawnBottleOpenCelebration(this, this.bottleArtSprite.x, this.bottleArtSprite.y, {
+        depth: 62,
+        variant: 'open',
+        radius: 76,
+      });
+    });
   }
 
   private createBottleModal(): void {
@@ -2860,8 +3385,12 @@ export class MapScene extends Phaser.Scene {
 
     if (isCorrect) {
       audioManager.playSfx(this, 'sfx_correct', 0.8);
-      this.time.delayedCall(140, () => audioManager.playSfx(this, 'sfx_coin', 0.78));
-      this.time.delayedCall(260, () => audioManager.playSfx(this, 'sfx_fanfare', 0.68));
+      this.time.delayedCall(120, () => {
+        if (this.sys && this.sys.isActive()) audioManager.playBottleOpenSfx(this, 'reward', 0.82);
+      });
+      this.time.delayedCall(260, () => {
+        if (this.sys && this.sys.isActive()) audioManager.playSfx(this, 'sfx_fanfare', 0.65);
+      });
       this.tweens.add({
         targets: this.bottleJosefine.container,
         y: this.bottleJosefine.container.y - 10,
@@ -2878,14 +3407,16 @@ export class MapScene extends Phaser.Scene {
         )
       );
       this.bottleRewardText.setText(`+${awarded} Goldmünzen erhalten!`).setColor('#15803d');
-      spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+      spawnBottleOpenCelebration(this, this.bottleArtSprite.x, this.bottleArtSprite.y, {
         depth: 62,
-        count: 20,
-        radius: 92,
+        variant: 'reward',
+        radius: 102,
       });
     } else {
       audioManager.playSfx(this, 'sfx_wrong', 0.45);
-      this.time.delayedCall(220, () => audioManager.playSfx(this, 'sfx_coin', 0.52));
+      this.time.delayedCall(220, () => {
+        if (this.sys && this.sys.isActive()) audioManager.playSfx(this, 'sfx_coin', 0.52);
+      });
       this.bottleEqText.setText(`${a} × ${b} = ${answer}`).setColor('#b45309');
       this.bottleBodyText.setText(
         formatPirateText(
@@ -2907,12 +3438,14 @@ export class MapScene extends Phaser.Scene {
       gameState.addBonusCoins(awarded);
       this.coinBadge.setCoins(gameState.save.totalCoins);
       this.animateCoinBadgeBounce();
-      audioManager.playSfx(this, 'sfx_coin', 0.8);
-      this.time.delayedCall(120, () => audioManager.playSfx(this, 'sfx_fanfare', 0.65));
-      spawnSparkleBurst(this, this.scale.width / 2, this.scale.height / 2, {
+      audioManager.playChestOpenSfx(this, 'reward', 0.85);
+      this.time.delayedCall(160, () => {
+        if (this.sys && this.sys.isActive()) audioManager.playSfx(this, 'sfx_fanfare', 0.62);
+      });
+      spawnTreasureChestCelebration(this, this.scale.width / 2, this.scale.height / 2, {
         depth: 62,
-        count: 18,
-        radius: 86,
+        intensity: 'high',
+        radius: 104,
       });
       this.closeBottleModal();
       this.refreshMapState();

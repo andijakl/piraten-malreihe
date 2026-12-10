@@ -68,17 +68,28 @@ const TREASURE_FINDS: Array<{ title: string; text: string }> = [
   },
 ];
 
-const INITIAL_SPAWN_DELAY_MS = 2200;
-const POST_COLLECT_COOLDOWN_MS = 35000;
-const POST_MISSION_DELAY_MS = 1800;
+const INITIAL_SPAWN_DELAY_MIN_MS = 45000;
+const INITIAL_SPAWN_DELAY_MAX_MS = 75000;
+const POST_COLLECT_COOLDOWN_MIN_MS = 120000;
+const POST_COLLECT_COOLDOWN_MAX_MS = 180000;
+const POST_MISSION_MIN_SINCE_COLLECT_MS = 60000;
+const POST_MISSION_SPAWN_CHANCE = 0.3;
+const POST_MISSION_DELAY_MIN_MS = 3500;
+const POST_MISSION_DELAY_MAX_MS = 7500;
+const POST_MISSION_COOLDOWN_SHAVE_MS = 15000;
 
 let nextEligibleAtMs = 0;
+let lastCollectedAtMs = 0;
 let initialized = false;
 let collectedCount = 0;
 let lastKind: 'riddle' | 'treasure' | null = null;
 let sameKindStreak = 0;
 let lastRiddleIntroIdx = -1;
 let lastTreasureIdx = -1;
+
+function randomMs(minMs: number, maxMs: number): number {
+  return minMs + Math.floor(Math.random() * (maxMs - minMs + 1));
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -151,7 +162,7 @@ function pickNonRepeatingIndex(length: number, lastIdx: number): number {
 export function getBottleRemainingCooldownMs(now = Date.now()): number {
   if (!initialized) {
     initialized = true;
-    nextEligibleAtMs = now + INITIAL_SPAWN_DELAY_MS;
+    nextEligibleAtMs = now + randomMs(INITIAL_SPAWN_DELAY_MIN_MS, INITIAL_SPAWN_DELAY_MAX_MS);
   }
   return Math.max(0, nextEligibleAtMs - now);
 }
@@ -159,13 +170,27 @@ export function getBottleRemainingCooldownMs(now = Date.now()): number {
 export function markBottleCollected(now = Date.now()): void {
   initialized = true;
   collectedCount += 1;
-  nextEligibleAtMs = now + POST_COLLECT_COOLDOWN_MS;
+  lastCollectedAtMs = now;
+  nextEligibleAtMs = now + randomMs(POST_COLLECT_COOLDOWN_MIN_MS, POST_COLLECT_COOLDOWN_MAX_MS);
 }
 
 export function notifyMissionCompletedForBottle(now = Date.now()): void {
-  initialized = true;
-  // Completing a mission lets a fresh Flaschenpost drift in shortly after returning to the map
-  nextEligibleAtMs = Math.min(nextEligibleAtMs, now + POST_MISSION_DELAY_MS);
+  if (!initialized) {
+    initialized = true;
+    nextEligibleAtMs = now + randomMs(INITIAL_SPAWN_DELAY_MIN_MS, INITIAL_SPAWN_DELAY_MAX_MS);
+  }
+  // Occasionally let a fresh Flaschenpost drift in after a completed mission,
+  // but keep it rare so it feels like a special surprise on the ocean map.
+  const longEnoughSinceLast =
+    lastCollectedAtMs === 0 || now - lastCollectedAtMs >= POST_MISSION_MIN_SINCE_COLLECT_MS;
+  if (longEnoughSinceLast && Math.random() < POST_MISSION_SPAWN_CHANCE) {
+    nextEligibleAtMs = Math.min(
+      nextEligibleAtMs,
+      now + randomMs(POST_MISSION_DELAY_MIN_MS, POST_MISSION_DELAY_MAX_MS)
+    );
+  } else if (nextEligibleAtMs > now + POST_MISSION_COOLDOWN_SHAVE_MS) {
+    nextEligibleAtMs -= POST_MISSION_COOLDOWN_SHAVE_MS;
+  }
 }
 
 export function getBottlesCollectedCount(): number {
