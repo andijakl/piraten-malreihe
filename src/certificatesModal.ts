@@ -1,12 +1,13 @@
 import {
-  ALL_CERTIFICATES,
   CertificateDefinition,
-  CHAPTER_CERTIFICATES,
+  getAllCertificates,
+  getChapterCertificates,
+  getSpecialBadges,
   getUnlockedCertificateCount,
-  SPECIAL_BADGES,
 } from './certificates';
 import { downloadCertificatePng, renderCertificateToCanvas } from './certificateRenderer';
 import { gameState } from './gameState';
+import { t } from './i18n';
 import { getPiratePossessive } from './pirateName';
 import { ttsManager } from './tts';
 
@@ -422,7 +423,7 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
   scrim.id = 'pirate-certificates-modal';
   scrim.setAttribute('role', 'dialog');
   scrim.setAttribute('aria-modal', 'true');
-  scrim.setAttribute('aria-label', 'Urkunden-Galerie');
+  scrim.setAttribute('aria-label', t('Urkunden-Galerie', 'Certificate Gallery'));
 
   const panel = document.createElement('div');
   panel.className = 'pc-panel';
@@ -438,12 +439,18 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
 
   const title = document.createElement('h2');
   title.className = 'pc-title';
-  title.textContent = `${getPiratePossessive()} Urkunden-Galerie`;
+  title.textContent = t(
+    `${getPiratePossessive()} Urkunden-Galerie`,
+    `${getPiratePossessive()} Certificate Gallery`
+  );
 
   const counts = getUnlockedCertificateCount(save);
   const counterPill = document.createElement('span');
   counterPill.className = 'pc-counter-pill';
-  counterPill.textContent = `${counts.unlocked} / ${counts.total} freigeschaltet`;
+  counterPill.textContent = t(
+    `${counts.unlocked} / ${counts.total} freigeschaltet`,
+    `${counts.unlocked} / ${counts.total} unlocked`
+  );
 
   headerLeft.append(title, counterPill);
 
@@ -451,7 +458,7 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
   closeX.type = 'button';
   closeX.className = 'pc-close-x';
   closeX.textContent = '✕';
-  closeX.setAttribute('aria-label', 'Schließen');
+  closeX.setAttribute('aria-label', t('Schließen', 'Close'));
   closeX.addEventListener('click', () => {
     options?.onClickSfx?.();
     closeCertificatesModal();
@@ -505,7 +512,7 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
       const lockImg = document.createElement('img');
       lockImg.className = 'pc-card-lock-overlay';
       lockImg.src = 'assets/sprites/lock_icon.png';
-      lockImg.alt = 'Gesperrt';
+      lockImg.alt = t('Gesperrt', 'Locked');
       artWrap.appendChild(lockImg);
     }
 
@@ -529,14 +536,14 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
 
       const cta = document.createElement('span');
       cta.className = 'pc-card-cta';
-      cta.textContent = 'Urkunde ansehen';
+      cta.textContent = t('Urkunde ansehen', 'View Certificate');
       btn.appendChild(cta);
     }
 
     btn.addEventListener('click', () => {
       options?.onClickSfx?.();
       if (!status.unlocked) {
-        showToast(`Noch gesperrt: ${cert.lockedHint}`, true);
+        showToast(t(`Noch gesperrt: ${cert.lockedHint}`, `Still locked: ${cert.lockedHint}`), true);
         return;
       }
       selectedCert = cert;
@@ -549,6 +556,10 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
   const renderGallery = () => {
     contentHost.innerHTML = '';
 
+    const allCerts = getAllCertificates();
+    const chapterCerts = getChapterCertificates();
+    const specialBadges = getSpecialBadges();
+
     // Filter tabs bar
     const tabsBar = document.createElement('div');
     tabsBar.className = 'pc-tabs';
@@ -557,19 +568,19 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
     tabGroup.className = 'pc-tab-group';
 
     const tabDefs: Array<{ id: GalleryFilter; label: string }> = [
-      { id: 'all', label: `Alle (${ALL_CERTIFICATES.length})` },
-      { id: 'chapters', label: `Schatzkarten (${CHAPTER_CERTIFICATES.length})` },
-      { id: 'badges', label: `Abzeichen (${SPECIAL_BADGES.length})` },
+      { id: 'all', label: t(`Alle (${allCerts.length})`, `All (${allCerts.length})`) },
+      { id: 'chapters', label: t(`Schatzkarten (${chapterCerts.length})`, `Chapters (${chapterCerts.length})`) },
+      { id: 'badges', label: t(`Abzeichen (${specialBadges.length})`, `Badges (${specialBadges.length})`) },
     ];
 
-    for (const t of tabDefs) {
+    for (const tab of tabDefs) {
       const tabBtn = document.createElement('button');
       tabBtn.type = 'button';
-      tabBtn.className = `pc-tab${activeFilter === t.id ? ' active' : ''}`;
-      tabBtn.textContent = t.label;
+      tabBtn.className = `pc-tab${activeFilter === tab.id ? ' active' : ''}`;
+      tabBtn.textContent = tab.label;
       tabBtn.addEventListener('click', () => {
         options?.onClickSfx?.();
-        activeFilter = t.id;
+        activeFilter = tab.id;
         renderGallery();
       });
       tabGroup.appendChild(tabBtn);
@@ -577,7 +588,10 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
 
     const hint = document.createElement('div');
     hint.className = 'pc-subtitle-hint';
-    hint.textContent = 'Tippe auf eine Urkunde, um sie anzusehen und zu speichern!';
+    hint.textContent = t(
+      'Tippe auf eine Urkunde, um sie anzusehen und zu speichern!',
+      'Tap a certificate to view and save it!'
+    );
 
     tabsBar.append(tabGroup, hint);
     contentHost.appendChild(tabsBar);
@@ -585,12 +599,15 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
     if (activeFilter === 'all' || activeFilter === 'chapters') {
       const chHeading = document.createElement('h3');
       chHeading.className = 'pc-section-heading';
-      chHeading.textContent = 'Schatzkarten-Urkunden (Kapitel 1–11)';
+      chHeading.textContent = t(
+        'Schatzkarten-Urkunden (Kapitel 1–11)',
+        'Treasure Map Certificates (Chapters 1–11)'
+      );
       contentHost.appendChild(chHeading);
 
       const chGrid = document.createElement('div');
       chGrid.className = 'pc-grid';
-      for (const cert of CHAPTER_CERTIFICATES) {
+      for (const cert of chapterCerts) {
         chGrid.appendChild(buildCard(cert));
       }
       contentHost.appendChild(chGrid);
@@ -599,12 +616,12 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
     if (activeFilter === 'all' || activeFilter === 'badges') {
       const bHeading = document.createElement('h3');
       bHeading.className = 'pc-section-heading';
-      bHeading.textContent = 'Besondere Piraten-Abzeichen';
+      bHeading.textContent = t('Besondere Piraten-Abzeichen', 'Special Pirate Badges');
       contentHost.appendChild(bHeading);
 
       const bGrid = document.createElement('div');
       bGrid.className = 'pc-grid';
-      for (const cert of SPECIAL_BADGES) {
+      for (const cert of specialBadges) {
         bGrid.appendChild(buildCard(cert));
       }
       contentHost.appendChild(bGrid);
@@ -620,7 +637,7 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
     const backBtn = document.createElement('button');
     backBtn.type = 'button';
     backBtn.className = 'pc-btn blue';
-    backBtn.textContent = '← Zur Galerie';
+    backBtn.textContent = t('← Zur Galerie', '← Back to Gallery');
     backBtn.addEventListener('click', () => {
       options?.onClickSfx?.();
       selectedCert = null;
@@ -631,18 +648,30 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
     saveBtn.type = 'button';
     saveBtn.className = 'pc-btn green';
     saveBtn.id = 'pc-download-cert-btn';
-    saveBtn.textContent = 'Als Bild speichern (PNG)';
+    const saveLabel = t('Als Bild speichern (PNG)', 'Save as Image (PNG)');
+    saveBtn.textContent = saveLabel;
     saveBtn.addEventListener('click', async () => {
       saveBtn.disabled = true;
-      saveBtn.textContent = 'Wird gespeichert …';
+      saveBtn.textContent = t('Wird gespeichert …', 'Saving …');
       const ok = await downloadCertificatePng(cert, save);
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Als Bild speichern (PNG)';
+      saveBtn.textContent = saveLabel;
       if (ok) {
         options?.onSaveSfx?.();
-        showToast(`Urkunde „${cert.title}“ als PNG-Erinnerung gespeichert!`);
+        showToast(
+          t(
+            `Urkunde „${cert.title}“ als PNG-Erinnerung gespeichert!`,
+            `Certificate “${cert.title}” saved as PNG keepsake!`
+          )
+        );
       } else {
-        showToast('Speichern hat leider nicht geklappt. Versuch es noch mal!', true);
+        showToast(
+          t(
+            'Speichern hat leider nicht geklappt. Versuch es noch mal!',
+            'Saving did not work. Please try again!'
+          ),
+          true
+        );
       }
     });
 
@@ -660,7 +689,10 @@ export function openCertificatesModal(options?: CertificatesModalOptions): void 
 
     const meta = document.createElement('div');
     meta.className = 'pc-detail-meta';
-    meta.textContent = `Datei: ${cert.downloadFilename} · Hohe Auflösung zum Ausdrucken & Aufheben!`;
+    meta.textContent = t(
+      `Datei: ${cert.downloadFilename} · Hohe Auflösung zum Ausdrucken & Aufheben!`,
+      `File: ${cert.downloadFilename} · High resolution for printing & keeping!`
+    );
     contentHost.appendChild(meta);
 
     renderCertificateToCanvas(canvas, cert, save).catch(() => {});

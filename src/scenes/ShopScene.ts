@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { audioManager } from '../audio';
-import { COSMETIC_ITEMS, drawCosmeticIcon, JosefineVisual } from '../cosmetics';
+import { drawCosmeticIcon, getCosmeticItems, JosefineVisual } from '../cosmetics';
 import { gameState } from '../gameState';
-import { LEVELS } from '../levels';
+import { t } from '../i18n';
+import { getLevels } from '../levels';
 import { formatPirateText, getPirateName, getPiratePossessive } from '../pirateName';
 import { ShipVisual } from '../shipRenderer';
-import { BONUS_STORIES, CARGO_ITEMS } from '../story';
+import { getBonusStories, getCargoItems } from '../story';
 import { ttsManager } from '../tts';
 import { CosmeticItem } from '../types';
 import {
@@ -101,7 +102,7 @@ export class ShopScene extends Phaser.Scene {
       0,
       116,
       44,
-      'Zurück',
+      t('Zurück', 'Back'),
       () => {
         if (this.transitionStarted) return;
         this.transitionStarted = true;
@@ -119,7 +120,7 @@ export class ShopScene extends Phaser.Scene {
 
     this.titlePill = this.add.graphics().setDepth(25);
     this.titleText = this.add
-      .text(0, 0, 'PIRATEN-LADEN', {
+      .text(0, 0, t('PIRATEN-LADEN', 'PIRATE SHOP'), {
         fontFamily: FONT_DISPLAY,
         fontSize: '28px',
         color: '#fef08a',
@@ -135,7 +136,7 @@ export class ShopScene extends Phaser.Scene {
     // Preview panel
     this.previewPanel = this.add.graphics().setDepth(10);
     this.previewLabel = this.add
-      .text(0, 0, `Kapitänin ${getPirateName()} & Koko`, {
+      .text(0, 0, t(`Kapitänin ${getPirateName()} & Koko`, `Captain ${getPirateName()} & Koko`), {
         fontFamily: FONT_DISPLAY,
         fontSize: '20px',
         color: '#451a03',
@@ -163,13 +164,18 @@ export class ShopScene extends Phaser.Scene {
     this.previewShip = new ShipVisual(this, 0, 0, { animated: true, depth: 13 });
 
     this.replayHintText = this.add
-      .text(0, 0, 'Tipp: Spiele Level noch mal für extra Gold!', {
-        fontFamily: FONT_BODY,
-        fontSize: '13px',
-        color: '#15803d',
-        fontStyle: 'bold',
-        align: 'center',
-      })
+      .text(
+        0,
+        0,
+        t('Tipp: Spiele Level noch mal für extra Gold!', 'Tip: Replay levels to earn extra gold!'),
+        {
+          fontFamily: FONT_BODY,
+          fontSize: '13px',
+          color: '#15803d',
+          fontStyle: 'bold',
+          align: 'center',
+        }
+      )
       .setOrigin(0.5)
       .setDepth(12);
 
@@ -204,8 +210,8 @@ export class ShopScene extends Phaser.Scene {
 
     this.tabBtns = {
       josefine: makeTab('josefine', getPirateName(), 0xe11d48, 0x881337, 0xfda4af),
-      parrot: makeTab('parrot', 'Papagei Koko', 0x16a34a, 0x14532d, 0x86efac),
-      ship: makeTab('ship', 'Schiff', 0x0284c7, 0x0c4a6e, 0x7dd3fc),
+      parrot: makeTab('parrot', t('Papagei Koko', 'Parrot Koko'), 0x16a34a, 0x14532d, 0x86efac),
+      ship: makeTab('ship', t('Schiff', 'Ship'), 0x0284c7, 0x0c4a6e, 0x7dd3fc),
     };
 
     for (let i = 0; i < this.itemsPerPage; i++) {
@@ -368,17 +374,18 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private getItemsForTab(): CosmeticItem[] {
+    const items = getCosmeticItems();
     if (this.activeTab === 'josefine') {
-      return COSMETIC_ITEMS.filter((c) => c.target === 'josefine');
+      return items.filter((c) => c.target === 'josefine');
     }
     if (this.activeTab === 'parrot') {
-      return COSMETIC_ITEMS.filter((c) => c.target === 'parrot');
+      return items.filter((c) => c.target === 'parrot');
     }
     return [];
   }
 
   private getTotalPages(): number {
-    const count = this.activeTab === 'ship' ? CARGO_ITEMS.length : this.getItemsForTab().length;
+    const count = this.activeTab === 'ship' ? getCargoItems().length : this.getItemsForTab().length;
     return Math.max(1, Math.ceil(count / this.itemsPerPage));
   }
 
@@ -392,39 +399,50 @@ export class ShopScene extends Phaser.Scene {
     this.previewShip.setVisible(showShip);
 
     if (showShip) {
+      const cargoItems = getCargoItems();
       const ownedCount = gameState.save.purchasedCargo.length;
-      this.previewLabel.setText(`${getPiratePossessive()} Piratenschiff`);
-      this.previewSubLabel.setText(`${ownedCount} von ${CARGO_ITEMS.length} Verbesserungen an Bord`);
+      this.previewLabel.setText(
+        t(`${getPiratePossessive()} Piratenschiff`, `${getPiratePossessive()} Pirate Ship`)
+      );
+      this.previewSubLabel.setText(
+        t(
+          `${ownedCount} von ${cargoItems.length} Verbesserungen an Bord`,
+          `${ownedCount} of ${cargoItems.length} upgrades on board`
+        )
+      );
     } else if (this.activeTab === 'parrot') {
-      this.previewLabel.setText('Papagei Koko');
+      this.previewLabel.setText(t('Papagei Koko', 'Parrot Koko'));
       const eqCount = Object.keys(gameState.save.equippedCosmetics).filter((k) => k.startsWith('p_')).length;
       this.previewSubLabel.setText(
         eqCount === 1
-          ? '1 Accessoire angelegt'
+          ? t('1 Accessoire angelegt', '1 accessory equipped')
           : eqCount > 1
-            ? `${eqCount} Accessoires angelegt`
-            : 'Wähle schicke Piraten-Dinge für Koko!'
+            ? t(`${eqCount} Accessoires angelegt`, `${eqCount} accessories equipped`)
+            : t('Wähle schicke Piraten-Dinge für Koko!', 'Pick cool pirate gear for Koko!')
       );
     } else {
-      this.previewLabel.setText(`Kapitänin ${getPirateName()}`);
+      this.previewLabel.setText(t(`Kapitänin ${getPirateName()}`, `Captain ${getPirateName()}`));
       const eqCount = Object.keys(gameState.save.equippedCosmetics).filter((k) => k.startsWith('j_')).length;
       this.previewSubLabel.setText(
         eqCount === 1
-          ? '1 Ausrüstung angelegt'
+          ? t('1 Ausrüstung angelegt', '1 item equipped')
           : eqCount > 1
-            ? `${eqCount} Ausrüstungen angelegt`
-            : `Mach ${getPirateName()} bereit für die Schatzsuche!`
+            ? t(`${eqCount} Ausrüstungen angelegt`, `${eqCount} items equipped`)
+            : t(
+                `Mach ${getPirateName()} bereit für die Schatzsuche!`,
+                `Get ${getPirateName()} ready for the treasure hunt!`
+              )
       );
     }
 
     // Highlight active tab
-    (Object.keys(this.tabBtns) as ShopTab[]).forEach((t) => {
-      this.tabBtns[t].container.setAlpha(t === this.activeTab ? 1 : 0.72);
+    (Object.keys(this.tabBtns) as ShopTab[]).forEach((tab) => {
+      this.tabBtns[tab].container.setAlpha(tab === this.activeTab ? 1 : 0.72);
     });
 
     const totalPages = this.getTotalPages();
     this.pageIndex = Phaser.Math.Clamp(this.pageIndex, 0, totalPages - 1);
-    this.pageText.setText(`Seite ${this.pageIndex + 1} / ${totalPages}`);
+    this.pageText.setText(t(`Seite ${this.pageIndex + 1} / ${totalPages}`, `Page ${this.pageIndex + 1} / ${totalPages}`));
     this.prevPageBtn.container.setAlpha(this.pageIndex > 0 ? 1 : 0.45);
     this.nextPageBtn.container.setAlpha(this.pageIndex < totalPages - 1 ? 1 : 0.45);
   }
@@ -722,7 +740,8 @@ export class ShopScene extends Phaser.Scene {
     const startIdx = this.pageIndex * this.itemsPerPage;
 
     if (this.activeTab === 'ship') {
-      const slice = CARGO_ITEMS.slice(startIdx, startIdx + this.itemsPerPage);
+      const levels = getLevels();
+      const slice = getCargoItems().slice(startIdx, startIdx + this.itemsPerPage);
       this.cards.forEach((row, i) => {
         const cargo = slice[i];
         if (!cargo) {
@@ -735,7 +754,7 @@ export class ShopScene extends Phaser.Scene {
         const owned = gameState.isCargoPurchased(cargo.id);
         const prevCompleted = gameState.isLevelCompleted(cargo.id - 1);
         const canBuyNow = !owned && prevCompleted && gameState.save.totalCoins >= cargo.price;
-        const lvl = LEVELS.find((l) => l.id === cargo.id);
+        const lvl = levels.find((l) => l.id === cargo.id);
 
         this.renderCardShell(row, catX, cy, cardW, cardH, owned ? 0xecfdf5 : 0xfef3c7, owned ? 0x16a34a : 0xd97706);
 
@@ -745,12 +764,12 @@ export class ShopScene extends Phaser.Scene {
         const iconSize = Math.min(48, cardH - 12);
         row.cargoIcon.setDisplaySize(iconSize, iconSize);
 
-        row.nameText.setText(`${cargo.name} (Kap. ${cargo.id})`);
+        row.nameText.setText(t(`${cargo.name} (Kap. ${cargo.id})`, `${cargo.name} (Ch. ${cargo.id})`));
         row.descText.setText(cargo.description);
         this.alignCardTexts(row);
 
         if (owned) {
-          this.setCardAction(row, cardW, 'An Bord ✓', 0x16a34a, 0x14532d, undefined);
+          this.setCardAction(row, cardW, t('An Bord ✓', 'On Board ✓'), 0x16a34a, 0x14532d, undefined);
         } else if (prevCompleted) {
           const btnFill = canBuyNow ? 0x22c55e : 0xf59e0b;
           const btnBorder = canBuyNow ? 0x14532d : 0x78350f;
@@ -759,18 +778,40 @@ export class ShopScene extends Phaser.Scene {
               this.refreshShop();
               this.applyLayout(this.scale.width, this.scale.height);
               this.playPurchaseCelebration(row, cargo.name, true);
-              this.showToast(`${cargo.name} gekauft und sichtbar am Schiff montiert!`);
+              this.showToast(
+                t(
+                  `${cargo.name} gekauft und sichtbar am Schiff montiert!`,
+                  `Bought ${cargo.name} and mounted it on your ship!`
+                )
+              );
             } else {
               const missing = cargo.price - gameState.save.totalCoins;
               audioManager.playSfx(this, 'sfx_wrong', 0.5);
-              this.showToast(`Es fehlen noch ${missing} Münzen! Spiele ein Level noch mal.`);
+              this.showToast(
+                t(
+                  `Es fehlen noch ${missing} Münzen! Spiele ein Level noch mal.`,
+                  `You need ${missing} more coins! Replay a level to earn more.`
+                )
+              );
             }
           });
         } else {
-          this.setCardAction(row, cardW, `Ab Kap. ${cargo.id - 1}`, 0x64748b, 0x334155, () => {
-            audioManager.playSfx(this, 'sfx_wrong', 0.5);
-            this.showToast(`Schaffe zuerst Kapitel ${cargo.id - 1} für ${lvl?.islandName ?? 'diese Ladung'}!`);
-          });
+          this.setCardAction(
+            row,
+            cardW,
+            t(`Ab Kap. ${cargo.id - 1}`, `From Ch. ${cargo.id - 1}`),
+            0x64748b,
+            0x334155,
+            () => {
+              audioManager.playSfx(this, 'sfx_wrong', 0.5);
+              this.showToast(
+                t(
+                  `Schaffe zuerst Kapitel ${cargo.id - 1} für ${lvl?.islandName ?? 'diese Ladung'}!`,
+                  `Complete Chapter ${cargo.id - 1} first to unlock ${lvl?.islandName ?? 'this cargo'}!`
+                )
+              );
+            }
+          );
         }
       });
       return;
@@ -806,33 +847,40 @@ export class ShopScene extends Phaser.Scene {
       this.alignCardTexts(row);
 
       if (equipped) {
-        this.setCardAction(row, cardW, 'Angelegt ✓', 0x16a34a, 0x14532d, () => {
+        this.setCardAction(row, cardW, t('Angelegt ✓', 'Equipped ✓'), 0x16a34a, 0x14532d, () => {
           gameState.toggleEquipCosmetic(item.id);
           audioManager.playSfx(this, 'sfx_click', 0.65);
           this.refreshShop();
           this.applyLayout(this.scale.width, this.scale.height);
-          this.showToast(`${item.name} abgelegt.`);
+          this.showToast(t(`${item.name} abgelegt.`, `Unequipped ${item.name}.`));
         });
       } else if (owned) {
-        this.setCardAction(row, cardW, 'Anlegen', 0x0284c7, 0x0c4a6e, () => {
+        this.setCardAction(row, cardW, t('Anlegen', 'Equip'), 0x0284c7, 0x0c4a6e, () => {
           gameState.toggleEquipCosmetic(item.id);
           audioManager.playSfx(this, 'sfx_click', 0.7);
           this.refreshShop();
           this.applyLayout(this.scale.width, this.scale.height);
-          this.showToast(`${item.name} angelegt!`);
+          this.showToast(t(`${item.name} angelegt!`, `Equipped ${item.name}!`));
         });
       } else if (isBonusExclusive) {
         this.setCardAction(
           row,
           cardW,
-          `Bonus-Insel ${item.bonusLevelId}`,
+          t(`Bonus-Insel ${item.bonusLevelId}`, `Bonus Island ${item.bonusLevelId}`),
           0x7c3aed,
           0x4c1d95,
           () => {
             audioManager.playSfx(this, 'sfx_click', 0.6);
-            const bStory = BONUS_STORIES.find((b) => b.levelId === item.bonusLevelId);
-            const bName = bStory ? bStory.bonusIslandName : `Bonus-Insel ${item.bonusLevelId}`;
-            this.showToast(`Exklusiv! Gewinne die Bonus-Insel „${bName}“ (Insel ${item.bonusLevelId}).`);
+            const bStory = getBonusStories().find((b) => b.levelId === item.bonusLevelId);
+            const bName = bStory
+              ? bStory.bonusIslandName
+              : t(`Bonus-Insel ${item.bonusLevelId}`, `Bonus Island ${item.bonusLevelId}`);
+            this.showToast(
+              t(
+                `Exklusiv! Gewinne die Bonus-Insel „${bName}“ (Insel ${item.bonusLevelId}).`,
+                `Exclusive! Win the Bonus Island “${bName}” (Island ${item.bonusLevelId}).`
+              )
+            );
           }
         );
       } else {
@@ -848,11 +896,21 @@ export class ShopScene extends Phaser.Scene {
               this.refreshShop();
               this.applyLayout(this.scale.width, this.scale.height);
               this.playPurchaseCelebration(row, item.name, false);
-              this.showToast(`${item.name} gekauft und gleich angelegt!`);
+              this.showToast(
+                t(
+                  `${item.name} gekauft und gleich angelegt!`,
+                  `Bought and equipped ${item.name}!`
+                )
+              );
             } else {
               const missing = item.price - gameState.save.totalCoins;
               audioManager.playSfx(this, 'sfx_wrong', 0.5);
-              this.showToast(`Es fehlen noch ${missing} Goldmünzen – spiele ein Level noch mal!`);
+              this.showToast(
+                t(
+                  `Es fehlen noch ${missing} Goldmünzen – spiele ein Level noch mal!`,
+                  `You need ${missing} more gold coins — replay a level!`
+                )
+              );
             }
           }
         );

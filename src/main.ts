@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
 import { audioManager } from './audio';
 import { gameState } from './gameState';
+import { openInfoModal } from './infoModal';
 import { persistSaveData } from './platform';
 import { BootScene } from './scenes/BootScene';
+import { DivisionPlayScene } from './scenes/DivisionPlayScene';
 import { MapScene } from './scenes/MapScene';
 import { PlayScene } from './scenes/PlayScene';
 import { ShopScene } from './scenes/ShopScene';
 import { TitleScene } from './scenes/TitleScene';
+import { openTreasureVault } from './treasureVaultModal';
 import { getRenderDpr, getTextResolution } from './uiHelpers';
 
 function enableTileSpriteHardwareRepeat(game: Phaser.Game): void {
@@ -252,7 +255,7 @@ const config: Phaser.Types.Core.GameConfig = {
     antialias: true,
     mipmapFilter: 'LINEAR_MIPMAP_LINEAR',
   },
-  scene: [BootScene, TitleScene, MapScene, PlayScene, ShopScene],
+  scene: [BootScene, TitleScene, MapScene, PlayScene, DivisionPlayScene, ShopScene],
   callbacks: {
     postBoot: (game) => {
       enableTileSpriteHardwareRepeat(game);
@@ -304,6 +307,12 @@ window.game = {
     gameState.save.bonusCompletedLevels = Array.from(
       new Set([...gameState.save.bonusCompletedLevels, 1, 2])
     ).sort((a, b) => a - b);
+    gameState.save.unlockedDivisionMissions = [1, 2, 3, 4, 5, 6, 7, 8];
+    gameState.save.completedDivisionMissions = Array.from(
+      new Set([...gameState.save.completedDivisionMissions, 1, 2])
+    ).sort((a, b) => a - b);
+    gameState.save.divisionStars[1] = Math.max(gameState.save.divisionStars[1] ?? 0, 3);
+    gameState.save.divisionStars[2] = Math.max(gameState.save.divisionStars[2] ?? 0, 2);
     gameState.save.bottlesCollected = Math.max(gameState.save.bottlesCollected ?? 0, 2);
     gameState.save.totalCoins = Math.max(gameState.save.totalCoins, 600);
     gameState.syncSnapshotMeta();
@@ -314,6 +323,10 @@ window.game = {
     mode: import('./types').PlayMode,
     bonusDifficulty?: import('./types').BonusDifficultyId
   ) {
+    if (mode === 'division') {
+      this.startDivisionPlay?.(levelId);
+      return;
+    }
     gameState.activeLevelId = levelId;
     gameState.playMode = mode;
     phaserGame.scene.getScenes(true).forEach((s) => {
@@ -323,10 +336,49 @@ window.game = {
     });
     phaserGame.scene.start('PlayScene', { levelId, mode, bonusDifficulty });
   },
+  startDivisionPlay(missionId: number) {
+    gameState.playMode = 'division';
+    phaserGame.scene.getScenes(true).forEach((s) => {
+      if (s.scene.key !== 'DivisionPlayScene') {
+        s.scene.stop();
+      }
+    });
+    phaserGame.scene.start('DivisionPlayScene', { missionId });
+  },
+  openTreasureVault(tab: 'missions' | 'vault' = 'missions') {
+    openTreasureVault({
+      initialTab: tab,
+      onStartMission: (missionId) => {
+        window.game?.startDivisionPlay?.(missionId);
+      },
+      onCoinsChanged: () => {
+        const mapScene = phaserGame.scene.getScene('MapScene') as MapScene | null;
+        if (mapScene && mapScene.sys.isActive()) {
+          mapScene.refreshFromProfile();
+        }
+      },
+    });
+  },
   spawnBottleNow() {
     const mapScene = phaserGame.scene.getScene('MapScene') as MapScene | null;
     if (mapScene && mapScene.sys.isActive()) {
       mapScene.trySpawnMessageBottle();
+    }
+  },
+  openInfoModal() {
+    openInfoModal();
+  },
+  setLanguage(lang) {
+    gameState.setAppLanguage(lang);
+    const activeScenes = phaserGame.scene.getScenes(true);
+    for (const s of activeScenes) {
+      if (s instanceof TitleScene) {
+        s.refreshFromProfile();
+      } else if (s instanceof MapScene) {
+        s.refreshFromProfile();
+      } else if (s instanceof ShopScene) {
+        s.scene.restart({ returnTo: 'MapScene' });
+      }
     }
   },
 };

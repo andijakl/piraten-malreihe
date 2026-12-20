@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { audioManager } from '../audio';
 import { JosefineVisual } from '../cosmetics';
 import { gameState } from '../gameState';
+import { t } from '../i18n';
+import { closeInfoModal, isInfoModalOpen, openInfoModal } from '../infoModal';
 import { getPiratePossessive } from '../pirateName';
 import { getActiveProfile } from '../platform';
 import { closeProfileModal, isProfileModalOpen, openProfileModal } from '../profileModal';
@@ -13,12 +15,15 @@ import {
   ButtonHandle,
   createAudioControls,
   createCoinBadge,
+  createInfoButton,
+  createLanguageToggleButton,
   createPirateButton,
   createProfileButton,
   createSpeakButton,
   FONT_BODY,
   FONT_DISPLAY,
   getSafeAreaInsets,
+  LanguageToggleHandle,
   SpeakButtonHandle,
 } from '../uiHelpers';
 
@@ -40,6 +45,9 @@ export class TitleScene extends Phaser.Scene {
   private startBtn!: ButtonHandle;
   private shopBtn!: ButtonHandle;
   private profileBtn!: ButtonHandle;
+  private langBtn!: LanguageToggleHandle;
+  private infoBtn!: ButtonHandle;
+  private infoCompactBtn!: ButtonHandle;
   private audioControls!: AudioControlsHandle;
   private coinBadge!: { container: Phaser.GameObjects.Container; setCoins: (n: number) => void };
   private transitionStarted = false;
@@ -71,7 +79,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.titleBanner = this.add.image(0, 0, 'wood_plank_banner').setDepth(10);
     this.titleText = this.add
-      .text(0, 0, 'PIRATEN MALREIHE', {
+      .text(0, 0, t('PIRATEN MALREIHE', 'PIRATE TIMES TABLES'), {
         fontFamily: FONT_DISPLAY,
         fontSize: '44px',
         color: '#451a03',
@@ -82,13 +90,21 @@ export class TitleScene extends Phaser.Scene {
       .setDepth(11);
 
     this.subtitleText = this.add
-      .text(0, 0, `${getPiratePossessive()} großes Einmaleins-Abenteuer`, {
-        fontFamily: FONT_DISPLAY,
-        fontSize: '23px',
-        color: '#fef3c7',
-        stroke: '#451a03',
-        strokeThickness: 6,
-      })
+      .text(
+        0,
+        0,
+        t(
+          `${getPiratePossessive()} großes Einmaleins-Abenteuer`,
+          `${getPiratePossessive()} Great Multiplication Adventure`
+        ),
+        {
+          fontFamily: FONT_DISPLAY,
+          fontSize: '23px',
+          color: '#fef3c7',
+          stroke: '#451a03',
+          strokeThickness: 6,
+        }
+      )
       .setOrigin(0.5)
       .setDepth(11);
 
@@ -132,7 +148,7 @@ export class TitleScene extends Phaser.Scene {
       0,
       270,
       68,
-      'LOS GEHT’S!',
+      t('LOS GEHT’S!', 'LET’S SAIL!'),
       () => this.goToMap(),
       {
         fillColor: 0x22c55e,
@@ -150,7 +166,7 @@ export class TitleScene extends Phaser.Scene {
       0,
       102,
       44,
-      'Laden',
+      t('Laden', 'Shop'),
       () => this.goToShop(),
       {
         fillColor: 0xe11d48,
@@ -163,11 +179,25 @@ export class TitleScene extends Phaser.Scene {
     );
 
     this.profileBtn = createProfileButton(this, 0, 0, 25, () => {
-      if (this.transitionStarted) return;
+      if (this.transitionStarted || isInfoModalOpen()) return;
       openProfileModal({
         onChanged: () => this.refreshFromProfile(),
       });
     });
+
+    this.langBtn = createLanguageToggleButton(this, 0, 0, 25, () => {
+      if (this.transitionStarted || isProfileModalOpen() || isInfoModalOpen()) return;
+      this.refreshFromProfile();
+    });
+
+    const handleOpenInfo = () => {
+      if (this.transitionStarted || isProfileModalOpen()) return;
+      openInfoModal({
+        onClickSfx: () => audioManager.playSfx(this, 'sfx_click', 0.65),
+      });
+    };
+    this.infoBtn = createInfoButton(this, 0, 0, 25, handleOpenInfo, false);
+    this.infoCompactBtn = createInfoButton(this, 0, 0, 25, handleOpenInfo, true);
 
     this.coinBadge = createCoinBadge(this, 0, 0, 25);
     this.audioControls = createAudioControls(this, 0, 0, 25, {
@@ -179,10 +209,10 @@ export class TitleScene extends Phaser.Scene {
     });
 
     this.input.keyboard?.on('keydown-ENTER', () => {
-      if (!isProfileModalOpen()) this.goToMap();
+      if (!isProfileModalOpen() && !isInfoModalOpen()) this.goToMap();
     });
     this.input.keyboard?.on('keydown-SPACE', () => {
-      if (!isProfileModalOpen()) this.goToMap();
+      if (!isProfileModalOpen() && !isInfoModalOpen()) this.goToMap();
     });
 
     const onResize = (size: Phaser.Structs.Size) => {
@@ -192,6 +222,7 @@ export class TitleScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
       closeProfileModal();
+      closeInfoModal();
       ttsManager.stop();
     });
 
@@ -204,24 +235,37 @@ export class TitleScene extends Phaser.Scene {
     this.waves.tilePositionX += delta * 0.045;
   }
 
-  private refreshFromProfile(): void {
+  public refreshFromProfile(): void {
     const profile = getActiveProfile();
     this.coinBadge.setCoins(gameState.save.totalCoins);
     this.ship.refreshUpgrades();
     this.josefine.refreshEquipment();
     this.audioControls.refresh();
-    this.subtitleText.setText(`${getPiratePossessive()} großes Einmaleins-Abenteuer`);
+    this.langBtn.refresh();
+    this.titleText.setText(t('PIRATEN MALREIHE', 'PIRATE TIMES TABLES'));
+    this.startBtn.setLabel(t('LOS GEHT’S!', 'LET’S SAIL!'));
+    this.shopBtn.setLabel(t('Laden', 'Shop'));
+    this.profileBtn.setLabel(t('Profil', 'Profile'));
+    this.subtitleText.setText(
+      t(
+        `${getPiratePossessive()} großes Einmaleins-Abenteuer`,
+        `${getPiratePossessive()} Great Multiplication Adventure`
+      )
+    );
     this.speechText.setText(
       getGearTitleGreeting(gameState.save.equippedCosmetics, gameState.save.purchasedCargo)
     );
     this.profilePillText.setText(
-      `Kapitän: ${profile.name} · Kapitel ${gameState.save.unlockedLevel}/11`
+      t(
+        `Kapitän: ${profile.name} · Kapitel ${gameState.save.unlockedLevel}/11`,
+        `Captain: ${profile.name} · Chapter ${gameState.save.unlockedLevel}/11`
+      )
     );
     this.applyLayout(this.scale.width, this.scale.height);
   }
 
   private goToMap(): void {
-    if (this.transitionStarted || isProfileModalOpen()) return;
+    if (this.transitionStarted || isProfileModalOpen() || isInfoModalOpen()) return;
     this.transitionStarted = true;
     ttsManager.stop();
     audioManager.unlockAndStartMusic(this);
@@ -229,7 +273,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private goToShop(): void {
-    if (this.transitionStarted || isProfileModalOpen()) return;
+    if (this.transitionStarted || isProfileModalOpen() || isInfoModalOpen()) return;
     this.transitionStarted = true;
     ttsManager.stop();
     audioManager.unlockAndStartMusic(this);
@@ -251,13 +295,14 @@ export class TitleScene extends Phaser.Scene {
     this.bg.setPosition(w / 2, h / 2).setScale(bgScale);
     const horizonY = h / 2 + 151 * bgScale;
 
-    // Top HUD: Left = Laden (102) + Profil (96) | Right = CoinBadge (130) + AudioControls (114 or 166)
+    // Top HUD: Left = Shop (102) + Profile (96) + Lang (78) | Right = CoinBadge (130) + AudioControls (114 or 166)
     const audioW = this.audioControls.width;
-    const neededHudW = 206 + 130 + audioW + 24;
-    const hudScale = Math.min(1, Math.max(0.62, safeW / neededHudW));
+    const neededHudW = 290 + 130 + audioW + 24;
+    const hudScale = Math.min(1, Math.max(0.56, safeW / neededHudW));
     const hudY = padTop + 22;
     this.shopBtn.setScale(hudScale).setPosition(padLeft + 51 * hudScale, hudY);
     this.profileBtn.setScale(hudScale).setPosition(padLeft + (51 + 106) * hudScale, hudY);
+    this.langBtn.setScale(hudScale).setPosition(padLeft + (51 + 106 + 94) * hudScale, hudY);
 
     this.audioControls.container
       .setScale(hudScale)
@@ -311,11 +356,15 @@ export class TitleScene extends Phaser.Scene {
       this.island.setPosition(padLeft + safeW * 0.75, islandY).setScale(islandScale);
       this.ship.setPosition(padLeft + safeW * 0.27, shipY).setScale(shipScale);
 
-      const btnScale = Math.min(1, safeW / 280);
+      const btnScale = Math.min(1, Math.max(0.76, (safeW - 104) / 270));
       const btnY = h - padBottom - 34 * btnScale;
       const btnTop = btnY - 34 * btnScale;
       this.startBtn.setPosition(centerX, btnY);
       this.startBtn.setScale(btnScale);
+
+      this.infoBtn.container.setVisible(false);
+      this.infoCompactBtn.container.setVisible(true);
+      this.infoCompactBtn.setScale(1).setPosition(w - padRight - 22, btnY);
 
       const seaBottom = Math.max(shipY + shipH * 0.48, islandY + islandH * 0.48);
       const availMid = Math.max(96, btnTop - seaBottom);
@@ -353,8 +402,16 @@ export class TitleScene extends Phaser.Scene {
       );
 
       const startScale = Math.min(1.05, Math.max(0.75, Math.min(w / 960, h / 520)));
-      this.startBtn.setPosition(centerX + safeW * 0.02, Math.min(h - padBottom - 34 * startScale, h * 0.85));
+      const startY = Math.min(h - padBottom - 34 * startScale, h * 0.85);
+      this.startBtn.setPosition(centerX + safeW * 0.02, startY);
       this.startBtn.setScale(startScale);
+
+      const infoScale = Math.min(1, Math.max(0.85, hudScale));
+      this.infoCompactBtn.container.setVisible(false);
+      this.infoBtn.container.setVisible(true);
+      this.infoBtn
+        .setScale(infoScale)
+        .setPosition(w - padRight - 40 * infoScale, Math.min(h - padBottom - 22 * infoScale, startY));
     }
   }
 

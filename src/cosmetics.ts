@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { gameState } from './gameState';
+import { isEnglish } from './i18n';
 import { CosmeticItem, CosmeticSlot } from './types';
 
 export const COSMETIC_ITEMS: CosmeticItem[] = [
@@ -205,12 +206,119 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
   },
 ];
 
+const COSMETIC_EN: Record<string, { name: string; description: string }> = {
+  j_feather_hat: {
+    name: 'Plumed Captain Hat',
+    description: 'A big red feather plume and golden trim for your captain hat!',
+  },
+  j_gold_hat: {
+    name: 'Golden Captain Hat',
+    description: 'A gleaming golden tricorn hat with a sparkling ruby anchor!',
+  },
+  j_red_cape: {
+    name: 'Red Pirate Cape',
+    description: 'A proud red pirate cape with a golden clasp.',
+  },
+  j_star_cape: {
+    name: 'Starlight Cape',
+    description: 'A royal-blue cape covered in glowing golden stars!',
+  },
+  j_spyglass: {
+    name: 'Golden Spyglass',
+    description: 'A gleaming brass spyglass in Josefine’s hand.',
+  },
+  j_compass: {
+    name: 'Magic Compass',
+    description: 'A magical golden compass that always points to treasure!',
+  },
+  j_gold_boots: {
+    name: 'Captain Boots',
+    description: 'Stylish red boots with gold buckles and a matching belt!',
+  },
+  p_scarf: {
+    name: 'Polka-Dot Scarf',
+    description: 'A cheerful red spotted pirate neckerchief for Koko!',
+  },
+  p_mini_hat: {
+    name: 'Mini Pirate Hat',
+    description: 'A cute little pirate tricorn hat for Parrot Koko!',
+  },
+  p_eyepatch: {
+    name: 'Mini Eyepatch',
+    description: 'A cool little pirate eyepatch for Koko!',
+  },
+  p_crown: {
+    name: 'Golden Crown',
+    description: 'A sparkling little royal crown with a gem for Koko!',
+  },
+  p_gold_wings: {
+    name: 'Shimmer Wings',
+    description: 'Golden and turquoise glitter feathers on Koko’s wings!',
+  },
+  j_star_bandana: {
+    name: 'Star Bandana',
+    description: 'Sparkling midnight-blue bandana with golden stars! Only on Bonus Island 1.',
+  },
+  p_shell_crown: {
+    name: 'Seashell Crown',
+    description: 'Shimmering pearl and shell crown for Koko! Only on Bonus Island 2.',
+  },
+  j_captain_scarf: {
+    name: 'Captain Scarf',
+    description: 'Turquoise-and-gold sailor scarf with wave trim! Only on Bonus Island 3.',
+  },
+  j_glow_spyglass: {
+    name: 'Glowing Spyglass',
+    description: 'Magical sun-crystal spyglass with a golden shine! Only on Bonus Island 4.',
+  },
+  p_rainbow_feathers: {
+    name: 'Rainbow Feathers',
+    description: 'Magnificent colorful rainbow wing feathers for Koko! Only on Bonus Island 5.',
+  },
+  p_coral_glasses: {
+    name: 'Cool Sunglasses',
+    description: 'Cool golden starfish sunglasses for Koko! Only on Bonus Island 6.',
+  },
+  p_flower_lei: {
+    name: 'Flower Garland',
+    description: 'A cheerful tropical flower garland for Koko! Only on Bonus Island 7.',
+  },
+  p_star_tail: {
+    name: 'Starry Tail',
+    description: 'A long glittering golden tail plume for Koko! Only on Bonus Island 8.',
+  },
+  j_compass_amulet: {
+    name: 'Compass Amulet',
+    description: 'Glowing golden compass pendant from the grotto! Only on Bonus Island 9.',
+  },
+  j_rainbow_cape: {
+    name: 'Rainbow Cape',
+    description: 'The legendary champions’ cape from Rainbow Atoll! Only on Bonus Island 10.',
+  },
+  j_legend_crown: {
+    name: 'Crown of the Seas',
+    description: 'The legendary golden pirate crown of the seven seas! Only on Bonus Island 11.',
+  },
+};
+
+function localizeCosmetic(item: CosmeticItem): CosmeticItem {
+  if (!isEnglish()) return item;
+  const tr = COSMETIC_EN[item.id];
+  return tr ? { ...item, name: tr.name, description: tr.description } : item;
+}
+
+export function getCosmeticItems(): CosmeticItem[] {
+  return isEnglish() ? COSMETIC_ITEMS.map(localizeCosmetic) : COSMETIC_ITEMS;
+}
+
 export function getCosmeticById(id: string): CosmeticItem | undefined {
-  return COSMETIC_ITEMS.find((c) => c.id === id);
+  const found = COSMETIC_ITEMS.find((c) => c.id === id);
+  return found ? localizeCosmetic(found) : undefined;
 }
 
 export function getExclusiveCosmeticForBonusLevel(levelId: number): CosmeticItem | undefined {
-  return COSMETIC_ITEMS.find((c) => c.bonusLevelId === levelId);
+  const found = COSMETIC_ITEMS.find((c) => c.bonusLevelId === levelId);
+  return found ? localizeCosmetic(found) : undefined;
 }
 
 /**

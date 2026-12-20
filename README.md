@@ -25,7 +25,10 @@ Das Projekt wurde mit **Google PillowFort** erstellt und verwendet im Browserspi
 ## Spielumfang
 
 - elf Spielinseln vom 10er- bis zum 1x1-Abschluss
+- vollständige deutsche und englische Oberfläche mit umschaltbaren Profilsprachen
 - Auswahl-, Zahlen- und Bonus-Aufgaben sowie ein Kanonenmodus
+- acht neue Divisionsmissionen mit Piko über antiken Burgen und Inselruinen
+- Schatzkammer mit freischaltbaren Artefakten und Missionsfortschritt
 - Sterne, Münzen, Cargo-Freischaltungen und Kosmetik
 - mehrere Spielerprofile
 - Musik, Soundeffekte und optionale Vorlesefunktion
@@ -103,7 +106,7 @@ Der Workflow prüft den TypeScript-Code, baut `bundle.js`, erzeugt `_site/` und 
 
 [`index.html`](index.html) lädt:
 
-- Phaser 4.2.1 von jsDelivr
+- Phaser 4.3.0 von jsDelivr
 - die optionale PillowFort-Storage-Integration von `gstatic.com`
 
 Ist der PillowFort-Speicherdienst nicht verfügbar, verwendet [`src/platform.ts`](src/platform.ts) den Browserspeicher bzw. einen temporären Arbeitsspeicher als Fallback. Fortschritt ist beim selbstständigen Hosting daher pro Browser und Website-Adresse gespeichert.

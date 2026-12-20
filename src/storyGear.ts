@@ -1,4 +1,6 @@
+import { isEnglish, t } from './i18n';
 import { formatPirateText } from './pirateName';
+import { GEAR_STORIES_EN } from './storyGearEn';
 import { CosmeticSlot, PlayMode } from './types';
 
 type EquippedMap = Partial<Record<CosmeticSlot, string>>;
@@ -377,6 +379,20 @@ const BONUS_LEVEL_TAGS: Record<number, string[]> = {
   11: ['finale', 'treasure', 'night', 'captain'],
 };
 
+function localizeGearEntry(entry: GearStoryEntry): GearStoryEntry {
+  if (!isEnglish()) return entry;
+  const tr = GEAR_STORIES_EN[entry.key];
+  if (!tr) return entry;
+  return {
+    ...entry,
+    intro: tr.intro,
+    outro: tr.outro,
+    promptPrefix: tr.promptPrefix,
+    praise: tr.praise,
+    titleLine: tr.titleLine,
+  };
+}
+
 /**
  * Collects all currently active gear story entries from Josefine, Koko, and the Ship.
  */
@@ -389,7 +405,7 @@ function getActiveGearEntries(
   if (equippedCosmetics) {
     for (const id of Object.values(equippedCosmetics)) {
       if (id && GEAR_STORIES[id]) {
-        entries.push(GEAR_STORIES[id]);
+        entries.push(localizeGearEntry(GEAR_STORIES[id]));
       }
     }
   }
@@ -400,7 +416,7 @@ function getActiveGearEntries(
     for (const cargoId of sortedCargo) {
       const key = `ship_${cargoId}`;
       if (GEAR_STORIES[key]) {
-        entries.push(GEAR_STORIES[key]);
+        entries.push(localizeGearEntry(GEAR_STORIES[key]));
       }
     }
   }
@@ -438,9 +454,9 @@ function pickBestGearEntry(
     if (preferCategory && e.category === preferCategory) {
       score += 8;
     }
-    for (let t = 0; t < tags.length; t++) {
-      if (e.tags.includes(tags[t])) {
-        score += 10 - t * 2;
+    for (let tIdx = 0; tIdx < tags.length; tIdx++) {
+      if (e.tags.includes(tags[tIdx])) {
+        score += 10 - tIdx * 2;
       }
     }
     // Slight deterministic variety by levelId
@@ -462,7 +478,7 @@ export interface GearIntroResult {
 }
 
 /**
- * Appends a natural German story reaction referencing equipped Josefine, Koko, or Ship gear
+ * Appends a natural story reaction referencing equipped Josefine, Koko, or Ship gear
  * to a chapter / lock / bonus intro text.
  */
 export function buildGearEnrichedIntro(
@@ -498,7 +514,7 @@ export function buildGearEnrichedIntro(
 }
 
 /**
- * Appends a celebratory German outro line referencing equipped gear (preferring a different item
+ * Appends a celebratory outro line referencing equipped gear (preferring a different item
  * than the one used in the intro when multiple items are equipped).
  */
 export function buildGearEnrichedOutro(
@@ -586,7 +602,7 @@ export function decorateStoryPromptWithGear(
   let cleanPrompt = formattedBase;
   if (mode === 'lock') {
     cleanPrompt = formattedBase.replace(
-      /^(Zahlenschloss-Code:|Riegel knacken!|Geheimzahl gefragt:)\s*/u,
+      /^(Zahlenschloss-Code:|Riegel knacken!|Geheimzahl gefragt:|Lock code:|Crack the bolt!|Secret number:)\s*/u,
       ''
     );
   }
@@ -623,7 +639,12 @@ export function getGearTitleGreeting(
 ): string {
   const entries = getActiveGearEntries(equippedCosmetics, purchasedCargo);
   if (entries.length === 0) {
-    return formatPirateText('Ahoi! Ich bin Kapitänin Josefine!\nHilfst du Koko und mir bei der Schatzsuche?');
+    return formatPirateText(
+      t(
+        'Ahoi! Ich bin Kapitänin Josefine!\nHilfst du Koko und mir bei der Schatzsuche?',
+        'Ahoy! I’m Captain Josefine!\nWill you help Koko and me hunt for treasure?'
+      )
+    );
   }
   // Prefer a Josefine or Koko cosmetic if equipped, otherwise the latest ship upgrade
   const best = entries.find((e) => e.category !== 'ship') ?? entries[0];

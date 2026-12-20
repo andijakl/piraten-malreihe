@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { audioManager } from './audio';
 import { gameState } from './gameState';
+import { getLanguage, Language, t } from './i18n';
 import { ttsManager } from './tts';
 
 export const FONT_DISPLAY = 'LilitaOne, VarelaRound, sans-serif';
@@ -230,7 +231,6 @@ export function createPirateButton(
   };
   return handle;
 }
-
 export function createCoinBadge(scene: Phaser.Scene, x: number, y: number, depth = 30): {
   container: Phaser.GameObjects.Container;
   setCoins: (coins: number) => void;
@@ -348,6 +348,12 @@ export function createAudioControls(
   const draw = () => {
     const musicMuted = audioManager.isMusicMuted();
     const sfxMuted = audioManager.isSfxMuted();
+
+    musicLabel.setText(t('Musik', 'Music'));
+    sfxLabel.setText(t('Effekte', 'SFX'));
+    if (ttsLabel) {
+      ttsLabel.setText(t('Vorlesen', 'Read'));
+    }
 
     // Draw Musik button
     musicBg.clear();
@@ -512,7 +518,7 @@ export interface SpeakButtonHandle {
 }
 
 /**
- * Compact Vorlesen / Stopp button for story modals, logbook, and mission cards.
+ * Compact Vorlesen / Stopp (Read / Stop) button for story modals, logbook, and mission cards.
  * Automatically hides itself if Web Speech API is not supported by the browser.
  */
 export function createSpeakButton(
@@ -536,7 +542,7 @@ export function createSpeakButton(
   const label = compact
     ? undefined
     : scene.add
-        .text(11, 0, 'Vorlesen', {
+        .text(11, 0, t('Vorlesen', 'Read'), {
           fontFamily: FONT_DISPLAY,
           fontSize: '15px',
           color: '#ffffff',
@@ -560,7 +566,7 @@ export function createSpeakButton(
     if (speaking) {
       icon.fillStyle(0xffffff, 1);
       icon.fillRoundedRect(ix - 5, -6, 12, 12, 2);
-      label?.setText('Stopp');
+      label?.setText(t('Stopp', 'Stop'));
     } else {
       icon.fillStyle(0xfef08a, 1);
       icon.fillRect(ix - 7, -4, 4.5, 8);
@@ -573,7 +579,7 @@ export function createSpeakButton(
       icon.beginPath();
       icon.arc(ix + 4.5, 0, 7.2, -0.7, 0.7);
       icon.strokePath();
-      label?.setText('Vorlesen');
+      label?.setText(t('Vorlesen', 'Read'));
     }
   };
 
@@ -627,7 +633,7 @@ export function createProfileButton(
   depth: number,
   onClick: () => void
 ): ButtonHandle {
-  return createPirateButton(scene, x, y, 96, 44, 'Profil', onClick, {
+  return createPirateButton(scene, x, y, 96, 44, t('Profil', 'Profile'), onClick, {
     fillColor: 0x0f766e,
     highlightColor: 0x5eead4,
     borderColor: 0x134e4a,
@@ -635,4 +641,120 @@ export function createProfileButton(
     fontSize: 19,
     depth,
   });
+}
+
+export function createInfoButton(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  depth: number,
+  onClick: () => void,
+  compact = false
+): ButtonHandle {
+  const width = compact ? 44 : 80;
+  const label = compact ? 'i' : 'Info';
+  return createPirateButton(scene, x, y, width, 44, label, onClick, {
+    fillColor: 0xfef3c7,
+    highlightColor: 0xffffff,
+    borderColor: 0x78350f,
+    textColor: '#451a03',
+    fontSize: compact ? 22 : 18,
+    depth,
+  });
+}
+
+export interface LanguageToggleHandle {
+  container: Phaser.GameObjects.Container;
+  width: number;
+  setPosition: (x: number, y: number) => LanguageToggleHandle;
+  setScale: (s: number) => LanguageToggleHandle;
+  refresh: () => void;
+}
+
+/**
+ * Compact tactile [DE | EN] pirate language toggle pill (78 x 44).
+ */
+export function createLanguageToggleButton(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  depth: number,
+  onToggle: (nextLang: Language) => void
+): LanguageToggleHandle {
+  const w = 78;
+  const h = 44;
+  const container = scene.add.container(x, y).setDepth(depth);
+  const bg = scene.add.graphics();
+  const activePill = scene.add.graphics();
+  const deText = scene.add
+    .text(-18, 0, 'DE', {
+      fontFamily: FONT_DISPLAY,
+      fontSize: '15px',
+      color: '#451a03',
+    })
+    .setOrigin(0.5);
+  const enText = scene.add
+    .text(18, 0, 'EN', {
+      fontFamily: FONT_DISPLAY,
+      fontSize: '15px',
+      color: '#fef3c7',
+    })
+    .setOrigin(0.5);
+  const hitZone = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+
+  const draw = () => {
+    const lang = getLanguage();
+    bg.clear();
+    bg.fillStyle(0x451a03, 0.9);
+    bg.fillRoundedRect(-w / 2, -h / 2, w, h, 16);
+    bg.lineStyle(2.5, 0xfbbf24, 1);
+    bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 16);
+
+    activePill.clear();
+    activePill.fillStyle(0xf59e0b, 1);
+    const pillX = lang === 'de' ? -w / 2 + 4 : 1;
+    activePill.fillRoundedRect(pillX, -h / 2 + 4, w / 2 - 5, h - 8, 12);
+
+    deText.setColor(lang === 'de' ? '#451a03' : '#fde68a');
+    enText.setColor(lang === 'en' ? '#451a03' : '#fde68a');
+  };
+
+  draw();
+
+  hitZone.on('pointerover', () => {
+    const base = (container.getData('baseScale') as number | undefined) ?? 1;
+    container.setScale(base * 1.05);
+  });
+  hitZone.on('pointerout', () => {
+    const base = (container.getData('baseScale') as number | undefined) ?? 1;
+    container.setScale(base);
+  });
+  hitZone.on('pointerup', () => {
+    const base = (container.getData('baseScale') as number | undefined) ?? 1;
+    container.setScale(base);
+    audioManager.unlockAndStartMusic(scene);
+    audioManager.playSfx(scene, 'sfx_click', 0.65);
+    const next: Language = getLanguage() === 'de' ? 'en' : 'de';
+    gameState.setAppLanguage(next);
+    draw();
+    onToggle(next);
+  });
+
+  container.add([bg, activePill, deText, enText, hitZone]);
+
+  const handle: LanguageToggleHandle = {
+    container,
+    width: w,
+    setPosition: (nx: number, ny: number) => {
+      container.setPosition(nx, ny);
+      return handle;
+    },
+    setScale: (s: number) => {
+      container.setData('baseScale', s);
+      container.setScale(s);
+      return handle;
+    },
+    refresh: draw,
+  };
+  return handle;
 }

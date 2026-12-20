@@ -1,4 +1,13 @@
+import { isEnglish } from './i18n';
 import { formatPirateText } from './pirateName';
+import {
+  BONUS_QUESTION_BEATS_EN,
+  BONUS_STORIES_EN,
+  CARGO_ITEMS_EN,
+  LEVEL_STORY_BEATS_EN,
+  LOCK_STORY_INTROS_EN,
+  STORY_CHAPTERS_EN,
+} from './storyEn';
 import { BonusStoryChapter, CargoItem, StoryChapter } from './types';
 
 export const CARGO_ITEMS: CargoItem[] = [
@@ -158,12 +167,17 @@ export const STORY_CHAPTERS: StoryChapter[] = [
   },
 ];
 
+export function getCargoItems(): CargoItem[] {
+  return isEnglish() ? CARGO_ITEMS_EN : CARGO_ITEMS;
+}
+
 export function getCargoForLevel(nextLevelId: number): CargoItem | undefined {
-  return CARGO_ITEMS.find((c) => c.id === nextLevelId);
+  return getCargoItems().find((c) => c.id === nextLevelId);
 }
 
 export function getStoryForLevel(levelId: number): StoryChapter {
-  const base = STORY_CHAPTERS.find((s) => s.levelId === levelId) ?? STORY_CHAPTERS[0];
+  const list = isEnglish() ? STORY_CHAPTERS_EN : STORY_CHAPTERS;
+  const base = list.find((s) => s.levelId === levelId) ?? list[0];
   return {
     ...base,
     chapterTitle: formatPirateText(base.chapterTitle),
@@ -643,7 +657,8 @@ const LEVEL_STORY_BEATS: Record<number, StoryTemplate[]> = {
 };
 
 export function generateStoryPrompt(levelId: number, a: number, b: number, questionIdx: number): string {
-  const list = LEVEL_STORY_BEATS[levelId] ?? LEVEL_STORY_BEATS[1];
+  const beats = isEnglish() ? LEVEL_STORY_BEATS_EN : LEVEL_STORY_BEATS;
+  const list = beats[levelId] ?? beats[1];
   const tpl = list[questionIdx % list.length];
   return formatPirateText(a === 1 ? tpl.singular(b) : tpl.plural(a, b));
 }
@@ -696,7 +711,8 @@ const LOCK_STORY_INTROS: Record<number, { title: string; text: string }> = {
 };
 
 export function getLockStoryForLevel(levelId: number): { title: string; text: string } {
-  const base = LOCK_STORY_INTROS[levelId] ?? LOCK_STORY_INTROS[1];
+  const intros = isEnglish() ? LOCK_STORY_INTROS_EN : LOCK_STORY_INTROS;
+  const base = intros[levelId] ?? intros[1];
   return {
     title: formatPirateText(base.title),
     text: formatPirateText(base.text),
@@ -705,11 +721,9 @@ export function getLockStoryForLevel(levelId: number): { title: string; text: st
 
 export function generateLockStoryPrompt(levelId: number, a: number, b: number, questionIdx: number): string {
   const beat = generateStoryPrompt(levelId, a, b, questionIdx);
-  const prefixes = [
-    'Zahlenschloss-Code:',
-    'Riegel knacken!',
-    'Geheimzahl gefragt:',
-  ];
+  const prefixes = isEnglish()
+    ? ['Lock code:', 'Crack the bolt!', 'Secret number:']
+    : ['Zahlenschloss-Code:', 'Riegel knacken!', 'Geheimzahl gefragt:'];
   const prefix = prefixes[questionIdx % prefixes.length];
   return formatPirateText(`${prefix} ${beat}`);
 }
@@ -838,8 +852,13 @@ export const BONUS_STORIES: BonusStoryChapter[] = [
   },
 ];
 
+export function getBonusStories(): BonusStoryChapter[] {
+  return isEnglish() ? BONUS_STORIES_EN : BONUS_STORIES;
+}
+
 export function getBonusStoryForLevel(levelId: number): BonusStoryChapter {
-  const base = BONUS_STORIES.find((s) => s.levelId === levelId) ?? BONUS_STORIES[0];
+  const list = getBonusStories();
+  const base = list.find((s) => s.levelId === levelId) ?? list[0];
   return {
     ...base,
     bonusIslandName: formatPirateText(base.bonusIslandName),
@@ -919,7 +938,8 @@ const BONUS_QUESTION_BEATS: Record<number, StoryTemplate[]> = {
 };
 
 export function generateBonusStoryPrompt(levelId: number, a: number, b: number, questionIdx: number): string {
-  const list = BONUS_QUESTION_BEATS[levelId] ?? BONUS_QUESTION_BEATS[1];
+  const beats = isEnglish() ? BONUS_QUESTION_BEATS_EN : BONUS_QUESTION_BEATS;
+  const list = beats[levelId] ?? beats[1];
   const tpl = list[questionIdx % list.length];
   return formatPirateText(a === 1 ? tpl.singular(b) : tpl.plural(a, b));
 }
