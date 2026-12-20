@@ -1,4 +1,5 @@
 import { CertificateDefinition, CertificateTheme, getDedicationText } from './certificates';
+import { t } from './i18n';
 import { getPirateName } from './pirateName';
 import { SaveData } from './types';
 
@@ -340,13 +341,13 @@ function drawWaxSeal(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 11.5px "VarelaRound", sans-serif';
-  ctx.fillText('PIRATEN-SIEGEL', 0, -25);
+  ctx.fillText(t('PIRATEN-SIEGEL', 'PIRATE SEAL'), 0, -25);
 
   ctx.font = `400 ${sealText.length > 5 ? 19 : 25}px "LilitaOne", "VarelaRound", sans-serif`;
   ctx.fillText(sealText, 0, 2);
 
   ctx.font = 'bold 11px "VarelaRound", sans-serif';
-  ctx.fillText('★ GEPRÜFT ★', 0, 27);
+  ctx.fillText(t('★ GEPRÜFT ★', '★ VERIFIED ★'), 0, 27);
 
   ctx.restore();
 }
@@ -540,18 +541,32 @@ export async function renderCertificateToCanvas(
   ctx.strokeStyle = palette.bannerBorder;
   ctx.stroke();
 
+  const headerTag =
+    cert.theme === 'parchment'
+      ? t('SCHATZKARTEN-URKUNDE', 'TREASURE MAP CERTIFICATE')
+      : cert.theme === 'finale'
+        ? t('GOLDENE FINALE-URKUNDE', 'GOLDEN FINALE CERTIFICATE')
+        : t('PIRATEN-ABZEICHEN', 'PIRATE BADGE');
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '400 44px "LilitaOne", "VarelaRound", sans-serif';
   ctx.lineWidth = 6;
   ctx.strokeStyle = palette.bannerBorder;
-  ctx.strokeText(palette.headerTag, CERT_WIDTH / 2, bannerY + 40);
+  ctx.strokeText(headerTag, CERT_WIDTH / 2, bannerY + 40);
   ctx.fillStyle = palette.bannerText;
-  ctx.fillText(palette.headerTag, CERT_WIDTH / 2, bannerY + 40);
+  ctx.fillText(headerTag, CERT_WIDTH / 2, bannerY + 40);
 
   ctx.font = 'bold 17px "VarelaRound", sans-serif';
   ctx.fillStyle = '#fffbeb';
-  ctx.fillText('PIRATEN MALREIHE · DAS EINMALEINS-ABENTEUER', CERT_WIDTH / 2, bannerY + 74);
+  ctx.fillText(
+    t(
+      'PIRATEN MALREIHE · DAS EINMALEINS-ABENTEUER',
+      'PIRATE TIMES TABLES · THE MULTIPLICATION ADVENTURE'
+    ),
+    CERT_WIDTH / 2,
+    bannerY + 74
+  );
 
   // Left & Right Medallions (Josefine + Koko on left, Island/Badge sprite on right)
   drawMedallionImage(ctx, 214, 430, 108, josefineImg, '#fef3c7', '#78350f');
@@ -577,7 +592,11 @@ export async function renderCertificateToCanvas(
 
   ctx.font = 'bold 24px "VarelaRound", sans-serif';
   ctx.fillStyle = '#78350f';
-  ctx.fillText('Hiermit wird feierlich bestätigt, dass', cx, 232);
+  ctx.fillText(
+    t('Hiermit wird feierlich bestätigt, dass', 'This proudly certifies that'),
+    cx,
+    232
+  );
 
   // Pirate Name (prominent display font)
   ctx.font = '400 72px "LilitaOne", "VarelaRound", sans-serif';
@@ -654,7 +673,7 @@ export async function renderCertificateToCanvas(
   ctx.textAlign = 'left';
   ctx.font = 'bold 20px "VarelaRound", sans-serif';
   ctx.fillStyle = '#78350f';
-  ctx.fillText(`Verliehen am: ${status.earnedDate}`, 128, 816);
+  ctx.fillText(`${t('Verliehen am:', 'Awarded on:')} ${status.earnedDate}`, 128, 816);
 
   ctx.strokeStyle = '#92400e';
   ctx.lineWidth = 2.5;
@@ -665,10 +684,14 @@ export async function renderCertificateToCanvas(
 
   ctx.font = 'italic bold 20px "VarelaRound", sans-serif';
   ctx.fillStyle = '#451a03';
-  ctx.fillText('Papagei Koko & die Piraten-Crew', 128, 852);
+  ctx.fillText(t('Papagei Koko & die Piraten-Crew', 'Parrot Koko & the Pirate Crew'), 128, 852);
   ctx.font = 'bold 15px "VarelaRound", sans-serif';
   ctx.fillStyle = '#92400e';
-  ctx.fillText('Offizielle Schatzkarten-Bestätigung', 128, 890);
+  ctx.fillText(
+    t('Offizielle Schatzkarten-Bestätigung', 'Official Treasure Map Confirmation'),
+    128,
+    890
+  );
 
   // Wax Seal on bottom right
   drawWaxSeal(ctx, CERT_WIDTH - 220, 792, palette, status.sealText);

@@ -38,7 +38,75 @@
   });
 
   // src/main.ts
-  var import_phaser10 = __toESM(require_phaser(), 1);
+  var import_phaser11 = __toESM(require_phaser(), 1);
+
+  // src/i18n.ts
+  function detectBrowserLanguage() {
+    try {
+      if (typeof navigator !== "undefined") {
+        const candidates = [];
+        if (Array.isArray(navigator.languages)) {
+          for (const l of navigator.languages) {
+            if (typeof l === "string" && l.trim()) candidates.push(l.trim().toLowerCase());
+          }
+        }
+        if (typeof navigator.language === "string" && navigator.language.trim()) {
+          candidates.push(navigator.language.trim().toLowerCase());
+        }
+        if (candidates.length > 0) {
+          return candidates[0].startsWith("de") ? "de" : "en";
+        }
+      }
+    } catch {
+    }
+    return "de";
+  }
+  var currentLanguage = detectBrowserLanguage();
+  var listeners = /* @__PURE__ */ new Set();
+  function syncDocumentMeta(lang) {
+    try {
+      if (typeof document !== "undefined") {
+        document.documentElement.lang = lang;
+        document.title = lang === "en" ? "Pirate Times Tables \u2013 The Multiplication Adventure" : "Piraten Malreihe \u2013 Das Einmaleins-Abenteuer";
+      }
+    } catch {
+    }
+  }
+  syncDocumentMeta(currentLanguage);
+  function sanitizeLanguage(raw) {
+    if (raw === "de" || raw === "en") return raw;
+    return void 0;
+  }
+  function getLanguage() {
+    return currentLanguage;
+  }
+  function isEnglish() {
+    return currentLanguage === "en";
+  }
+  function t(de, en) {
+    return currentLanguage === "en" ? en : de;
+  }
+  function setLanguage(lang) {
+    const clean = lang === "en" ? "en" : "de";
+    const changed = currentLanguage !== clean;
+    currentLanguage = clean;
+    syncDocumentMeta(clean);
+    if (changed) {
+      for (const listener of listeners) {
+        try {
+          listener(clean);
+        } catch {
+        }
+      }
+    }
+    return currentLanguage;
+  }
+  function onLanguageChange(listener) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
 
   // src/levels.ts
   var MAX_LEVEL = 11;
@@ -55,6 +123,26 @@
     { id: 10, factor: null, title: "Schatz-Finale", subtitle: "Gemischte Aufgaben", islandName: "Goldschatz-Insel" },
     { id: 11, factor: null, title: "Gro\xDFes Finale", subtitle: "Alle Reihen (1er\u201310er)", islandName: "Kronenschatz-Insel" }
   ];
+  var LEVELS_EN = [
+    { id: 1, factor: 10, title: "10\xD7 Table", subtitle: "1 \xD7 10 to 10 \xD7 10", islandName: "Tenfold Bay" },
+    { id: 2, factor: 5, title: "5\xD7 Table", subtitle: "1 \xD7 5 to 10 \xD7 5", islandName: "Five-Star Reef" },
+    { id: 3, factor: 2, title: "2\xD7 Table", subtitle: "1 \xD7 2 to 10 \xD7 2", islandName: "Twin Lagoon" },
+    { id: 4, factor: 3, title: "3\xD7 Table", subtitle: "1 \xD7 3 to 10 \xD7 3", islandName: "Triple Isle" },
+    { id: 5, factor: 4, title: "4\xD7 Table", subtitle: "1 \xD7 4 to 10 \xD7 4", islandName: "Four-Wind Cape" },
+    { id: 6, factor: 6, title: "6\xD7 Table", subtitle: "1 \xD7 6 to 10 \xD7 6", islandName: "Six-Gem Atoll" },
+    { id: 7, factor: 7, title: "7\xD7 Table", subtitle: "1 \xD7 7 to 10 \xD7 7", islandName: "Seven-Palm Coast" },
+    { id: 8, factor: 8, title: "8\xD7 Table", subtitle: "1 \xD7 8 to 10 \xD7 8", islandName: "Eight-Bell Harbor" },
+    { id: 9, factor: 9, title: "9\xD7 Table", subtitle: "1 \xD7 9 to 10 \xD7 9", islandName: "Nine-Crag Rocks" },
+    { id: 10, factor: null, title: "Treasure Finale", subtitle: "Mixed Challenges", islandName: "Gold Treasure Isle" },
+    { id: 11, factor: null, title: "Grand Finale", subtitle: "All Tables (1\xD7\u201310\xD7)", islandName: "Crown Treasure Isle" }
+  ];
+  function getLevels() {
+    return isEnglish() ? LEVELS_EN : LEVELS;
+  }
+  function getLevelById(id) {
+    const list = getLevels();
+    return list.find((l) => l.id === id) ?? list[0];
+  }
   var PRAISE_MESSAGES = [
     "Super gemacht!",
     "Volltreffer!",
@@ -64,11 +152,31 @@
     "Stark gerechnet!",
     "Genau richtig!"
   ];
+  var PRAISE_MESSAGES_EN = [
+    "Awesome job!",
+    "Direct hit!",
+    "Spot on, Captain!",
+    "Brilliantly solved!",
+    "Fantastic!",
+    "Great math!",
+    "Exactly right!"
+  ];
+  function getPraiseMessages() {
+    return isEnglish() ? PRAISE_MESSAGES_EN : PRAISE_MESSAGES;
+  }
   var ENCOURAGE_MESSAGES = [
     "Knapp daneben! Noch +2 M\xFCnzen m\xF6glich!",
     "Fast! Versuch es noch mal (+2 M\xFCnzen)!",
     "Hoppla! Schau noch mal hin (+2 M\xFCnzen)!"
   ];
+  var ENCOURAGE_MESSAGES_EN = [
+    "So close! Still +2 coins possible!",
+    "Almost! Try again (+2 coins)!",
+    "Oops! Take another look (+2 coins)!"
+  ];
+  function getEncourageMessages() {
+    return isEnglish() ? ENCOURAGE_MESSAGES_EN : ENCOURAGE_MESSAGES;
+  }
   function getQuestionCoins(mode, mistakes) {
     if (mistakes >= 2) return 0;
     if (mistakes === 1) return 2;
@@ -248,8 +356,23 @@
       badgeColor: 12456508
     }
   ];
+  var BONUS_DIFFICULTIES_EN_LABELS = {
+    easy: { label: "Easy", badgeText: "Free" },
+    medium: { label: "Medium", badgeText: "2\xD7 Win" },
+    hard: { label: "Hard", badgeText: "3\xD7 Win" },
+    legend: { label: "Pirate Legend", badgeText: "4\xD7 Win" }
+  };
+  function localizeBonusDifficulty(cfg) {
+    if (!isEnglish()) return cfg;
+    const tr = BONUS_DIFFICULTIES_EN_LABELS[cfg.id];
+    return tr ? { ...cfg, label: tr.label, badgeText: tr.badgeText } : cfg;
+  }
+  function getBonusDifficulties() {
+    return isEnglish() ? BONUS_DIFFICULTIES.map(localizeBonusDifficulty) : BONUS_DIFFICULTIES;
+  }
   function getBonusDifficulty(id) {
-    return BONUS_DIFFICULTIES.find((d) => d.id === id) ?? BONUS_DIFFICULTIES[0];
+    const found = BONUS_DIFFICULTIES.find((d) => d.id === id) ?? BONUS_DIFFICULTIES[0];
+    return localizeBonusDifficulty(found);
   }
   function getBonusTimeLimit(level, difficultyId) {
     if (difficultyId) {
@@ -276,7 +399,7 @@
   function derivePirateNameFromNickname(nickname) {
     const cleaned = sanitizePirateName(nickname);
     const stripped = cleaned.replace(
-      /^(?:Kapitänin|Kapitän|Käpt[’']n|Piratin|Pirat|Seeräuberin|Seeräuber)\s+/i,
+      /^(?:Kapitänin|Kapitän|Käpt[’']n|Piratin|Pirat|Seeräuberin|Seeräuber|Captain|Capt\.?|Pirate|Buccaneer)\s+/i,
       ""
     ).trim();
     return stripped.length > 0 ? sanitizePirateName(stripped) : cleaned;
@@ -289,6 +412,9 @@
   }
   function getPiratePossessive(name) {
     const n = sanitizePirateName(name ?? activePirateName);
+    if (isEnglish()) {
+      return /s$/i.test(n) ? `${n}\u2019` : `${n}\u2019s`;
+    }
     return /[sßzx]$/i.test(n) ? `${n}\u2019` : `${n}s`;
   }
   function formatPirateText(text, name) {
@@ -297,10 +423,16 @@
       return text;
     }
     const poss = getPiratePossessive(n);
-    return text.replace(/JOSEFINES/g, poss.toUpperCase()).replace(/JOSEFINE/g, n.toUpperCase()).replace(/Josefines/g, poss).replace(/Josefine/g, n);
+    return text.replace(/JOSEFINE[’']S/g, poss.toUpperCase()).replace(/JOSEFINES/g, poss.toUpperCase()).replace(/JOSEFINE/g, n.toUpperCase()).replace(/Josefine[’']s/g, poss).replace(/Josefines/g, poss).replace(/Josefine/g, n);
   }
 
   // src/messageBottle.ts
+  function getOperationSymbol(operation, lang = getLanguage()) {
+    if (operation === "divide") {
+      return lang === "en" ? "\xF7" : ":";
+    }
+    return "\xD7";
+  }
   var RIDDLE_INTROS = [
     {
       title: "Geheimes Zahlen-R\xE4tsel!",
@@ -317,6 +449,60 @@
     {
       title: "R\xE4tsel der Meeres-Schildkr\xF6te!",
       text: "Eine alte Glasflasche treibt vorbei! Auf dem gerollten Papier wartet eine knifflige Piraten-Frage auf Josefine und Koko:"
+    }
+  ];
+  var RIDDLE_INTROS_EN = [
+    {
+      title: "Secret Number Riddle!",
+      text: "Koko fishes a sparkling message in a bottle from the waves! Inside is a little pirate riddle for Josefine:"
+    },
+    {
+      title: "Captain Goldbeard\u2019s Note!",
+      text: "Josefine carefully pulls out the cork. Inside is a gleaming math puzzle with a golden reward:"
+    },
+    {
+      title: "Bottle Mail from the Reef!",
+      text: "\u201CSquawk! A treasure message!\u201D Koko cries excitedly. Solve the secret times-table riddle for extra gold coins:"
+    },
+    {
+      title: "The Sea Turtle\u2019s Riddle!",
+      text: "An old glass bottle drifts past! Rolled up inside is a tricky pirate question waiting for Josefine and Koko:"
+    }
+  ];
+  var DIVISION_RIDDLE_INTROS = [
+    {
+      title: "Piraten-Teilungs-R\xE4tsel!",
+      text: "Koko fischt eine glitzernde Flaschenpost aus den Wellen! Auf dem Pergament steht eine faire Schatz-Teilungs-Aufgabe f\xFCr Josefine:"
+    },
+    {
+      title: "K\xE4pt\u2019n Goldbarts Zettel!",
+      text: "Josefine zieht vorsichtig den Korken heraus. Darin steckt eine knifflige Geteilt-Aufgabe mit Gold-Belohnung:"
+    },
+    {
+      title: "Flaschenpost vom Riff!",
+      text: "\u201EKr\xE4chz! Eine Schatz-Nachricht!\u201C, ruft Koko aufgeregt. L\xF6se das geheime Teilungs-R\xE4tsel f\xFCr extra Goldm\xFCnzen:"
+    },
+    {
+      title: "R\xE4tsel der Meeres-Schildkr\xF6te!",
+      text: "Eine alte Glasflasche treibt vorbei! Auf dem gerollten Papier wartet eine spannende Teilungs-Frage auf Josefine und Koko:"
+    }
+  ];
+  var DIVISION_RIDDLE_INTROS_EN = [
+    {
+      title: "Pirate Division Riddle!",
+      text: "Koko fishes a sparkling message in a bottle from the waves! Inside is a fair treasure-sharing riddle for Josefine:"
+    },
+    {
+      title: "Captain Goldbeard\u2019s Note!",
+      text: "Josefine carefully pulls out the cork. Inside is a tricky division puzzle with a golden reward:"
+    },
+    {
+      title: "Bottle Mail from the Reef!",
+      text: "\u201CSquawk! A treasure message!\u201D Koko cries excitedly. Solve the secret division riddle for extra gold coins:"
+    },
+    {
+      title: "The Sea Turtle\u2019s Riddle!",
+      text: "An old glass bottle drifts past! Rolled up inside is an exciting sharing question waiting for Josefine and Koko:"
     }
   ];
   var TREASURE_FINDS = [
@@ -343,6 +529,32 @@
     {
       title: "Flaschenpost vom Leuchtturm!",
       text: "Der freundliche Leuchtturmw\xE4rter schickt Josefine und Koko einen fr\xF6hlichen Gru\xDF \xFCber die Wellen: \u201EF\xFCr eure mutige Reise gibt es heute extra R\xFCckenwind und eine Handvoll Goldm\xFCnzen!\u201C"
+    }
+  ];
+  var TREASURE_FINDS_EN = [
+    {
+      title: "Sunken Coin Pouch!",
+      text: "A little velvet pouch was tied to the bottle\u2019s red string! Koko deftly tugs it open and shiny gold coins roll across the deck \u2014 what a lucky find for Josefine!"
+    },
+    {
+      title: "Note from an Old Captain!",
+      text: "\u201CAhoy, brave crew!\u201D the parchment reads. \u201CWhoever finds this bottle may keep my secret supply treasure!\u201D Underneath gleam real pirate gold coins for Josefine and Koko!"
+    },
+    {
+      title: "Koko\u2019s Eagle Eyes!",
+      text: "Koko flutters around in excitement: \u201CSquawk! Gold! Gold!\u201D Hidden doubloons sparkled at the bottom of the bottle in the sunlight. Josefine tucks the shiny find safely into the chest!"
+    },
+    {
+      title: "A Thank-You from the Deep!",
+      text: "The little sea turtle from Tenfold Bay sent Josefine a mysterious message in a bottle! Nestled among colorful shells are glittering gold coins as a thank-you."
+    },
+    {
+      title: "Shimmering Star Bottle!",
+      text: "As Josefine pops the cork, the scent of ocean air and adventure drifts out. A tiny treasure map sparkles on the note \u2014 and tucked right inside the neck is a stack of gold coins!"
+    },
+    {
+      title: "Bottle Mail from the Lighthouse!",
+      text: "The friendly lighthouse keeper sends Josefine and Koko a cheerful greeting across the waves: \u201CFor your brave voyage, here is a fair tailwind and a handful of gold coins!\u201D"
     }
   ];
   var INITIAL_SPAWN_DELAY_MIN_MS = 45e3;
@@ -405,6 +617,34 @@
     }
     return shuffle2([answer, ...Array.from(candidates).slice(0, 3)]);
   }
+  function buildDivisionChoices(answer, divisor) {
+    const candidates = /* @__PURE__ */ new Set();
+    const nearOffsets = [
+      answer - 1,
+      answer + 1,
+      answer - 2,
+      answer + 2,
+      answer + 3,
+      answer - 3,
+      divisor,
+      answer + 4,
+      answer - 4
+    ];
+    for (const val of shuffle2(nearOffsets)) {
+      if (val >= 1 && val !== answer && Number.isInteger(val)) {
+        candidates.add(val);
+      }
+      if (candidates.size >= 3) break;
+    }
+    let fallback = 1;
+    while (candidates.size < 3) {
+      if (fallback !== answer) {
+        candidates.add(fallback);
+      }
+      fallback += 1;
+    }
+    return shuffle2([answer, ...Array.from(candidates).slice(0, 3)]);
+  }
   function getUnlockedFactors(unlockedLevel) {
     const maxUnlocked = Math.max(1, Math.floor(unlockedLevel));
     if (maxUnlocked >= 10) {
@@ -457,7 +697,8 @@
   function getBottlesCollectedCount() {
     return collectedCount;
   }
-  function createBottleEncounter(unlockedLevel, forcedKind) {
+  var DIVISION_RIDDLE_CHANCE = 0.45;
+  function createBottleEncounter(unlockedLevel, forcedKind, forcedOperation) {
     let kind;
     if (forcedKind) {
       kind = forcedKind;
@@ -475,18 +716,38 @@
       sameKindStreak = 1;
     }
     if (kind === "riddle") {
+      const operation = forcedOperation ?? (Math.random() < DIVISION_RIDDLE_CHANCE ? "divide" : "multiply");
       const factors = getUnlockedFactors(unlockedLevel);
-      const b = factors[Math.floor(Math.random() * factors.length)];
-      const a = 2 + Math.floor(Math.random() * 9);
-      const answer = a * b;
-      const choices = buildBottleChoices(a, b, answer);
-      const introIdx = pickNonRepeatingIndex(RIDDLE_INTROS.length, lastRiddleIntroIdx);
+      const factor = factors[Math.floor(Math.random() * factors.length)];
+      let a;
+      let b;
+      let answer;
+      let choices;
+      let intros;
+      if (operation === "divide") {
+        const multiplier = 1 + Math.floor(Math.random() * 10);
+        const product = factor * multiplier;
+        const divideByFactor = Math.random() < 0.55;
+        a = product;
+        b = divideByFactor ? factor : multiplier;
+        answer = divideByFactor ? multiplier : factor;
+        choices = buildDivisionChoices(answer, b);
+        intros = isEnglish() ? DIVISION_RIDDLE_INTROS_EN : DIVISION_RIDDLE_INTROS;
+      } else {
+        a = 2 + Math.floor(Math.random() * 9);
+        b = factor;
+        answer = a * b;
+        choices = buildBottleChoices(a, b, answer);
+        intros = isEnglish() ? RIDDLE_INTROS_EN : RIDDLE_INTROS;
+      }
+      const introIdx = pickNonRepeatingIndex(intros.length, lastRiddleIntroIdx);
       lastRiddleIntroIdx = introIdx;
-      const intro = RIDDLE_INTROS[introIdx];
+      const intro = intros[introIdx];
       const rewardOptions2 = [15, 20, 25];
       const rewardCoins2 = rewardOptions2[Math.floor(Math.random() * rewardOptions2.length)];
       return {
         kind: "riddle",
+        operation,
         title: intro.title,
         introText: formatPirateText(intro.text),
         a,
@@ -497,9 +758,10 @@
         consolationCoins: 5
       };
     }
-    const treasureIdx = pickNonRepeatingIndex(TREASURE_FINDS.length, lastTreasureIdx);
+    const finds = isEnglish() ? TREASURE_FINDS_EN : TREASURE_FINDS;
+    const treasureIdx = pickNonRepeatingIndex(finds.length, lastTreasureIdx);
     lastTreasureIdx = treasureIdx;
-    const find = TREASURE_FINDS[treasureIdx];
+    const find = finds[treasureIdx];
     const rewardOptions = [10, 12, 15, 18, 20];
     const rewardCoins = rewardOptions[Math.floor(Math.random() * rewardOptions.length)];
     return {
@@ -509,6 +771,820 @@
       rewardCoins
     };
   }
+
+  // src/storyEn.ts
+  var CARGO_ITEMS_EN = [
+    {
+      id: 2,
+      name: "Supply Crate",
+      description: "Crisp apples and fresh bread for the stormy voyage to Five-Star Reef",
+      price: 45,
+      iconFrame: 0
+    },
+    {
+      id: 3,
+      name: "Wooden Oars",
+      description: "Sturdy oars for the calm mangrove channels of Twin Lagoon",
+      price: 65,
+      iconFrame: 1
+    },
+    {
+      id: 4,
+      name: "Turbo Sailcloth",
+      description: "Bright striped turbo sail for speedy winds to Triple Isle",
+      price: 80,
+      iconFrame: 2
+    },
+    {
+      id: 5,
+      name: "Gold Compass",
+      description: "Glowing compass for the foggy race around Four-Wind Cape",
+      price: 95,
+      iconFrame: 4
+    },
+    {
+      id: 6,
+      name: "Planks & Hammer",
+      description: "Strong ship planks for the reef passage to Six-Gem Atoll",
+      price: 110,
+      iconFrame: 5
+    },
+    {
+      id: 7,
+      name: "Old Sea Chart",
+      description: "Secret treasure chart to the hidden jungle temple on Seven-Palm Coast",
+      price: 125,
+      iconFrame: 6
+    },
+    {
+      id: 8,
+      name: "Brass Spyglass",
+      description: "Crow\u2019s nest lookout and spyglass for the steep cliffs before Eight-Bell Harbor",
+      price: 140,
+      iconFrame: 8
+    },
+    {
+      id: 9,
+      name: "Storm Lantern",
+      description: "Shines golden through thunderstorms and dark caves at Nine-Crag Rocks",
+      price: 160,
+      iconFrame: 9
+    },
+    {
+      id: 10,
+      name: "Iron Anchor",
+      description: "Heavy iron anchor with golden bow trim for the grand Gold Treasure Isle",
+      price: 180,
+      iconFrame: 10
+    }
+  ];
+  var STORY_CHAPTERS_EN = [
+    {
+      levelId: 1,
+      chapterTitle: "Chapter 1: The Mysterious Bottle Mail",
+      introText: "On the beach of Tenfold Bay, something glitters in the sand: an old message in a bottle with secret treasure writing! Suddenly the seagrass rustles \u2014 a little sea turtle is tangled in a net. Josefine and Parrot Koko rescue her together and follow her trail through the rising tide!",
+      outroText: "Hooray! The little sea turtle swims happily away and shows Josefine the sparkling reef gate. But the next voyage will be long, and hungry pirates urgently need a full Supply Crate on deck!"
+    },
+    {
+      levelId: 2,
+      chapterTitle: "Chapter 2: Tropical Storm and Oscar the Octopus",
+      introText: "No sooner does the ship set sail than dark clouds gather over Five-Star Reef! Tall waves rock the deck, and suddenly eight huge tentacles grab the rudder \u2014 luckily, it\u2019s friendly giant octopus Oscar! He wants to help Josefine rescue sunken treasure chests before the storm hits.",
+      outroText: "What a ride through the waves! Oscar waves goodbye with all eight arms. Outside calm Twin Lagoon, however, the wind falls completely asleep \u2014 without sturdy Wooden Oars the ship can\u2019t move forward!"
+    },
+    {
+      levelId: 3,
+      chapterTitle: "Chapter 3: The Cheeky Compass Thief",
+      introText: "Quietly the ship glides into turquoise Twin Lagoon. When Josefine looks away for a moment, cheeky little monkey Bongo zips out of the palms, grabs her compass, and climbs onto a rope bridge laughing! Now a wild chase begins across wobbly bridges and through secret shell caves.",
+      outroText: "Got it! For a few tasty bananas, Bongo hands back the compass and points to a distant flash of light on the horizon. For the wide sea to Triple Isle, Josefine now needs a big new Turbo Sailcloth!"
+    },
+    {
+      levelId: 4,
+      chapterTitle: "Chapter 4: The Riddle of the Dark Lighthouse",
+      introText: "At sunset the ship reaches Triple Isle, but high above, the old lighthouse is suddenly pitch-dark! A swarm of glowing jellyfish dances around the bow while swirling whirlpools bubble nearby. Josefine must climb the steep spiral stairs and relight the beacon in 3\xD7 rhythm!",
+      outroText: "Whoosh! A golden beam of light sweeps across the sea and calms the whirlpools! Yet the next adventure is already waiting at Four-Wind Cape: in thick sea fog, a rival challenges Josefine to a race \u2014 she needs a Gold Compass!"
+    },
+    {
+      levelId: 5,
+      chapterTitle: "Chapter 5: Race Against Captain Scuttlebeard",
+      introText: "Out of the wall of fog at Four-Wind Cape, Captain Scuttlebeard\u2019s ship suddenly appears! \u201CFirst to reach the bay gets the golden clue!\u201D he calls cheekily and hoists every sail. With her glowing Gold Compass, Josefine steers through narrow rock channels and roaring waves!",
+      outroText: "With flags flying, Josefine zooms across the finish line first! Captain Scuttlebeard stares with his mouth wide open. A cheeky wave scratched the hull, though \u2014 with Planks & Hammer, Josefine makes the ship strong again for Six-Gem Atoll!"
+    },
+    {
+      levelId: 6,
+      chapterTitle: "Chapter 6: The Glowing Crystal Cave",
+      introText: "Freshly repaired, Josefine sails into Six-Gem Atoll \u2014 and discovers a hidden, blue-sparkling crystal cave behind a waterfall! Funny treasure crabs click their claws and block the glittering stone bridges. Only those who solve their tricky 6\xD7 riddles may reach the secret cave exit!",
+      outroText: "The crystals chime like magic bells, and the crabs bow in awe! In the cave\u2019s glow, Josefine finds a clue to an ancient jungle temple \u2014 for that she definitely needs the Old Sea Chart!"
+    },
+    {
+      levelId: 7,
+      chapterTitle: "Chapter 7: The Jungle Temple of Seven-Palm Coast",
+      introText: "The Old Sea Chart leads through dense palm forests to Seven-Palm Coast, where an overgrown stone temple awaits! Koko flutters excitedly ahead with his colorful parrot friends while secret stone wheels grind. With every riddle solved, a huge stone gate slides a little wider!",
+      outroText: "Rumble! The temple gate swings open and reveals the safe course to Eight-Bell Harbor! Ahead, however, razor-sharp cliffs jut from the water \u2014 for the lookout, Josefine now needs a good Brass Spyglass!"
+    },
+    {
+      levelId: 8,
+      chapterTitle: "Chapter 8: Rescue in the Harbor Bay",
+      introText: "Already from the crow\u2019s nest, Josefine spots commotion outside Eight-Bell Harbor: a little dolphin is tangled in old fishing nets out by the cliffs! Together with the harbor sailors, Josefine rigs ropes, counts knots, and rows out in the rescue boat.",
+      outroText: "The little dolphin leaps joyfully into the air and splashes Josefine! As a thank-you, he shows her the secret passage to dark Nine-Crag Rocks. Because barely any sunlight reaches there even at noon, the ship needs a bright Storm Lantern!"
+    },
+    {
+      levelId: 9,
+      chapterTitle: "Chapter 9: Thunder and Runes at Nine-Crag Rocks",
+      introText: "Lightning flashes over black Nine-Crag Rocks while thunder rumbles! In the warm glow of the Storm Lantern, mysterious golden runes light up along the steep rock walls. Every 9\xD7 puzzle solved lights a new torch and opens the final sea gate!",
+      outroText: "With a mighty rumble, the rocks part \u2014 before Josefine gleams the legendary Gold Treasure Isle in the sunlight! For the final landing in the strong current, only a heavy Iron Anchor is missing!"
+    },
+    {
+      levelId: 10,
+      chapterTitle: "Chapter 10: The Secret of Gold Treasure Isle",
+      introText: "The Iron Anchor rattles into the crystal-clear water! Josefine and Koko hike along a jungle path right into the heart of Gold Treasure Isle. There, a giant clicking stone lock guards the legendary Rainbow Treasure Chest \u2014 now it\u2019s time to master all the times tables!",
+      outroText: "CLICK \u2013 WHOOSH \u2013 HOORAY! The giant treasure chest springs open and showers Josefine and Koko with sparkling gold coins! At the very bottom lies a golden star chart \u2014 it leads to the legendary Crown Treasure in the Grand Finale!"
+    },
+    {
+      levelId: 11,
+      chapterTitle: "Chapter 11: The Grand Finale \u2013 The Crown Treasure",
+      introText: "The golden star chart guides Josefine and Koko out to the fabled Crown Treasure Isle! There awaits the legendary Golden Pirate Treasure \u2014 the radiant Crown of the Seven Seas. Every times table from 1\xD7 to 10\xD7 now unites for the ultimate pirate test!",
+      outroText: "FANFARE \u2013 GLITTER RAIN \u2013 TRIUMPH! The golden vault opens and the legendary Pirate Crown of the Seven Seas rises in the starlight! All your friends \u2014 the turtle, Oscar, Bongo, Finni, and the harbor sailors \u2014 cheer for Josefine and Koko: you are the undefeated Times Tables Legends!"
+    }
+  ];
+  var LEVEL_STORY_BEATS_EN = {
+    1: [
+      {
+        singular: (b) => `On the beach, Josefine finds 1 bottle with ${b} secret symbols.`,
+        plural: (a, b) => `On the beach, Josefine discovers ${a} secret bottles with ${b} treasure symbols each.`
+      },
+      {
+        singular: (b) => `1 little turtle is trapped under ${b} thick strands of seaweed!`,
+        plural: (a, b) => `${a} seaweed nets hold the turtle with ${b} knots each!`
+      },
+      {
+        singular: (b) => `Josefine unties 1 rope with ${b} shell knots to set her free.`,
+        plural: (a, b) => `Josefine unties ${a} ropes with ${b} knots each \u2014 almost free!`
+      },
+      {
+        singular: (b) => `The turtle swims ahead and shows 1 trail of ${b} golden shells.`,
+        plural: (a, b) => `The turtle reveals ${a} glowing trails of ${b} golden shells each.`
+      },
+      {
+        singular: (b) => `The tide rises fast! 1 wave carries ${b} sparkling starfish aboard.`,
+        plural: (a, b) => `The tide rises! ${a} tall waves wash ${b} starfish each onto deck.`
+      },
+      {
+        singular: (b) => `Koko flutters to the lookout and counts 1 flock of ${b} seagulls.`,
+        plural: (a, b) => `Over the cliffs, Koko counts ${a} flocks of ${b} seagulls each.`
+      },
+      {
+        singular: (b) => `Inside 1 hidden rock crevice glitter ${b} old pirate coins.`,
+        plural: (a, b) => `Inside ${a} rock crevices glitter ${b} real pirate coins each!`
+      },
+      {
+        singular: (b) => `1 wooden bridge over the bay needs ${b} new planks to cross.`,
+        plural: (a, b) => `${a} wooden piers in the bay have ${b} sturdy planks each.`
+      },
+      {
+        singular: (b) => `Before the reef gate glows 1 stone with ${b} golden runes.`,
+        plural: (a, b) => `Before the reef gate glow ${a} stones with ${b} golden runes each!`
+      },
+      {
+        singular: (b) => `Final step! 1 treasure chest pops open with ${b} gold coins.`,
+        plural: (a, b) => `Bay finale! ${a} chests spring open \u2014 with ${b} gold coins each!`
+      }
+    ],
+    2: [
+      {
+        singular: (b) => `Dark clouds roll in! 1 gust blows ${b} leaves across the deck.`,
+        plural: (a, b) => `The tropical storm rages! ${a} strong gusts whip up ${b} waves each.`
+      },
+      {
+        singular: (b) => `Suddenly 1 giant tentacle with ${b} suction cups rises from the sea!`,
+        plural: (a, b) => `Oscar the Octopus lifts ${a} tentacles with ${b} suction cups each!`
+      },
+      {
+        singular: (b) => `\u201CAhoy!\u201D calls Oscar, hoisting 1 sunken chest with ${b} rubies.`,
+        plural: (a, b) => `Oscar helps salvage ${a} sunken chests with ${b} rubies each!`
+      },
+      {
+        singular: (b) => `A giant wave approaches! 1 lifebuoy has ${b} strong ropes.`,
+        plural: (a, b) => `${a} barrels roll on deck \u2014 Josefine ties them with ${b} ropes each!`
+      },
+      {
+        singular: (b) => `Among the corals glows 1 tunnel with ${b} pearl lamps.`,
+        plural: (a, b) => `Through ${a} coral arches shimmer ${b} colorful starfish each.`
+      },
+      {
+        singular: (b) => `Oscar happily juggles 1 net with ${b} silver fish.`,
+        plural: (a, b) => `With ${a} arms at once, Oscar catches ${b} speedy fish each!`
+      },
+      {
+        singular: (b) => `The storm tugs at 1 sail tied with ${b} knots.`,
+        plural: (a, b) => `Josefine and Koko pull ${a} sail ropes with ${b} knots each tight!`
+      },
+      {
+        singular: (b) => `Underwater, 1 giant clam reveals ${b} shimmering pearls.`,
+        plural: (a, b) => `On the seabed, ${a} giant clams reveal ${b} white pearls each.`
+      },
+      {
+        singular: (b) => `The sun breaks through! 1 rainbow shines with ${b} golden drops.`,
+        plural: (a, b) => `The storm clears! ${a} sunbeams wake up ${b} colorful fish each.`
+      },
+      {
+        singular: (b) => `As a farewell gift, Oscar hands over 1 pouch of ${b} lucky coins!`,
+        plural: (a, b) => `Oscar waves goodbye and offers ${a} treasure pouches with ${b} coins each!`
+      }
+    ],
+    3: [
+      {
+        singular: (b) => `In the lagoon, monkey Bongo swipes 1 pouch with ${b} glass marbles!`,
+        plural: (a, b) => `Splash! Bongo grabs the compass and leaps across ${a} stones with ${b} shells each.`
+      },
+      {
+        singular: (b) => `Koko gives chase! 1 palm tree holds ${b} ripe coconuts.`,
+        plural: (a, b) => `Bongo swings through ${a} tall palm trees with ${b} coconuts each!`
+      },
+      {
+        singular: (b) => `A wobbly bridge by the waterfall has ${b} creaky steps.`,
+        plural: (a, b) => `Josefine sprints across ${a} bridge sections with ${b} wooden steps each!`
+      },
+      {
+        singular: (b) => `Bongo giggles on 1 branch with ${b} yellow bananas.`,
+        plural: (a, b) => `Josefine tempts Bongo with ${a} banana bunches of ${b} sweet bananas each!`
+      },
+      {
+        singular: (b) => `Outside a shell cave lies 1 carpet of ${b} mother-of-pearl stones.`,
+        plural: (a, b) => `Inside the cave sparkle ${a} shell chains with ${b} white pearls each.`
+      },
+      {
+        singular: (b) => `Bongo hides the compass behind 1 stone with ${b} markings.`,
+        plural: (a, b) => `Behind ${a} secret stones with ${b} markings each, the compass ticks!`
+      },
+      {
+        singular: (b) => `1 cheeky crab gently pinches Bongo on ${b} toes \u2014 he almost lets go!`,
+        plural: (a, b) => `${a} little crabs dance around Bongo and snap their claws ${b} times each!`
+      },
+      {
+        singular: (b) => `Bongo holds out his hand to trade for 1 basket of ${b} mangoes.`,
+        plural: (a, b) => `For the compass, Bongo wants ${a} little baskets with ${b} bananas each!`
+      },
+      {
+        singular: (b) => `At last! Bongo hands back the compass with ${b} proud flips!`,
+        plural: (a, b) => `Got it! Bongo does ${a} sets of ${b} somersaults for joy!`
+      },
+      {
+        singular: (b) => `The compass points to 1 treasure chest with ${b} silver pieces.`,
+        plural: (a, b) => `At the lagoon exit gleam ${a} treasure boxes with ${b} coins each!`
+      }
+    ],
+    4: [
+      {
+        singular: (b) => `The sun sinks! 1 glowing jellyfish drifts past with ${b} light spots.`,
+        plural: (a, b) => `In the evening sea dance ${a} glowing jellyfish with ${b} light spots each!`
+      },
+      {
+        singular: (b) => `The lighthouse is dark! 1 big door has ${b} rusty bolts.`,
+        plural: (a, b) => `At the tower\u2019s base, Josefine unlocks ${a} heavy locks with ${b} bolts each.`
+      },
+      {
+        singular: (b) => `The spiral stairs climb up \u2014 1 floor has ${b} tall steps.`,
+        plural: (a, b) => `Up we go! Josefine climbs ${a} floors with ${b} steps each!`
+      },
+      {
+        singular: (b) => `Outside swirls 1 sea whirlpool with ${b} foamy waves.`,
+        plural: (a, b) => `Below spin ${a} swirling whirlpools with ${b} foaming rings each!`
+      },
+      {
+        singular: (b) => `Up in the tower, Koko finds 1 mirror with ${b} golden frames.`,
+        plural: (a, b) => `In the lamp room, Josefine polishes ${a} big mirrors with ${b} cloths each.`
+      },
+      {
+        singular: (b) => `To light the beacon, the lamp needs 1 jug of ${b} drops of sun oil.`,
+        plural: (a, b) => `Josefine pours ${a} golden oil jugs with ${b} glowing drops each!`
+      },
+      {
+        singular: (b) => `1 flint strikes ${b} bright sparks \u2014 the wick is almost lit!`,
+        plural: (a, b) => `Click, click! ${a} flints strike ${b} glowing sparks each!`
+      },
+      {
+        singular: (b) => `The light flickers on! 1 signal sends ${b} wide beams.`,
+        plural: (a, b) => `The tower awakens! ${a} mirror panels flash ${b} bright beams each!`
+      },
+      {
+        singular: (b) => `The whirlpools calm down! 1 rescued boat waves ${b} times.`,
+        plural: (a, b) => `Safe course! ${a} fishing boats salute Josefine with ${b} flags each.`
+      },
+      {
+        singular: (b) => `In the tower\u2019s secret drawer waits 1 pouch of ${b} gold coins!`,
+        plural: (a, b) => `In thanks, the keeper opens ${a} boxes with ${b} gold coins each!`
+      }
+    ],
+    5: [
+      {
+        singular: (b) => `\u201CFull speed ahead!\u201D calls Captain Scuttlebeard with ${b} waving flags.`,
+        plural: (a, b) => `The race is on! On ${a} masts, Josefine hoists ${b} turbo sails each!`
+      },
+      {
+        singular: (b) => `Thick fog! The Gold Compass blinks ${b} times to starboard.`,
+        plural: (a, b) => `Through the mist, ${a} compass needles shine with ${b} sparks each.`
+      },
+      {
+        singular: (b) => `Scuttlebeard is ahead! 1 rowing command gives ${b} mighty strokes.`,
+        plural: (a, b) => `Catch up! ${a} rowers pull ${b} powerful strokes each together!`
+      },
+      {
+        singular: (b) => `A narrow rock channel! 1 side has ${b} sharp cliffs.`,
+        plural: (a, b) => `Josefine steers deftly past ${a} rock towers with ${b} crags each!`
+      },
+      {
+        singular: (b) => `Koko spots 1 shortcut marked by ${b} floating buoys.`,
+        plural: (a, b) => `Secret shortcut! ${a} bright buoys mark ${b} meters of lead each.`
+      },
+      {
+        singular: (b) => `Scuttlebeard tosses 1 net with ${b} splashy water balloons \u2014 dodge!`,
+        plural: (a, b) => `Evasive turn! ${a} water spouts shoot ${b} meters high each!`
+      },
+      {
+        singular: (b) => `Tailwind! 1 gust pushes the ship ${b} ship-lengths ahead.`,
+        plural: (a, b) => `Neck and neck! ${a} strong gusts push Josefine ${b} lengths forward each!`
+      },
+      {
+        singular: (b) => `Just 1 bend left to Four-Wind Cape with ${b} finish buoys!`,
+        plural: (a, b) => `Along the finish line wait ${a} cheering boats with ${b} sailors each!`
+      },
+      {
+        singular: (b) => `Final sprint! Josefine pulls 1 last rope tight in ${b} tugs.`,
+        plural: (a, b) => `Give it all! ${a} sails catch the wind at ${b} knots of speed each!`
+      },
+      {
+        singular: (b) => `FIRST PLACE! 1 winner\u2019s trophy sparkles with ${b} big gems.`,
+        plural: (a, b) => `Victory! Scuttlebeard pays ${a} race bets with ${b} gold coins each!`
+      }
+    ],
+    6: [
+      {
+        singular: (b) => `Behind the waterfall glows 1 crystal cave with ${b} blue gems.`,
+        plural: (a, b) => `Inside the secret cave sparkle ${a} crystal pillars with ${b} blue gems each!`
+      },
+      {
+        singular: (b) => `Snip-snap! 1 giant beach crab carries ${b} glittering shells.`,
+        plural: (a, b) => `${a} funny crab guards march up carrying ${b} little gemstones each.`
+      },
+      {
+        singular: (b) => `To lower the first stone bridge, 1 crystal glows for ${b} seconds.`,
+        plural: (a, b) => `Josefine taps ${a} magic crystals \u2014 each chimes with ${b} notes!`
+      },
+      {
+        singular: (b) => `Under the bridge flows 1 underground stream with ${b} goldfish.`,
+        plural: (a, b) => `In the clear cave lake swim ${a} schools of ${b} glow-fish each.`
+      },
+      {
+        singular: (b) => `A crab holds up 1 riddle tablet with ${b} carved dots!`,
+        plural: (a, b) => `The crabs show ${a} stone tablets with ${b} glowing dots each.`
+      },
+      {
+        singular: (b) => `Suddenly 1 stone sphere rolls ${b} paces down the tunnel \u2014 act fast!`,
+        plural: (a, b) => `In the echo hall, ${a} steps leave ${b} glowing footprints each.`
+      },
+      {
+        singular: (b) => `In 1 rocky nook, Koko finds ${b} rare moonstones.`,
+        plural: (a, b) => `Koko flutters to ${a} nooks and finds ${b} sparkling moonstones each!`
+      },
+      {
+        singular: (b) => `The Crab Queen wears 1 crown with ${b} shimmering pearls.`,
+        plural: (a, b) => `The Crab Queen checks ${a} golden locks with ${b} pearls each.`
+      },
+      {
+        singular: (b) => `The exit gate creaks! 1 lever needs ${b} strong turns.`,
+        plural: (a, b) => `Almost out! ${a} stone pillars lower by ${b} centimeters each.`
+      },
+      {
+        singular: (b) => `Free! The crabs present 1 chest filled with ${b} diamonds.`,
+        plural: (a, b) => `The crabs cheer and gift ${a} bowls with ${b} gemstones each!`
+      }
+    ],
+    7: [
+      {
+        singular: (b) => `On Seven-Palm Coast, Josefine and Koko land by 1 palm with ${b} parrots.`,
+        plural: (a, b) => `Koko\u2019s family welcomes you! ${a} parrots show off ${b} bright feathers each!`
+      },
+      {
+        singular: (b) => `Deeper in the jungle hangs 1 vine with ${b} giant leaves.`,
+        plural: (a, b) => `Along the trail you pass ${a} jungle arches with ${b} blooming orchids each.`
+      },
+      {
+        singular: (b) => `There\u2019s the temple! 1 carved parrot head has ${b} gem eyes.`,
+        plural: (a, b) => `Before the temple stand ${a} statues with ${b} colorful gem eyes each.`
+      },
+      {
+        singular: (b) => `Inside, Josefine turns 1 heavy stone wheel with ${b} teeth.`,
+        plural: (a, b) => `Along the wall spin ${a} giant stone wheels with ${b} teeth each!`
+      },
+      {
+        singular: (b) => `Koko calls his friends: 1 bird taps ${b} secret keys in rhythm!`,
+        plural: (a, b) => `${a} bright parrots peck ${b} golden stone keys each in rhythm!`
+      },
+      {
+        singular: (b) => `Floor tiles sink! 1 safe tile bears ${b} sun symbols.`,
+        plural: (a, b) => `Watch out! Only ${a} stone tiles with ${b} suns each lead safely across!`
+      },
+      {
+        singular: (b) => `A secret wall slides aside \u2014 behind it burn ${b} torches.`,
+        plural: (a, b) => `In the golden hall, ${a} wall sconces ignite with ${b} flames each!`
+      },
+      {
+        singular: (b) => `On 1 altar rests an ancient diary with ${b} riddle pages.`,
+        plural: (a, b) => `The parrots bring ${a} scrolls with ${b} coded symbols each.`
+      },
+      {
+        singular: (b) => `The main gate rattles! 1 golden chain has ${b} thick links.`,
+        plural: (a, b) => `Almost open! ${a} heavy stone chains lift the gate ${b} handbreadths each!`
+      },
+      {
+        singular: (b) => `Sunlight streams in! 1 temple hoard holds ${b} gold coins.`,
+        plural: (a, b) => `The temple opens its secret vault: ${a} bowls with ${b} gold coins each!`
+      }
+    ],
+    8: [
+      {
+        singular: (b) => `At Eight-Bell Harbor, sailors shout: 1 dolphin is stuck by ${b} rocks!`,
+        plural: (a, b) => `Call for help! Out by ${a} rocky cliffs crash ${b} tall waves each.`
+      },
+      {
+        singular: (b) => `Josefine grabs 1 rescue rope that is ${b} meters long.`,
+        plural: (a, b) => `The sailors toss ${a} strong rescue ropes of ${b} meters each into the boat!`
+      },
+      {
+        singular: (b) => `The rowboat launches! 1 wave carries it ${b} meters forward.`,
+        plural: (a, b) => `Quick, to the dolphin! ${a} sailors row with ${b} strong strokes each.`
+      },
+      {
+        singular: (b) => `There\u2019s the little dolphin! 1 old fishing net has ${b} tangled loops.`,
+        plural: (a, b) => `Oh no! ${a} thick net strands with ${b} knots each trap his fin.`
+      },
+      {
+        singular: (b) => `With 1 pocketknife, Josefine untangles ${b} knots at once.`,
+        plural: (a, b) => `Josefine carefully cuts ${a} rope strands with ${b} tight knots each!`
+      },
+      {
+        singular: (b) => `The little dolphin squeaks thankfully and blows ${b} funny bubbles!`,
+        plural: (a, b) => `The whole dolphin family arrives: ${a} dolphins make ${b} leaps each!`
+      },
+      {
+        singular: (b) => `On the way back, ${b} wooden crates from the market float past \u2014 scoop them up!`,
+        plural: (a, b) => `The harbor crew helps out, handing ${a} lines with ${b} cork floats each.`
+      },
+      {
+        singular: (b) => `The little dolphin nudges 1 sunken bell for ${b} clear chimes.`,
+        plural: (a, b) => `Everyone celebrates! ${a} ship bells ring joyfully ${b} times each.`
+      },
+      {
+        singular: (b) => `The harbormaster charts 1 safe route past ${b} glowing buoys.`,
+        plural: (a, b) => `The dolphin shows a secret path past ${a} reefs with ${b} corals each.`
+      },
+      {
+        singular: (b) => `In gratitude, the harbormaster gifts 1 pouch of ${b} silver coins!`,
+        plural: (a, b) => `Big cheers at the pier! ${a} merchants gift ${b} sparkling gold coins each!`
+      }
+    ],
+    9: [
+      {
+        singular: (b) => `Thunder rumbles! 1 flash of lightning lights up ${b} black rock spires.`,
+        plural: (a, b) => `Storm over Nine-Crag Rocks! ${a} lightning bolts light up ${b} steep cliffs each!`
+      },
+      {
+        singular: (b) => `The Storm Lantern flickers and reveals 1 cliff wall with ${b} runes.`,
+        plural: (a, b) => `In the lantern glow, ${a} rock tablets shine with ${b} golden runes each!`
+      },
+      {
+        singular: (b) => `A huge wave pushes the bow! 1 ship\u2019s wheel turns ${b} spokes.`,
+        plural: (a, b) => `Hold tight! Josefine steers around ${a} sharp rock needles with ${b} eddies each.`
+      },
+      {
+        singular: (b) => `In the gorge hangs 1 crystal icicle with ${b} sparkling facets.`,
+        plural: (a, b) => `From the cavern roof glisten ${a} stalactites with ${b} water drops each.`
+      },
+      {
+        singular: (b) => `Koko flutters ahead to 1 ancient brazier with ${b} oil stones.`,
+        plural: (a, b) => `Josefine lights ${a} tall torch holders with ${b} bright flames each!`
+      },
+      {
+        singular: (b) => `The rock echo answers! 1 thunderclap bounces back ${b} times.`,
+        plural: (a, b) => `In the narrow cavern crackle ${a} crystal veins with ${b} blue sparks each.`
+      },
+      {
+        singular: (b) => `A hidden mechanism! 1 stone block weighs ${b} boulders.`,
+        plural: (a, b) => `The sea gate stirs! ${a} stone locks with ${b} bolts each click open!`
+      },
+      {
+        singular: (b) => `1 mighty wave rolls in ${b} meters tall \u2014 bow straight ahead!`,
+        plural: (a, b) => `Through the final ${a} rock arches with ${b} pillars each shoots the ship!`
+      },
+      {
+        singular: (b) => `The clouds part! 1 golden sunbeam warms ${b} deck planks.`,
+        plural: (a, b) => `Suddenly sunlight shines through ${a} rock clefts in ${b} bright beams each!`
+      },
+      {
+        singular: (b) => `Ahead lies Gold Treasure Isle! 1 treasure buoy wears ${b} gold rings.`,
+        plural: (a, b) => `You made it! Beyond the rocks gleam ${a} gold barrels with ${b} coins each!`
+      }
+    ],
+    10: [
+      {
+        singular: (b) => `Anchor dropped! 1 footpath on Treasure Isle counts ${b} golden stones.`,
+        plural: (a, b) => `On Gold Treasure Isle, ${a} mysterious paths cross ${b} golden stones each!`
+      },
+      {
+        singular: (b) => `The gold volcano rumbles softly \u2014 1 spark shower has ${b} golden sparks.`,
+        plural: (a, b) => `In the crater shimmer ${a} crystal streams with ${b} gold nuggets each!`
+      },
+      {
+        singular: (b) => `A stone guardian awakens! 1 arm holds ${b} golden gears.`,
+        plural: (a, b) => `The guardian tests you! ${a} golden gears with ${b} teeth each start turning!`
+      },
+      {
+        singular: (b) => `Behind 1 waterfall, Koko spots ${b} glittering diamonds!`,
+        plural: (a, b) => `In the treasure grotto hang ${a} lanterns with ${b} colorful gems each.`
+      },
+      {
+        singular: (b) => `Before the vault spins 1 number dial with ${b} golden stars.`,
+        plural: (a, b) => `The grand lock has ${a} spinning dials with ${b} golden symbols each!`
+      },
+      {
+        singular: (b) => `Click! 1 heavy golden bolt slides back ${b} notches.`,
+        plural: (a, b) => `Keep going! ${a} golden bolts with ${b} gems each glide open!`
+      },
+      {
+        singular: (b) => `The guardian smiles and offers 1 ancient key with ${b} teeth.`,
+        plural: (a, b) => `On the treasure altar rest ${a} royal crowns with ${b} sparkling rubies each!`
+      },
+      {
+        singular: (b) => `Only a few locks left! 1 treasure pouch holds ${b} heavy doubloons.`,
+        plural: (a, b) => `Around the chest stand ${a} golden chalices with ${b} jewels each!`
+      },
+      {
+        singular: (b) => `The final lock glows! 1 golden key needs ${b} turns.`,
+        plural: (a, b) => `Almost there! ${a} magic crystals above the chest flash ${b} times each!`
+      },
+      {
+        singular: (b) => `FINALE! The giant treasure chest bursts open with ${b} royal coins!`,
+        plural: (a, b) => `GRAND FINALE! ${a} brimming gold chests spray ${b} diamonds each!`
+      }
+    ],
+    11: [
+      {
+        singular: (b) => `The golden star chart glows! 1 star gate shines with ${b} gold stars.`,
+        plural: (a, b) => `Course for the Crown Treasure! ${a} glowing star gates shine with ${b} gold stars each!`
+      },
+      {
+        singular: (b) => `All your friends sail along! 1 dolphin leaps ${b} times beside the bow.`,
+        plural: (a, b) => `Escort of the seven seas! ${a} dolphins and Oscar wave with ${b} bubbles each!`
+      },
+      {
+        singular: (b) => `Off Crown Treasure Isle sparkles 1 golden wave with ${b} pearls of light.`,
+        plural: (a, b) => `Along Crown Treasure Isle gleam ${a} golden waves with ${b} pearls of light each!`
+      },
+      {
+        singular: (b) => `A grand triumphal arch bears 1 crest with ${b} shimmering rubies.`,
+        plural: (a, b) => `Over the festival path span ${a} golden arches with ${b} rubies each!`
+      },
+      {
+        singular: (b) => `Koko flutters joyfully to 1 pirate bell that chimes ${b} times!`,
+        plural: (a, b) => `For the Grand Finale, ${a} golden ship bells ring ${b} times each in rhythm!`
+      },
+      {
+        singular: (b) => `In the Crown Hall glows 1 magic pillar with ${b} sparkling sapphires.`,
+        plural: (a, b) => `In the grand Crown Hall gleam ${a} crystal pillars with ${b} sapphires each!`
+      },
+      {
+        singular: (b) => `The ancient Crown Seal has 1 golden wheel with ${b} jeweled spokes.`,
+        plural: (a, b) => `Test of the seven seas! ${a} golden wheels turn with ${b} gemstones each!`
+      },
+      {
+        singular: (b) => `Nearly there! 1 floating beam carries ${b} star-sparks to the crown.`,
+        plural: (a, b) => `Magic light! ${a} golden beams make ${b} star-sparks dance each!`
+      },
+      {
+        singular: (b) => `The final chamber opens \u2014 1 golden step gleams with ${b} diamonds!`,
+        plural: (a, b) => `The last step! ${a} golden steps to the crown shimmer with ${b} diamonds each!`
+      },
+      {
+        singular: (b) => `CROWN TREASURE! The legendary Pirate Crown shines with ${b} royal jewels!`,
+        plural: (a, b) => `GRAND FINALE! ${a} golden firework stars burst into ${b} magic sparks each above the crown!`
+      }
+    ]
+  };
+  var LOCK_STORY_INTROS_EN = {
+    1: {
+      title: "Secret Lock of Tenfold Bay",
+      text: "In a shell grotto, Koko discovers a heavy captain\u2019s chest with a golden combination lock! Type the right 10\xD7 answers yourself on the number pad to pop the bolts open."
+    },
+    2: {
+      title: "Storm Vault at Five-Star Reef",
+      text: "Oscar the Octopus holds an old treasure capsule \u2014 secured with a clicking number lock! Work out the 5\xD7 puzzles and dial in the secret code yourself."
+    },
+    3: {
+      title: "Bongo\u2019s Compass Lock",
+      text: "Cheeky monkey Bongo locked the compass inside a box with a number lock! \u201CWhoever can type the 2\xD7 table gets it back!\u201D laughs Bongo. Crack every lock together!"
+    },
+    4: {
+      title: "Lighthouse Code of Triple Isle",
+      text: "The big lighthouse door is guarded by a secret 3\xD7 combination lock! Josefine and Koko need your number-pad input to light the beacon."
+    },
+    5: {
+      title: "Scuttlebeard\u2019s Vault at Four-Wind Cape",
+      text: "For the race, Captain Scuttlebeard locked the sea charts in an iron box with a 4\xD7 combination lock! Type in the code numbers and secure the lead!"
+    },
+    6: {
+      title: "Crystal Lock of Six-Gem Atoll",
+      text: "The crab guards watch over a sparkling crystal combination lock before the cave exit! Enter the right 6\xD7 code to lower the bridge."
+    },
+    7: {
+      title: "Temple Lock of Seven-Palm Coast",
+      text: "Inside the ancient jungle temple, stone number wheels turn! Only if you type the exact 7\xD7 codes yourself will the stone gate open."
+    },
+    8: {
+      title: "Harbor Gate Code at Eight-Bell Harbor",
+      text: "The rescue boats are moored behind the locked harbor gate! Type the right 8\xD7 numbers into the brass combination lock so you can row out to the little dolphin."
+    },
+    9: {
+      title: "Rune Lock at Nine-Crag Rocks",
+      text: "In the Storm Lantern\u2019s glow shines an ancient rune lock! Enter each 9\xD7 answer yourself to open the dark sea gate."
+    },
+    10: {
+      title: "The Grand Rainbow Lock",
+      text: "The fabled Rainbow Treasure Chest is protected by a ten-bolt pirate combination lock! Crack every code with your times-table skills!"
+    },
+    11: {
+      title: "The Golden Crown Lock",
+      text: "Before the legendary Crown Treasure Vault gleams a magnificent golden combination lock with ten sparkling bolts! Type every answer from the 1\xD7 to 10\xD7 tables yourself to free the Crown Treasure!"
+    }
+  };
+  var BONUS_STORIES_EN = [
+    {
+      levelId: 1,
+      bonusIslandName: "Turtle Cove",
+      title: "Bonus Island 1: Rescue at Turtle Cove",
+      introText: "Urgent message from Turtle Cove! A tiny baby sea turtle wandered onto a sandbar and the warm midday tide is rising! Help her reach deep water in 10\xD7 rhythm \u2014 the sparkling Star Bandana awaits as a thank-you!",
+      outroText: "Splash \u2014 you did it! The baby sea turtle paddles happily back to her family and gifts Josefine the glittering Star Bandana!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 2,
+      bonusIslandName: "Starfish Sandbar",
+      title: "Bonus Island 2: The Starfish Concert",
+      introText: "On Starfish Sandbar, Oscar the Octopus wants to host a grand underwater concert \u2014 but five glowing pearl shells are still buried in the sand! Find them with the 5\xD7 table before the wave rolls past and win Koko\u2019s Seashell Crown!",
+      outroText: "Ting, tang, blub! All the shells sing in harmony, and the sea creatures proudly place the shimmering Seashell Crown on Parrot Koko!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 3,
+      bonusIslandName: "Dolphin Lagoon",
+      title: "Bonus Island 3: Race with Finni the Dolphin",
+      introText: "Finni the Dolphin splashes water playfully onto the deck and challenges Josefine to a friendly lagoon race! \u201CCan you finish the 2\xD7 puzzles before my hourglass runs out?\u201D he squeaks. The stylish Captain Scarf is the prize!",
+      outroText: "A tie with huge laughter! Finni the Dolphin flips in the air and presents Josefine with the silky turquoise-and-gold Captain Scarf!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 4,
+      bonusIslandName: "Sunset Beacon",
+      title: "Bonus Island 4: Signals Before Sunset",
+      introText: "Three little fishing boats are sailing home at dusk \u2014 but the old signal lamps on the cliff still need 3\xD7 number power! Light the crystal lamps before nightfall and earn the magical Glowing Spyglass!",
+      outroText: "The bay shines bright as day! Every boat finds the harbor safely, and the lighthouse keeper hands Josefine the sparkling Glowing Spyglass!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 5,
+      bonusIslandName: "Windy Cliffs",
+      title: "Bonus Island 5: Tailwind at Windy Cliffs",
+      introText: "At tall Windy Cliffs, four extra-strong tailwinds are blowing today \u2014 perfect for a speedy sail! Catch the breezes with the 4\xD7 table before the wind shifts and earn Koko\u2019s Rainbow Feathers!",
+      outroText: "Wheee, look how the ship dances over the waves! In the shimmering sunlight, Koko grows magnificent colorful Rainbow Feathers!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 6,
+      bonusIslandName: "Snoozing Crab Reef",
+      title: "Bonus Island 6: The Sleepy Giant Crab",
+      introText: "At Snoozing Crab Reef, giant crab Kuno is taking a little afternoon nap \u2014 right in front of a colorful treasure chest! Sneak past quietly with quick 6\xD7 answers before Kuno wakes up, and grab Koko\u2019s Cool Sunglasses!",
+      outroText: "Snore... Kuno didn\u2019t notice a thing and just rolls over cozily! Koko immediately puts on his cool golden sunglasses!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 7,
+      bonusIslandName: "Parrot Waterfall",
+      title: "Bonus Island 7: Festival at Parrot Waterfall",
+      introText: "Koko\u2019s colorful parrot family is preparing a tropical party by the waterfall! Quickly help count the 7\xD7 berry baskets before the party starts \u2014 as a reward, Koko gets a real jungle Flower Garland!",
+      outroText: "All the parrots dance happily in the waterfall\u2019s mist and drape the fragrant Flower Garland around Koko\u2019s neck!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 8,
+      bonusIslandName: "Misty Buoy Bay",
+      title: "Bonus Island 8: Through the Magic Mist",
+      introText: "A friendly little baby whale is looking for the way out of Misty Buoy Bay! Light all the golden guide buoys with the 8\xD7 table before the sea mist thickens \u2014 Koko\u2019s glittering Starry Tail awaits as the prize!",
+      outroText: "Tooooot! The baby whale waves happily with its tail in clear water, and Koko proudly fluffs his sparkling new Starry Tail!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 9,
+      bonusIslandName: "Firefly Grotto",
+      title: "Bonus Island 9: The Sunken Compass",
+      introText: "Deep inside Firefly Grotto rests a forgotten gold compass on a coral pedestal! Solve the 9\xD7 puzzles by firefly light before the low-tide gate closes, and win the Compass Amulet!",
+      outroText: "Click! The pedestal rises out of the clear water, and Josefine proudly puts on the shimmering Compass Amulet!",
+      timeLimitSec: 90,
+      questionCount: 8
+    },
+    {
+      levelId: 10,
+      bonusIslandName: "Rainbow Atoll",
+      title: "Bonus Island 10: Treasure of Rainbow Atoll",
+      introText: "A rare double rainbow arches over secret Rainbow Atoll! While it glows, the Champions\u2019 Gate opens for true times-table pros. Master the mixed puzzles and claim the fabled Rainbow Cape!",
+      outroText: "MAGICAL! Down from the rainbow floats the splendid Rainbow Cape onto Josefine\u2019s shoulders \u2014 you are true legends of the seven seas!",
+      timeLimitSec: 105,
+      questionCount: 8
+    },
+    {
+      levelId: 11,
+      bonusIslandName: "Crown Lagoon",
+      title: "Bonus Island 11: The Golden Crown Lagoon",
+      introText: "In the starlight of secret Crown Lagoon, the sparkling Crown of the Seas hovers above the water! Solve mixed puzzles from the 1\xD7 to 10\xD7 tables at lightning speed before the shooting stars fade!",
+      outroText: "LEGENDARY! Beneath a shower of golden stars, the Crown of the Seas settles onto Josefine\u2019s hat \u2014 a true royal treasure for real times-table pros!",
+      timeLimitSec: 105,
+      questionCount: 8
+    }
+  ];
+  var BONUS_QUESTION_BEATS_EN = {
+    1: [
+      { singular: (b) => `The baby turtle waddles over 1 sand ripple with ${b} tiny crabs.`, plural: (a, b) => `On the sandbar lie ${a} shell rows with ${b} glittering pebbles each.` },
+      { singular: (b) => `Quick! 1 bundle of seaweed has ${b} soft leaves to clear away.`, plural: (a, b) => `Josefine clears ${a} seaweed piles with ${b} leaves each from the path!` },
+      { singular: (b) => `The tide glitters \u2014 1 wave foams ${b} meters toward the shore.`, plural: (a, b) => `${a} gentle waves carry ${b} golden shells each to the beach.` },
+      { singular: (b) => `Koko shows the path over 1 coral bridge with ${b} steps.`, plural: (a, b) => `Koko counts ${a} coral steps with ${b} starfish each as signposts!` }
+    ],
+    2: [
+      { singular: (b) => `Oscar taps the beat on 1 shell drum with ${b} pearls.`, plural: (a, b) => `Oscar plays ${a} shells at once with ${b} pearls each!` },
+      { singular: (b) => `In the sand sparkles 1 hidden starfish with ${b} golden spots.`, plural: (a, b) => `On the sandbar dance ${a} starfish with ${b} glitter spots each!` },
+      { singular: (b) => `1 little wave brings ${b} silver singing bowls ashore.`, plural: (a, b) => `${a} waves splash in 5\xD7 rhythm with ${b} droplets each!` },
+      { singular: (b) => `The concert is about to start! 1 shell shows ${b} pearls.`, plural: (a, b) => `${a} big pearl shells glow with ${b} pearls each!` }
+    ],
+    3: [
+      { singular: (b) => `Finni leaps through 1 water arc with ${b} splashes!`, plural: (a, b) => `Finni makes ${a} leaps and counts ${b} bubbles each time!` },
+      { singular: (b) => `The sail catches 1 fresh breeze for ${b} knots of speed.`, plural: (a, b) => `${a} little fins zip ahead across ${b} waves each!` },
+      { singular: (b) => `Before the finish buoy glides 1 school of ${b} flying fish.`, plural: (a, b) => `Along the lagoon cheer ${a} gull pairs with ${b} wingbeats each!` },
+      { singular: (b) => `Final stretch! Just 1 lagoon bend with ${b} colorful buoys!`, plural: (a, b) => `Neck and neck through ${a} buoy gates with ${b} flags each!` }
+    ],
+    4: [
+      { singular: (b) => `On the cliff glows 1 crystal lantern with ${b} sparks.`, plural: (a, b) => `Along the cliff, Josefine lights ${a} lanterns with ${b} sparks each!` },
+      { singular: (b) => `Out at sea, 1 fishing boat waves ${b} signal flags.`, plural: (a, b) => `In the twilight, ${a} boats blink back with ${b} lights each!` },
+      { singular: (b) => `Koko brings 1 twig with ${b} glowing fire-berries.`, plural: (a, b) => `In the tower, ${a} mirrors focus ${b} golden sunbeams each!` },
+      { singular: (b) => `Final signal! 1 light beam reaches ${b} sea miles far!`, plural: (a, b) => `${a} beacons shine across the sea for ${b} seconds each!` }
+    ],
+    5: [
+      { singular: (b) => `1 strong gust pushes the sail ${b} knots faster!`, plural: (a, b) => `${a} tailwinds push Josefine\u2019s ship ${b} meters forward each!` },
+      { singular: (b) => `Over the cliffs glides 1 albatross with ${b} wingbeats.`, plural: (a, b) => `${a} windmills on the cliffs spin with ${b} blades each!` },
+      { singular: (b) => `On the water dances 1 whitecap with ${b} foamy crests.`, plural: (a, b) => `On ${a} masts flutter ${b} colorful lucky ribbons each!` },
+      { singular: (b) => `Rainbow course! 1 sunbeam paints ${b} colors on the water.`, plural: (a, b) => `${a} gusts swirl up ${b} shimmering droplets each!` }
+    ],
+    6: [
+      { singular: (b) => `Shhh! Kuno snores 1 time and dreams of ${b} seashells.`, plural: (a, b) => `Quietly! Josefine tiptoes over ${a} stones with ${b} mossy cushions each.` },
+      { singular: (b) => `Under a claw glints 1 little key with ${b} pearls.`, plural: (a, b) => `In the reef rest ${a} quiet baby crabs with ${b} tiny claws each.` },
+      { singular: (b) => `Koko flutters silently over 1 coral with ${b} branches.`, plural: (a, b) => `${a} colorful fish swim on tiptoe in ${b} circles each!` },
+      { singular: (b) => `Almost at the chest! 1 quiet lock has ${b} soft latches.`, plural: (a, b) => `Very softly, ${a} chest clasps open with ${b} tiny clicks each!` }
+    ],
+    7: [
+      { singular: (b) => `1 colorful parrot brings ${b} sweet mango berries to the waterfall!`, plural: (a, b) => `${a} parrots gather ${b} red jungle berries each for the feast!` },
+      { singular: (b) => `By the waterfall blooms 1 vine with ${b} fragrant blossoms.`, plural: (a, b) => `For the garlands, Josefine picks ${a} branches with ${b} blossoms each!` },
+      { singular: (b) => `1 little toucan drums happily ${b} times on a bamboo.`, plural: (a, b) => `${a} jungle drums sound in 7\xD7 rhythm with ${b} beats each!` },
+      { singular: (b) => `In the party basket lies 1 row of ${b} colorful fruits!`, plural: (a, b) => `On the feast table stand ${a} bowls with ${b} treats each!` }
+    ],
+    8: [
+      { singular: (b) => `The baby whale squeaks 1 time and blows ${b} glitter bubbles.`, plural: (a, b) => `Through the mist glow ${a} buoys with ${b} warm lights each!` },
+      { singular: (b) => `1 swirl of mist clears and reveals ${b} calm waves.`, plural: (a, b) => `${a} foghorns call gently in a beat of ${b} notes each.` },
+      { singular: (b) => `Koko flies ahead to 1 golden buoy with ${b} little bells.`, plural: (a, b) => `Along the exit shine ${a} lantern posts with ${b} stars each!` },
+      { singular: (b) => `Open sea! 1 wave carries the baby whale ${b} meters out!`, plural: (a, b) => `${a} little dolphins escort the baby whale with ${b} leaps each!` }
+    ],
+    9: [
+      { singular: (b) => `In the grotto floats 1 firefly swarm with ${b} glowing lights.`, plural: (a, b) => `${a} firefly lanterns light up ${b} stalactites each!` },
+      { singular: (b) => `On the coral stand gleams 1 rune ring with ${b} symbols.`, plural: (a, b) => `On the cave wall, ${a} crystals reflect ${b} golden beams each!` },
+      { singular: (b) => `The tide ebbs gently by ${b} centimeters \u2014 still time!`, plural: (a, b) => `${a} glowing jellyfish light up ${b} safe stepping-stones each!` },
+      { singular: (b) => `There gleams the sunken compass with ${b} golden points!`, plural: (a, b) => `${a} magic drops awaken the compass with ${b} sparks each!` }
+    ],
+    10: [
+      { singular: (b) => `A rainbow beam touches 1 magic crystal with ${b} colors.`, plural: (a, b) => `Over the atoll shine ${a} rainbow arcs with ${b} light stars each!` },
+      { singular: (b) => `On the bridge to the gate lie ${b} sparkling star coins.`, plural: (a, b) => `${a} golden seahorses dance through ${b} water hoops each!` },
+      { singular: (b) => `The Champions\u2019 Gate has 1 star lock with ${b} points.`, plural: (a, b) => `In the treasure palace spin ${a} wheels with ${b} colorful gems each!` },
+      { singular: (b) => `ATOLL FINALE! 1 beam of light wakes ${b} golden sparks!`, plural: (a, b) => `${a} rainbow chests shimmer with ${b} magic stars each!` }
+    ],
+    11: [
+      { singular: (b) => `In Crown Lagoon glitters 1 shooting star with ${b} gold sparks!`, plural: (a, b) => `Across the lagoon streak ${a} shooting stars with ${b} gold sparks each!` },
+      { singular: (b) => `1 golden wave reflects ${b} shimmering crown jewels.`, plural: (a, b) => `${a} glowing shells guard ${b} crown jewels each!` },
+      { singular: (b) => `Koko circles above 1 magic buoy with ${b} starlights!`, plural: (a, b) => `Around the crown float ${a} magic buoys with ${b} starlights each!` },
+      { singular: (b) => `CROWN FINALE! 1 final sunbeam wakes ${b} diamonds!`, plural: (a, b) => `${a} golden light arcs crown the lagoon with ${b} diamonds each!` }
+    ]
+  };
 
   // src/story.ts
   var CARGO_ITEMS = [
@@ -644,11 +1720,15 @@
       outroText: "FANFARE \u2013 GLITZERREGEN \u2013 TRIUMPH! Die goldene Schatzkammer \xF6ffnet sich und die legend\xE4re Piratenkrone der sieben Meere schwebt im Sternenlicht empor! Alle Freunde \u2013 Schildkr\xF6te, Oskar, Bongo, Finni und die Hafen-Matrosen \u2013 jubeln Josefine und Koko zu: Ihr seid die ungeschlagenen Einmaleins-Legenden!"
     }
   ];
+  function getCargoItems() {
+    return isEnglish() ? CARGO_ITEMS_EN : CARGO_ITEMS;
+  }
   function getCargoForLevel(nextLevelId) {
-    return CARGO_ITEMS.find((c) => c.id === nextLevelId);
+    return getCargoItems().find((c) => c.id === nextLevelId);
   }
   function getStoryForLevel(levelId) {
-    const base = STORY_CHAPTERS.find((s) => s.levelId === levelId) ?? STORY_CHAPTERS[0];
+    const list = isEnglish() ? STORY_CHAPTERS_EN : STORY_CHAPTERS;
+    const base = list.find((s) => s.levelId === levelId) ?? list[0];
     return {
       ...base,
       chapterTitle: formatPirateText(base.chapterTitle),
@@ -1121,7 +2201,8 @@
     ]
   };
   function generateStoryPrompt(levelId, a, b, questionIdx) {
-    const list = LEVEL_STORY_BEATS[levelId] ?? LEVEL_STORY_BEATS[1];
+    const beats = isEnglish() ? LEVEL_STORY_BEATS_EN : LEVEL_STORY_BEATS;
+    const list = beats[levelId] ?? beats[1];
     const tpl = list[questionIdx % list.length];
     return formatPirateText(a === 1 ? tpl.singular(b) : tpl.plural(a, b));
   }
@@ -1172,7 +2253,8 @@
     }
   };
   function getLockStoryForLevel(levelId) {
-    const base = LOCK_STORY_INTROS[levelId] ?? LOCK_STORY_INTROS[1];
+    const intros = isEnglish() ? LOCK_STORY_INTROS_EN : LOCK_STORY_INTROS;
+    const base = intros[levelId] ?? intros[1];
     return {
       title: formatPirateText(base.title),
       text: formatPirateText(base.text)
@@ -1180,11 +2262,7 @@
   }
   function generateLockStoryPrompt(levelId, a, b, questionIdx) {
     const beat = generateStoryPrompt(levelId, a, b, questionIdx);
-    const prefixes = [
-      "Zahlenschloss-Code:",
-      "Riegel knacken!",
-      "Geheimzahl gefragt:"
-    ];
+    const prefixes = isEnglish() ? ["Lock code:", "Crack the bolt!", "Secret number:"] : ["Zahlenschloss-Code:", "Riegel knacken!", "Geheimzahl gefragt:"];
     const prefix = prefixes[questionIdx % prefixes.length];
     return formatPirateText(`${prefix} ${beat}`);
   }
@@ -1289,8 +2367,12 @@
       questionCount: 8
     }
   ];
+  function getBonusStories() {
+    return isEnglish() ? BONUS_STORIES_EN : BONUS_STORIES;
+  }
   function getBonusStoryForLevel(levelId) {
-    const base = BONUS_STORIES.find((s) => s.levelId === levelId) ?? BONUS_STORIES[0];
+    const list = getBonusStories();
+    const base = list.find((s) => s.levelId === levelId) ?? list[0];
     return {
       ...base,
       bonusIslandName: formatPirateText(base.bonusIslandName),
@@ -1368,7 +2450,8 @@
     ]
   };
   function generateBonusStoryPrompt(levelId, a, b, questionIdx) {
-    const list = BONUS_QUESTION_BEATS[levelId] ?? BONUS_QUESTION_BEATS[1];
+    const beats = isEnglish() ? BONUS_QUESTION_BEATS_EN : BONUS_QUESTION_BEATS;
+    const list = beats[levelId] ?? beats[1];
     const tpl = list[questionIdx % list.length];
     return formatPirateText(a === 1 ? tpl.singular(b) : tpl.plural(a, b));
   }
@@ -1381,11 +2464,18 @@
       return false;
     }
   }
-  function formatTextForGermanSpeech(raw) {
-    return raw.replace(/[★☆✓✔✕✖⏳☀🌙⛈🌫🌅🔊🔇⏹]/g, " ").replace(/(\d+)\s*[×x*]\s*(\d+)\s*=\s*\?/g, "$1 mal $2 ist gleich wie viel?").replace(/(\d+)\s*[×x*]\s*(\d+)\s*=/g, "$1 mal $2 ist gleich").replace(/(\d+)\s*[×x*]\s*(\d+)/g, "$1 mal $2").replace(/\s*[–—]\s*/g, ", ").replace(/\n+/g, ". ").replace(/\s+/g, " ").trim();
+  function formatTextForSpeech(raw, lang = getLanguage()) {
+    const stripped = raw.replace(/[★☆✓✔✕✖⏳☀🌙⛈🌫🌅🔊🔇⏹]/g, " ");
+    if (lang === "en") {
+      return stripped.replace(/(\d+)\s*[×x*]\s*(\d+)\s*=\s*\?/g, "$1 times $2 equals what?").replace(/(\d+)\s*[×x*]\s*(\d+)\s*=/g, "$1 times $2 equals").replace(/(\d+)\s*[×x*]\s*(\d+)/g, "$1 times $2").replace(/(\d+)(?:\s*÷\s*|\s+:\s+)(\d+)\s*=\s*\?/g, "$1 divided by $2 equals what?").replace(/(\d+)(?:\s*÷\s*|\s+:\s+)(\d+)\s*=/g, "$1 divided by $2 equals").replace(/(\d+)(?:\s*÷\s*|\s+:\s+)(\d+)/g, "$1 divided by $2").replace(/\s*[–—]\s*/g, ", ").replace(/\n+/g, ". ").replace(/\s+/g, " ").trim();
+    }
+    return stripped.replace(/(\d+)\s*[×x*]\s*(\d+)\s*=\s*\?/g, "$1 mal $2 ist gleich wie viel?").replace(/(\d+)\s*[×x*]\s*(\d+)\s*=/g, "$1 mal $2 ist gleich").replace(/(\d+)\s*[×x*]\s*(\d+)/g, "$1 mal $2").replace(/(\d+)(?:\s*÷\s*|\s+:\s+)(\d+)\s*=\s*\?/g, "$1 geteilt durch $2 ist gleich wie viel?").replace(/(\d+)(?:\s*÷\s*|\s+:\s+)(\d+)\s*=/g, "$1 geteilt durch $2 ist gleich").replace(/(\d+)(?:\s*÷\s*|\s+:\s+)(\d+)/g, "$1 geteilt durch $2").replace(/\s*[–—]\s*/g, ", ").replace(/\n+/g, ". ").replace(/\s+/g, " ").trim();
   }
-  function formatEquationForSpeech(a, b) {
-    return `${a} mal ${b}`;
+  function formatEquationForSpeech(a, b, lang = getLanguage(), operation = "multiply") {
+    if (operation === "divide") {
+      return lang === "en" ? `${a} divided by ${b}` : `${a} geteilt durch ${b}`;
+    }
+    return lang === "en" ? `${a} times ${b}` : `${a} mal ${b}`;
   }
   function scoreGermanVoice(voice) {
     const lang = (voice.lang || "").replace("_", "-").toLowerCase();
@@ -1409,12 +2499,40 @@
     if (voice.default) score += 2;
     return Math.max(0, score);
   }
+  function scoreEnglishVoice(voice) {
+    const lang = (voice.lang || "").replace("_", "-").toLowerCase();
+    if (!lang.startsWith("en")) return -1;
+    const name = (voice.name || "").toLowerCase();
+    let score = lang === "en-us" || lang === "en-gb" ? 30 : lang === "en" ? 20 : 12;
+    if (/(espeak|mbrola|festival|pico|flite|compact)/i.test(name)) {
+      score -= 60;
+    } else if (!voice.localService) {
+      score += 12;
+    }
+    if (name.includes("natural")) score += 50;
+    if (/(neural|wavenet|premium|enhanced)/i.test(name)) score += 45;
+    if (name.includes("google")) score += 40;
+    if (name.includes("online")) score += 25;
+    if (name.includes("microsoft")) score += 15;
+    if (/(apple|siri)/i.test(name)) score += 15;
+    if (/(samantha|aria|jenny|guy|davis|sonia|libby|ryan|karen|daniel|moira|tessa|serena|martha|ava|allison|susan|zoe|emma|olivia)/i.test(name)) {
+      score += 20;
+    }
+    if (voice.default) score += 2;
+    return Math.max(0, score);
+  }
   var TextToSpeechController = class {
     supported;
     enabled = false;
     speaking = false;
-    preferredVoice = null;
-    preferredVoiceHighQuality = false;
+    preferredVoiceByLang = {
+      de: null,
+      en: null
+    };
+    preferredHighQualityByLang = {
+      de: false,
+      en: false
+    };
     listeners = /* @__PURE__ */ new Set();
     persistCallback;
     constructor() {
@@ -1427,6 +2545,10 @@
           });
         } catch {
         }
+        onLanguageChange(() => {
+          this.stop();
+          this.refreshVoices();
+        });
       }
     }
     isSupported() {
@@ -1468,17 +2590,20 @@
     speak(rawText, options) {
       if (!this.supported) return false;
       if (!options?.force && !this.enabled) return false;
-      const clean = formatTextForGermanSpeech(rawText);
+      const lang = getLanguage();
+      const clean = formatTextForSpeech(rawText, lang);
       if (!clean) return false;
       this.stop();
       try {
         this.refreshVoices();
+        const voice = this.preferredVoiceByLang[lang];
+        const highQuality = this.preferredHighQualityByLang[lang];
         const utterance = new window.SpeechSynthesisUtterance(clean);
-        utterance.lang = this.preferredVoice?.lang || "de-DE";
-        if (this.preferredVoice) {
-          utterance.voice = this.preferredVoice;
+        utterance.lang = voice?.lang || (lang === "en" ? "en-US" : "de-DE");
+        if (voice) {
+          utterance.voice = voice;
         }
-        utterance.rate = this.preferredVoiceHighQuality ? 0.98 : 0.94;
+        utterance.rate = highQuality ? 0.98 : 0.94;
         utterance.pitch = 1;
         utterance.volume = 1;
         utterance.onstart = () => {
@@ -1527,18 +2652,29 @@
       try {
         const voices = window.speechSynthesis.getVoices?.() ?? [];
         if (voices.length === 0) return;
-        let bestVoice = null;
-        let bestScore = -Infinity;
+        let bestDe = null;
+        let bestDeScore = -Infinity;
+        let bestEn = null;
+        let bestEnScore = -Infinity;
         for (const voice of voices) {
-          const s = scoreGermanVoice(voice);
-          if (s >= 0 && s > bestScore) {
-            bestScore = s;
-            bestVoice = voice;
+          const sDe = scoreGermanVoice(voice);
+          if (sDe >= 0 && sDe > bestDeScore) {
+            bestDeScore = sDe;
+            bestDe = voice;
+          }
+          const sEn = scoreEnglishVoice(voice);
+          if (sEn >= 0 && sEn > bestEnScore) {
+            bestEnScore = sEn;
+            bestEn = voice;
           }
         }
-        if (bestVoice) {
-          this.preferredVoice = bestVoice;
-          this.preferredVoiceHighQuality = bestScore >= 45;
+        if (bestDe) {
+          this.preferredVoiceByLang.de = bestDe;
+          this.preferredHighQualityByLang.de = bestDeScore >= 45;
+        }
+        if (bestEn) {
+          this.preferredVoiceByLang.en = bestEn;
+          this.preferredHighQualityByLang.en = bestEnScore >= 45;
         }
       } catch {
       }
@@ -1561,6 +2697,7 @@
     playMode = "choice";
     snapshot = {
       screen: "title",
+      language: getLanguage(),
       score: 0,
       lives: 3,
       currentLevel: 1,
@@ -1592,6 +2729,9 @@
     };
     applyLoadedSave(save) {
       this.save = save;
+      if (save.language === "de" || save.language === "en") {
+        setLanguage(save.language);
+      }
       setActivePirateName(this.save.pirateName);
       this.recomputeUnlockedLevel();
       audioManager.init(this.save);
@@ -1603,8 +2743,16 @@
       });
       this.syncSnapshotMeta();
     }
+    setAppLanguage(lang) {
+      const clean = setLanguage(lang);
+      this.save.language = clean;
+      persistLanguagePref(clean);
+      this.syncSnapshotMeta();
+      return clean;
+    }
     syncSnapshotMeta() {
       setActivePirateName(this.save.pirateName);
+      this.snapshot.language = getLanguage();
       this.snapshot.score = this.save.totalCoins;
       this.snapshot.unlockedLevel = this.save.unlockedLevel;
       this.snapshot.musicMuted = audioManager.isMusicMuted();
@@ -1620,9 +2768,54 @@
       this.snapshot.purchasedCargo = [...this.save.purchasedCargo];
       this.snapshot.bonusCompletedLevels = [...this.save.bonusCompletedLevels];
       this.snapshot.cannonCompletedLevels = [...this.save.cannonCompletedLevels];
+      this.snapshot.unlockedDivisionMissions = [...this.save.unlockedDivisionMissions];
+      this.snapshot.completedDivisionMissions = [...this.save.completedDivisionMissions];
       this.snapshot.equippedCosmetics = Object.values(this.save.equippedCosmetics).filter(
         (v) => typeof v === "string"
       );
+    }
+    isDivisionMissionUnlocked(missionId) {
+      return this.save.unlockedDivisionMissions.includes(missionId) || this.save.completedDivisionMissions.includes(missionId);
+    }
+    isDivisionMissionCompleted(missionId) {
+      return this.save.completedDivisionMissions.includes(missionId) || (this.save.divisionStars[missionId] ?? 0) > 0;
+    }
+    getDivisionStars(missionId) {
+      return this.save.divisionStars[missionId] ?? 0;
+    }
+    getFoundTreasuresCount() {
+      return this.save.completedDivisionMissions.length;
+    }
+    unlockDivisionMission(missionId, cost) {
+      if (this.isDivisionMissionUnlocked(missionId)) return true;
+      const cleanCost = Math.max(0, Math.floor(cost));
+      if (this.save.totalCoins < cleanCost) return false;
+      this.save.totalCoins -= cleanCost;
+      this.save.unlockedDivisionMissions.push(missionId);
+      this.save.unlockedDivisionMissions.sort((a, b) => a - b);
+      this.syncSnapshotMeta();
+      persistSaveData(this.save);
+      return true;
+    }
+    markDivisionMissionCompleted(missionId, starsEarned) {
+      const newlyFoundTreasure = !this.save.completedDivisionMissions.includes(missionId);
+      if (!this.save.unlockedDivisionMissions.includes(missionId)) {
+        this.save.unlockedDivisionMissions.push(missionId);
+        this.save.unlockedDivisionMissions.sort((a, b) => a - b);
+      }
+      if (newlyFoundTreasure) {
+        this.save.completedDivisionMissions.push(missionId);
+        this.save.completedDivisionMissions.sort((a, b) => a - b);
+      }
+      const prevStars = this.save.divisionStars[missionId] ?? 0;
+      if (starsEarned > prevStars) {
+        this.save.divisionStars[missionId] = starsEarned;
+      }
+      this.stampEarnedDate(`division_${missionId}`);
+      notifyMissionCompletedForBottle();
+      this.syncSnapshotMeta();
+      persistSaveData(this.save);
+      return { newlyFoundTreasure };
     }
     isLevelCompleted(levelId) {
       return this.save.completedLevels.includes(levelId) || (this.save.stars[levelId] ?? 0) > 0;
@@ -2042,11 +3235,115 @@
       bonusLevelId: 11
     }
   ];
+  var COSMETIC_EN = {
+    j_feather_hat: {
+      name: "Plumed Captain Hat",
+      description: "A big red feather plume and golden trim for your captain hat!"
+    },
+    j_gold_hat: {
+      name: "Golden Captain Hat",
+      description: "A gleaming golden tricorn hat with a sparkling ruby anchor!"
+    },
+    j_red_cape: {
+      name: "Red Pirate Cape",
+      description: "A proud red pirate cape with a golden clasp."
+    },
+    j_star_cape: {
+      name: "Starlight Cape",
+      description: "A royal-blue cape covered in glowing golden stars!"
+    },
+    j_spyglass: {
+      name: "Golden Spyglass",
+      description: "A gleaming brass spyglass in Josefine\u2019s hand."
+    },
+    j_compass: {
+      name: "Magic Compass",
+      description: "A magical golden compass that always points to treasure!"
+    },
+    j_gold_boots: {
+      name: "Captain Boots",
+      description: "Stylish red boots with gold buckles and a matching belt!"
+    },
+    p_scarf: {
+      name: "Polka-Dot Scarf",
+      description: "A cheerful red spotted pirate neckerchief for Koko!"
+    },
+    p_mini_hat: {
+      name: "Mini Pirate Hat",
+      description: "A cute little pirate tricorn hat for Parrot Koko!"
+    },
+    p_eyepatch: {
+      name: "Mini Eyepatch",
+      description: "A cool little pirate eyepatch for Koko!"
+    },
+    p_crown: {
+      name: "Golden Crown",
+      description: "A sparkling little royal crown with a gem for Koko!"
+    },
+    p_gold_wings: {
+      name: "Shimmer Wings",
+      description: "Golden and turquoise glitter feathers on Koko\u2019s wings!"
+    },
+    j_star_bandana: {
+      name: "Star Bandana",
+      description: "Sparkling midnight-blue bandana with golden stars! Only on Bonus Island 1."
+    },
+    p_shell_crown: {
+      name: "Seashell Crown",
+      description: "Shimmering pearl and shell crown for Koko! Only on Bonus Island 2."
+    },
+    j_captain_scarf: {
+      name: "Captain Scarf",
+      description: "Turquoise-and-gold sailor scarf with wave trim! Only on Bonus Island 3."
+    },
+    j_glow_spyglass: {
+      name: "Glowing Spyglass",
+      description: "Magical sun-crystal spyglass with a golden shine! Only on Bonus Island 4."
+    },
+    p_rainbow_feathers: {
+      name: "Rainbow Feathers",
+      description: "Magnificent colorful rainbow wing feathers for Koko! Only on Bonus Island 5."
+    },
+    p_coral_glasses: {
+      name: "Cool Sunglasses",
+      description: "Cool golden starfish sunglasses for Koko! Only on Bonus Island 6."
+    },
+    p_flower_lei: {
+      name: "Flower Garland",
+      description: "A cheerful tropical flower garland for Koko! Only on Bonus Island 7."
+    },
+    p_star_tail: {
+      name: "Starry Tail",
+      description: "A long glittering golden tail plume for Koko! Only on Bonus Island 8."
+    },
+    j_compass_amulet: {
+      name: "Compass Amulet",
+      description: "Glowing golden compass pendant from the grotto! Only on Bonus Island 9."
+    },
+    j_rainbow_cape: {
+      name: "Rainbow Cape",
+      description: "The legendary champions\u2019 cape from Rainbow Atoll! Only on Bonus Island 10."
+    },
+    j_legend_crown: {
+      name: "Crown of the Seas",
+      description: "The legendary golden pirate crown of the seven seas! Only on Bonus Island 11."
+    }
+  };
+  function localizeCosmetic(item) {
+    if (!isEnglish()) return item;
+    const tr = COSMETIC_EN[item.id];
+    return tr ? { ...item, name: tr.name, description: tr.description } : item;
+  }
+  function getCosmeticItems() {
+    return isEnglish() ? COSMETIC_ITEMS.map(localizeCosmetic) : COSMETIC_ITEMS;
+  }
   function getCosmeticById(id) {
-    return COSMETIC_ITEMS.find((c) => c.id === id);
+    const found = COSMETIC_ITEMS.find((c) => c.id === id);
+    return found ? localizeCosmetic(found) : void 0;
   }
   function getExclusiveCosmeticForBonusLevel(levelId) {
-    return COSMETIC_ITEMS.find((c) => c.bonusLevelId === levelId);
+    const found = COSMETIC_ITEMS.find((c) => c.bonusLevelId === levelId);
+    return found ? localizeCosmetic(found) : void 0;
   }
   function drawCosmeticIcon(gfx, itemId, size) {
     gfx.clear();
@@ -2796,6 +4093,7 @@
   var SAVE_KEY = "piraten_malreihe_save_v1";
   var PROFILES_KEY = "piraten_malreihe_profiles_v1";
   var AUDIO_KEY = "piraten_malreihe_audio_v1";
+  var LANG_KEY = "piraten_malreihe_lang_v1";
   var DEFAULT_PROFILE_NAME = DEFAULT_PIRATE_NAME;
   var memoryFallback = /* @__PURE__ */ new Map();
   var VALID_SLOTS = /* @__PURE__ */ new Set([
@@ -2832,7 +4130,10 @@
     ownedCosmetics: [],
     equippedCosmetics: {},
     bottlesCollected: 0,
-    earnedDates: {}
+    earnedDates: {},
+    unlockedDivisionMissions: [],
+    completedDivisionMissions: [],
+    divisionStars: {}
   };
   var profilesBundle = {
     schemaVersion: 1,
@@ -3021,13 +4322,45 @@
         }
       }
     }
+    const divisionStars = {};
+    if (obj.divisionStars && typeof obj.divisionStars === "object") {
+      for (const [k, v] of Object.entries(obj.divisionStars)) {
+        const mid = Number(k);
+        const st = Number(v);
+        if (Number.isFinite(mid) && mid >= 1 && mid <= 8 && Number.isFinite(st) && st >= 1 && st <= 3) {
+          divisionStars[Math.floor(mid)] = Math.floor(st);
+        }
+      }
+    }
+    const completedDivisionSet = /* @__PURE__ */ new Set();
+    if (Array.isArray(obj.completedDivisionMissions)) {
+      for (const item of obj.completedDivisionMissions) {
+        const mid = Number(item);
+        if (Number.isFinite(mid) && mid >= 1 && mid <= 8) {
+          completedDivisionSet.add(Math.floor(mid));
+        }
+      }
+    }
+    for (const midStr of Object.keys(divisionStars)) {
+      completedDivisionSet.add(Number(midStr));
+    }
+    const unlockedDivisionSet = new Set(completedDivisionSet);
+    if (Array.isArray(obj.unlockedDivisionMissions)) {
+      for (const item of obj.unlockedDivisionMissions) {
+        const mid = Number(item);
+        if (Number.isFinite(mid) && mid >= 1 && mid <= 8) {
+          unlockedDivisionSet.add(Math.floor(mid));
+        }
+      }
+    }
     const legacyMuted = Boolean(obj.muted);
     const musicMuted = typeof obj.musicMuted === "boolean" ? obj.musicMuted : legacyMuted;
     const sfxMuted = typeof obj.sfxMuted === "boolean" ? obj.sfxMuted : legacyMuted;
     const ttsEnabled = typeof obj.ttsEnabled === "boolean" ? obj.ttsEnabled : false;
     const pirateName = sanitizePirateName(obj.pirateName);
+    const language = sanitizeLanguage(obj.language);
     return {
-      schemaVersion: 7,
+      schemaVersion: 8,
       unlockedLevel,
       completedLevels: Array.from(completedSet).sort((a, b) => a - b),
       purchasedCargo: Array.from(cargoSet).sort((a, b) => a - b),
@@ -3047,7 +4380,11 @@
       ownedCosmetics: Array.from(ownedSet),
       equippedCosmetics,
       bottlesCollected,
-      earnedDates
+      earnedDates,
+      unlockedDivisionMissions: Array.from(unlockedDivisionSet).sort((a, b) => a - b),
+      completedDivisionMissions: Array.from(completedDivisionSet).sort((a, b) => a - b),
+      divisionStars,
+      language
     };
   }
   function readLocalKey(key) {
@@ -3094,8 +4431,11 @@
       });
     }
   }
-  function sanitizeBundle(raw, legacySave, audioRaw) {
+  function sanitizeBundle(raw, legacySave, audioRaw, langRaw) {
     const audioObj = audioRaw && typeof audioRaw === "object" ? audioRaw : null;
+    const savedLangKey = sanitizeLanguage(
+      typeof langRaw === "string" ? langRaw : langRaw && typeof langRaw === "object" ? langRaw.language : void 0
+    );
     if (raw && typeof raw === "object") {
       const obj = raw;
       const rawProfiles = Array.isArray(obj.profiles) ? obj.profiles : [];
@@ -3121,17 +4461,20 @@
         const musicMuted2 = typeof audioObj?.musicMuted === "boolean" ? audioObj.musicMuted : typeof obj.musicMuted === "boolean" ? obj.musicMuted : active.save.musicMuted;
         const sfxMuted2 = typeof audioObj?.sfxMuted === "boolean" ? audioObj.sfxMuted : typeof obj.sfxMuted === "boolean" ? obj.sfxMuted : active.save.sfxMuted;
         const ttsEnabled2 = typeof audioObj?.ttsEnabled === "boolean" ? audioObj.ttsEnabled : typeof obj.ttsEnabled === "boolean" ? obj.ttsEnabled : active.save.ttsEnabled;
+        const resolvedLang2 = active.save.language ?? sanitizeLanguage(obj.language) ?? savedLangKey ?? detectBrowserLanguage();
         active.save.musicMuted = musicMuted2;
         active.save.sfxMuted = sfxMuted2;
         active.save.muted = musicMuted2 && sfxMuted2;
         active.save.ttsEnabled = ttsEnabled2;
+        active.save.language = resolvedLang2;
         return {
           schemaVersion: 1,
           activeProfileId: activeId,
           profiles,
           musicMuted: musicMuted2,
           sfxMuted: sfxMuted2,
-          ttsEnabled: ttsEnabled2
+          ttsEnabled: ttsEnabled2,
+          language: resolvedLang2
         };
       }
     }
@@ -3139,10 +4482,12 @@
     const musicMuted = typeof audioObj?.musicMuted === "boolean" ? audioObj.musicMuted : baseSave.musicMuted;
     const sfxMuted = typeof audioObj?.sfxMuted === "boolean" ? audioObj.sfxMuted : baseSave.sfxMuted;
     const ttsEnabled = typeof audioObj?.ttsEnabled === "boolean" ? audioObj.ttsEnabled : baseSave.ttsEnabled;
+    const resolvedLang = baseSave.language ?? savedLangKey ?? detectBrowserLanguage();
     baseSave.musicMuted = musicMuted;
     baseSave.sfxMuted = sfxMuted;
     baseSave.muted = musicMuted && sfxMuted;
     baseSave.ttsEnabled = ttsEnabled;
+    baseSave.language = resolvedLang;
     return {
       schemaVersion: 1,
       activeProfileId: "pirat_1",
@@ -3156,15 +4501,19 @@
       ],
       musicMuted,
       sfxMuted,
-      ttsEnabled
+      ttsEnabled,
+      language: resolvedLang
     };
   }
   function persistBundle() {
     const active = getActiveProfile();
+    const lang = active.save.language ?? profilesBundle.language ?? getLanguage();
     active.save.musicMuted = profilesBundle.musicMuted;
     active.save.sfxMuted = profilesBundle.sfxMuted;
     active.save.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
     active.save.ttsEnabled = profilesBundle.ttsEnabled;
+    active.save.language = lang;
+    profilesBundle.language = lang;
     writeBridgeAndLocal(PROFILES_KEY, profilesBundle);
     writeBridgeAndLocal(SAVE_KEY, active.save);
     writeBridgeAndLocal(AUDIO_KEY, {
@@ -3172,17 +4521,24 @@
       sfxMuted: profilesBundle.sfxMuted,
       ttsEnabled: profilesBundle.ttsEnabled
     });
+    writeBridgeAndLocal(LANG_KEY, { language: lang });
   }
   async function loadSaveData() {
-    const [rawBundle, rawLegacy, rawAudio] = await Promise.all([
+    const [rawBundle, rawLegacy, rawAudio, rawLang] = await Promise.all([
       readBridgeOrLocal(PROFILES_KEY),
       readBridgeOrLocal(SAVE_KEY),
-      readBridgeOrLocal(AUDIO_KEY)
+      readBridgeOrLocal(AUDIO_KEY),
+      readBridgeOrLocal(LANG_KEY)
     ]);
     const legacySave = rawLegacy ? sanitizeSave(rawLegacy) : null;
-    profilesBundle = sanitizeBundle(rawBundle, legacySave, rawAudio);
+    profilesBundle = sanitizeBundle(rawBundle, legacySave, rawAudio, rawLang);
+    const active = getActiveProfile();
+    const resolvedLang = active.save.language ?? profilesBundle.language ?? detectBrowserLanguage();
+    setLanguage(resolvedLang);
+    active.save.language = resolvedLang;
+    profilesBundle.language = resolvedLang;
     persistBundle();
-    return structuredClone(getActiveProfile().save);
+    return structuredClone(active.save);
   }
   function persistSaveData(data) {
     const clean = sanitizeSave(data);
@@ -3190,6 +4546,7 @@
     clean.sfxMuted = profilesBundle.sfxMuted;
     clean.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
     clean.ttsEnabled = profilesBundle.ttsEnabled;
+    clean.language = clean.language ?? profilesBundle.language ?? getLanguage();
     const active = getActiveProfile();
     active.save = clean;
     active.updatedAt = Date.now();
@@ -3202,6 +4559,14 @@
   }
   function persistTtsPref(ttsEnabled) {
     profilesBundle.ttsEnabled = Boolean(ttsEnabled);
+    persistBundle();
+  }
+  function persistLanguagePref(lang) {
+    const clean = lang === "en" ? "en" : "de";
+    profilesBundle.language = clean;
+    const active = getActiveProfile();
+    active.save.language = clean;
+    active.updatedAt = Date.now();
     persistBundle();
   }
   function getAudioPrefs() {
@@ -3237,6 +4602,7 @@
     save.sfxMuted = profilesBundle.sfxMuted;
     save.muted = save.musicMuted && save.sfxMuted;
     save.ttsEnabled = profilesBundle.ttsEnabled;
+    save.language = getLanguage();
     const profile = {
       id,
       name,
@@ -3256,6 +4622,10 @@
     target.save.sfxMuted = profilesBundle.sfxMuted;
     target.save.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
     target.save.ttsEnabled = profilesBundle.ttsEnabled;
+    const targetLang = target.save.language ?? profilesBundle.language ?? getLanguage();
+    target.save.language = targetLang;
+    profilesBundle.language = targetLang;
+    setLanguage(targetLang);
     persistBundle();
     return structuredClone(target.save);
   }
@@ -3266,7 +4636,7 @@
     active.save.pirateName = nextPirateName;
     const lowerActive = active.name.trim().toLowerCase();
     const prevLower = prevPirateName.toLowerCase();
-    if (lowerActive === "kapit\xE4n josefine" || lowerActive === "kapit\xE4nin josefine" || lowerActive === prevLower || lowerActive === `kapit\xE4n ${prevLower}` || lowerActive === `kapit\xE4nin ${prevLower}`) {
+    if (lowerActive === "kapit\xE4n josefine" || lowerActive === "kapit\xE4nin josefine" || lowerActive === "captain josefine" || lowerActive === prevLower || lowerActive === `kapit\xE4n ${prevLower}` || lowerActive === `kapit\xE4nin ${prevLower}` || lowerActive === `captain ${prevLower}`) {
       active.name = nextPirateName;
     }
     active.updatedAt = Date.now();
@@ -3314,7 +4684,13 @@
   function importProfileCode(rawCode) {
     const trimmed = rawCode.trim();
     if (!trimmed) {
-      return { ok: false, error: "Bitte f\xFCge zuerst einen Speicher-Code ein." };
+      return {
+        ok: false,
+        error: t(
+          "Bitte f\xFCge zuerst einen Speicher-Code ein.",
+          "Please paste a save code first."
+        )
+      };
     }
     const b64 = trimmed.startsWith("PIRAT1:") ? trimmed.slice(7).trim() : trimmed;
     let parsed;
@@ -3324,18 +4700,33 @@
     } catch {
       return {
         ok: false,
-        error: "Ung\xFCltiger Speicher-Code! Bitte pr\xFCfe, ob der ganze Code kopiert wurde."
+        error: t(
+          "Ung\xFCltiger Speicher-Code! Bitte pr\xFCfe, ob der ganze Code kopiert wurde.",
+          "Invalid save code! Please make sure the entire code was copied."
+        )
       };
     }
     if (!parsed || typeof parsed !== "object") {
-      return { ok: false, error: "Speicher-Code konnte nicht gelesen werden." };
+      return {
+        ok: false,
+        error: t(
+          "Speicher-Code konnte nicht gelesen werden.",
+          "Could not read the save code."
+        )
+      };
     }
     const obj = parsed;
     const rawSave = obj.save && typeof obj.save === "object" ? obj.save : obj;
     const saveObj = rawSave;
     const hasKnownFields = "unlockedLevel" in saveObj || "totalCoins" in saveObj || "completedLevels" in saveObj || "stars" in saveObj;
     if (!hasKnownFields) {
-      return { ok: false, error: "Dieser Code geh\xF6rt nicht zu Piraten Malreihe." };
+      return {
+        ok: false,
+        error: t(
+          "Dieser Code geh\xF6rt nicht zu Piraten Malreihe.",
+          "This code does not belong to Pirate Times Tables."
+        )
+      };
     }
     const importedName = sanitizeProfileName(obj.name ?? getActiveProfile().name);
     const cleanSave = sanitizeSave(rawSave);
@@ -3350,6 +4741,7 @@
     cleanSave.sfxMuted = profilesBundle.sfxMuted;
     cleanSave.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
     cleanSave.ttsEnabled = profilesBundle.ttsEnabled;
+    cleanSave.language = cleanSave.language ?? getLanguage();
     const existing = profilesBundle.profiles.find(
       (p) => p.name.toLowerCase() === importedName.toLowerCase()
     );
@@ -3384,15 +4776,19 @@
       return storage.onAutoSave(
         () => {
           const clean = sanitizeSave(getSave());
+          const lang = clean.language ?? profilesBundle.language ?? getLanguage();
           clean.musicMuted = profilesBundle.musicMuted;
           clean.sfxMuted = profilesBundle.sfxMuted;
           clean.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
           clean.ttsEnabled = profilesBundle.ttsEnabled;
+          clean.language = lang;
+          profilesBundle.language = lang;
           const active = getActiveProfile();
           active.save = clean;
           active.updatedAt = Date.now();
           writeLocalKey(PROFILES_KEY, profilesBundle);
           writeLocalKey(SAVE_KEY, clean);
+          writeLocalKey(LANG_KEY, { language: lang });
           return {
             [PROFILES_KEY]: profilesBundle,
             [SAVE_KEY]: clean,
@@ -3400,7 +4796,8 @@
               musicMuted: profilesBundle.musicMuted,
               sfxMuted: profilesBundle.sfxMuted,
               ttsEnabled: profilesBundle.ttsEnabled
-            }
+            },
+            [LANG_KEY]: { language: lang }
           };
         },
         { intervalMs: 1e4 }
@@ -3433,7 +4830,9 @@
     pirate_lagoon: { bpm: 117.5, beatsPerBar: 4 },
     pirate_tavern: { bpm: 107.7, beatsPerBar: 4 },
     pirate_compass: { bpm: 103.4, beatsPerBar: 4 },
-    pirate_victory: { bpm: 117.5, beatsPerBar: 4 }
+    pirate_victory: { bpm: 117.5, beatsPerBar: 4 },
+    piko_flight: { bpm: 120, beatsPerBar: 4 },
+    piko_ruins: { bpm: 114, beatsPerBar: 4 }
   };
   var TRACK_URLS = {
     pirate_theme: "assets/audio/pirate_theme.mp3",
@@ -3447,7 +4846,9 @@
     pirate_lagoon: "assets/audio/pirate_lagoon.mp3",
     pirate_tavern: "assets/audio/pirate_tavern.mp3",
     pirate_compass: "assets/audio/pirate_compass.mp3",
-    pirate_victory: "assets/audio/pirate_victory.mp3"
+    pirate_victory: "assets/audio/pirate_victory.mp3",
+    piko_flight: "assets/audio/piko_flight.mp3",
+    piko_ruins: "assets/audio/piko_ruins.mp3"
   };
   var CONTEXT_PLAYLISTS = {
     title: ["pirate_theme", "pirate_shanty", "pirate_harbor"],
@@ -3457,6 +4858,7 @@
     lock: ["pirate_compass", "pirate_puzzle", "pirate_voyage"],
     bonus: ["pirate_lagoon", "pirate_bonus", "pirate_shanty", "pirate_victory"],
     cannon: ["pirate_storm", "pirate_voyage", "pirate_bonus"],
+    piko: ["piko_flight", "piko_ruins"],
     victory: ["pirate_victory", "pirate_shanty", "pirate_theme"]
   };
   var SFX_VARIANTS = {
@@ -3489,6 +4891,7 @@
       lock: 0,
       bonus: 0,
       cannon: 0,
+      piko: 0,
       victory: 0
     };
     activeFades = [];
@@ -3841,51 +5244,51 @@
         const coinStart = style === "chest" ? now + 0.11 : now + 0.04;
         const coinCount = style === "chest" ? 6 : style === "reward" ? 5 : 3;
         for (let i = 0; i < coinCount; i++) {
-          const t = coinStart + i * 0.048 + Math.random() * 0.012;
+          const t2 = coinStart + i * 0.048 + Math.random() * 0.012;
           const baseFreq = (2550 + i * 240 + Math.random() * 220) * rootMult;
           const cOsc = ctx.createOscillator();
           const cGain = ctx.createGain();
           cOsc.type = "sine";
-          cOsc.frequency.setValueAtTime(baseFreq, t);
-          cOsc.frequency.exponentialRampToValueAtTime(baseFreq * 1.06, t + 0.075);
-          cGain.gain.setValueAtTime(1e-4, t);
-          cGain.gain.linearRampToValueAtTime(0.18, t + 5e-3);
-          cGain.gain.exponentialRampToValueAtTime(1e-4, t + 0.11);
+          cOsc.frequency.setValueAtTime(baseFreq, t2);
+          cOsc.frequency.exponentialRampToValueAtTime(baseFreq * 1.06, t2 + 0.075);
+          cGain.gain.setValueAtTime(1e-4, t2);
+          cGain.gain.linearRampToValueAtTime(0.18, t2 + 5e-3);
+          cGain.gain.exponentialRampToValueAtTime(1e-4, t2 + 0.11);
           cOsc.connect(cGain);
           cGain.connect(master);
-          cOsc.start(t);
-          cOsc.stop(t + 0.12);
+          cOsc.start(t2);
+          cOsc.stop(t2 + 0.12);
         }
         const notes = style === "chest" ? [523.25, 659.25, 783.99, 1046.5, 1174.66, 1318.51, 1567.98] : style === "reward" ? [587.33, 739.99, 880, 1174.66, 1479.98] : [523.25, 659.25, 783.99, 1046.5];
         const arpStart = style === "chest" ? now + 0.12 : now + 0.05;
         const stepSec = style === "chest" ? 0.068 : 0.058;
         notes.forEach((freq, idx) => {
-          const t = arpStart + idx * stepSec;
+          const t2 = arpStart + idx * stepSec;
           const isFinal = idx === notes.length - 1;
           const f = freq * rootMult * (0.996 + Math.random() * 8e-3);
           const decay = isFinal ? 0.68 : 0.36;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = "sine";
-          osc.frequency.setValueAtTime(f, t);
-          gain.gain.setValueAtTime(1e-4, t);
-          gain.gain.linearRampToValueAtTime(isFinal ? 0.34 : 0.25, t + 0.01);
-          gain.gain.exponentialRampToValueAtTime(1e-4, t + decay);
+          osc.frequency.setValueAtTime(f, t2);
+          gain.gain.setValueAtTime(1e-4, t2);
+          gain.gain.linearRampToValueAtTime(isFinal ? 0.34 : 0.25, t2 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(1e-4, t2 + decay);
           osc.connect(gain);
           gain.connect(master);
-          osc.start(t);
-          osc.stop(t + decay + 0.02);
+          osc.start(t2);
+          osc.stop(t2 + decay + 0.02);
           const shim = ctx.createOscillator();
           const shimGain = ctx.createGain();
           shim.type = "triangle";
-          shim.frequency.setValueAtTime(f * 2, t);
-          shimGain.gain.setValueAtTime(1e-4, t);
-          shimGain.gain.linearRampToValueAtTime(isFinal ? 0.13 : 0.085, t + 8e-3);
-          shimGain.gain.exponentialRampToValueAtTime(1e-4, t + decay * 0.72);
+          shim.frequency.setValueAtTime(f * 2, t2);
+          shimGain.gain.setValueAtTime(1e-4, t2);
+          shimGain.gain.linearRampToValueAtTime(isFinal ? 0.13 : 0.085, t2 + 8e-3);
+          shimGain.gain.exponentialRampToValueAtTime(1e-4, t2 + decay * 0.72);
           shim.connect(shimGain);
           shimGain.connect(master);
-          shim.start(t);
-          shim.stop(t + decay * 0.75 + 0.02);
+          shim.start(t2);
+          shim.stop(t2 + decay * 0.75 + 0.02);
         });
       } catch {
       }
@@ -3957,32 +5360,32 @@
         const arpStart = style === "open" ? now + 0.075 : now + 0.02;
         const stepSec = 0.056;
         notes.forEach((freq, idx) => {
-          const t = arpStart + idx * stepSec;
+          const t2 = arpStart + idx * stepSec;
           const isFinal = idx === notes.length - 1;
           const f = freq * pitchVar;
           const decay = isFinal ? 0.62 : 0.34;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = "sine";
-          osc.frequency.setValueAtTime(f, t);
-          gain.gain.setValueAtTime(1e-4, t);
-          gain.gain.linearRampToValueAtTime(isFinal ? 0.3 : 0.22, t + 8e-3);
-          gain.gain.exponentialRampToValueAtTime(1e-4, t + decay);
+          osc.frequency.setValueAtTime(f, t2);
+          gain.gain.setValueAtTime(1e-4, t2);
+          gain.gain.linearRampToValueAtTime(isFinal ? 0.3 : 0.22, t2 + 8e-3);
+          gain.gain.exponentialRampToValueAtTime(1e-4, t2 + decay);
           osc.connect(gain);
           gain.connect(master);
-          osc.start(t);
-          osc.stop(t + decay + 0.02);
+          osc.start(t2);
+          osc.stop(t2 + decay + 0.02);
           const over = ctx.createOscillator();
           const overGain = ctx.createGain();
           over.type = "triangle";
-          over.frequency.setValueAtTime(f * 2, t);
-          overGain.gain.setValueAtTime(1e-4, t);
-          overGain.gain.linearRampToValueAtTime(isFinal ? 0.1 : 0.065, t + 6e-3);
-          overGain.gain.exponentialRampToValueAtTime(1e-4, t + decay * 0.65);
+          over.frequency.setValueAtTime(f * 2, t2);
+          overGain.gain.setValueAtTime(1e-4, t2);
+          overGain.gain.linearRampToValueAtTime(isFinal ? 0.1 : 0.065, t2 + 6e-3);
+          overGain.gain.exponentialRampToValueAtTime(1e-4, t2 + decay * 0.65);
           over.connect(overGain);
           overGain.connect(master);
-          over.start(t);
-          over.stop(t + decay * 0.68 + 0.02);
+          over.start(t2);
+          over.stop(t2 + decay * 0.68 + 0.02);
         });
       } catch {
       }
@@ -4177,15 +5580,15 @@
       if (this.activeFades.length > 0) {
         const remaining = [];
         for (const fade of this.activeFades) {
-          const t = Math.min(1, Math.max(0, (now - fade.startTime) / fade.durationMs));
-          const ease = fade.to > fade.from ? Math.sin(t * Math.PI * 0.5) : 1 - Math.cos(t * Math.PI * 0.5);
+          const t2 = Math.min(1, Math.max(0, (now - fade.startTime) / fade.durationMs));
+          const ease = fade.to > fade.from ? Math.sin(t2 * Math.PI * 0.5) : 1 - Math.cos(t2 * Math.PI * 0.5);
           const vol = fade.from + (fade.to - fade.from) * ease;
           try {
             this.setSoundVolume(fade.sound, vol);
           } catch {
             continue;
           }
-          if (t >= 1) {
+          if (t2 >= 1) {
             if (fade.stopOnComplete) {
               this.stopAndDestroySound(fade.sound);
             }
@@ -4258,6 +5661,524 @@
     }
   };
   var audioManager = new AudioController();
+
+  // src/infoModal.ts
+  var modalOverlay = null;
+  var keydownHandler = null;
+  var MIT_LICENSE_TEXT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+  var APACHE_2_NOTICE = `Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.`;
+  var OFL_1_1_NOTICE = `This Font Software is licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the conditions of the SIL Open Font License 1.1 (http://scripts.sil.org/OFL).
+
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.`;
+  function getOpenSourceLicenses() {
+    return [
+      {
+        name: "Phaser",
+        version: "4.2.1",
+        licenseBadge: t("MIT-Lizenz", "MIT License"),
+        copyright: "\xA9 Richard Davey / Phaser Studio Inc.",
+        role: t("2D-HTML5-Spiel-Engine (Laufzeitbibliothek)", "2D HTML5 Game Engine (Runtime Library)"),
+        licenseText: `Copyright (c) 2013-2026 Richard Davey, Phaser Studio Inc.
+
+${MIT_LICENSE_TEXT}`
+      },
+      {
+        name: "TypeScript",
+        version: "5.9.3",
+        licenseBadge: "Apache-2.0",
+        copyright: "\xA9 Microsoft Corporation",
+        role: t("Programmiersprache & Typpr\xFCfung (Build-Werkzeug)", "Programming Language & Type Checker (Build Tool)"),
+        licenseText: `Copyright (c) Microsoft Corporation.
+
+${APACHE_2_NOTICE}`
+      },
+      {
+        name: "esbuild",
+        version: "0.28.2",
+        licenseBadge: t("MIT-Lizenz", "MIT License"),
+        copyright: "\xA9 Evan Wallace",
+        role: t("JavaScript-/TypeScript-Bundler (Build-Werkzeug)", "JavaScript/TypeScript Bundler (Build Tool)"),
+        licenseText: `Copyright (c) 2020 Evan Wallace
+
+${MIT_LICENSE_TEXT}`
+      },
+      {
+        name: "Lilita One & Varela Round",
+        version: "OFL 1.1",
+        licenseBadge: "SIL OFL 1.1",
+        copyright: "Lilita One \xA9 Juan Montoreano \xB7 Varela Round \xA9 Admix Designs / Joe Prince",
+        role: t("Eingebettete Spiel-Schriftarten (Offline-Fonts)", "Embedded Game Fonts (Offline Fonts)"),
+        licenseText: OFL_1_1_NOTICE
+      }
+    ];
+  }
+  function injectStyles() {
+    if (document.getElementById("pirate-info-styles")) return;
+    const style = document.createElement("style");
+    style.id = "pirate-info-styles";
+    style.textContent = `
+    .pi-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(12px + env(safe-area-inset-top, 0px))
+        calc(12px + env(safe-area-inset-right, 0px))
+        calc(12px + env(safe-area-inset-bottom, 0px))
+        calc(12px + env(safe-area-inset-left, 0px));
+      pointer-events: auto;
+      font-family: 'VarelaRound', sans-serif;
+    }
+    .pi-panel {
+      width: 100%;
+      max-width: 600px;
+      max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      background: #fffbeb;
+      border: 5px solid #78350f;
+      border-radius: 22px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.46);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #451a03;
+    }
+    .pi-header {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border-bottom: 4px solid #78350f;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .pi-title {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 23px;
+      color: #fef08a;
+      text-shadow: 0 2px 0 #451a03, -1px -1px 0 #451a03, 1px -1px 0 #451a03, -1px 1px 0 #451a03, 1px 1px 0 #451a03;
+      margin: 0;
+      line-height: 1.15;
+    }
+    .pi-close-x {
+      background: #fffbeb;
+      color: #451a03;
+      border: 3px solid #451a03;
+      border-radius: 12px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      min-width: 44px;
+      min-height: 44px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pi-close-x:active { transform: scale(0.94); }
+    .pi-body {
+      padding: 14px 16px 16px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1 1 auto;
+    }
+    .pi-section {
+      background: #fef9c3;
+      border: 2.5px solid #b45309;
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pi-section.privacy {
+      background: #ecfdf5;
+      border-color: #15803d;
+    }
+    .pi-section-title {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 18px;
+      color: #451a03;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .pi-section.privacy .pi-section-title {
+      color: #14532d;
+    }
+    .pi-kv-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 12px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .pi-kv-label {
+      font-weight: bold;
+      color: #92400e;
+      white-space: nowrap;
+    }
+    .pi-kv-value {
+      font-weight: bold;
+      color: #451a03;
+      overflow-wrap: break-word;
+    }
+    .pi-text {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #451a03;
+    }
+    .pi-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #14532d;
+    }
+    .pi-list strong {
+      color: #052e16;
+    }
+    .pi-license-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pi-license-card {
+      background: #fffbeb;
+      border: 2px solid #d97706;
+      border-radius: 13px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .pi-license-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pi-license-name {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 16px;
+      color: #451a03;
+    }
+    .pi-license-badge {
+      background: #78350f;
+      color: #fef08a;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 12px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    .pi-license-meta {
+      font-size: 13px;
+      color: #78350f;
+      line-height: 1.35;
+    }
+    .pi-details {
+      margin-top: 4px;
+    }
+    .pi-details summary {
+      font-size: 13px;
+      font-weight: bold;
+      color: #b45309;
+      cursor: pointer;
+      padding: 4px 0;
+      list-style-position: inside;
+    }
+    .pi-details pre {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      background: #fef3c7;
+      border: 1.5px solid #d97706;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: #451a03;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .pi-footer {
+      background: #fef3c7;
+      border-top: 3px solid #d97706;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .pi-footer-note {
+      font-size: 12.5px;
+      font-weight: bold;
+      color: #78350f;
+    }
+    .pi-btn {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 16px;
+      min-height: 44px;
+      padding: 9px 20px;
+      border-radius: 14px;
+      border: 3px solid #451a03;
+      background: #f59e0b;
+      color: #451a03;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 rgba(69, 26, 3, 0.35);
+    }
+    .pi-btn:active { transform: translateY(1px); }
+    @media (max-width: 480px) {
+      .pi-title { font-size: 20px; }
+      .pi-body { padding: 12px; }
+      .pi-kv-grid { grid-template-columns: 1fr; gap: 2px; }
+      .pi-kv-label { margin-top: 4px; }
+      .pi-footer { justify-content: flex-end; }
+      .pi-footer-note { width: 100%; text-align: center; }
+    }
+  `;
+    document.head.appendChild(style);
+  }
+  function isInfoModalOpen() {
+    return modalOverlay !== null;
+  }
+  function closeInfoModal() {
+    if (keydownHandler) {
+      window.removeEventListener("keydown", keydownHandler);
+      keydownHandler = null;
+    }
+    if (modalOverlay) {
+      modalOverlay.remove();
+      modalOverlay = null;
+    }
+    gameState.snapshot.infoModalOpen = false;
+  }
+  function openInfoModal(options) {
+    injectStyles();
+    closeInfoModal();
+    ttsManager.stop();
+    const scrim = document.createElement("div");
+    scrim.className = "pi-scrim";
+    scrim.id = "pirate-info-modal";
+    scrim.setAttribute("role", "dialog");
+    scrim.setAttribute("aria-modal", "true");
+    scrim.setAttribute("aria-label", t("\xDCber & Lizenzen", "About & Licenses"));
+    const panel = document.createElement("div");
+    panel.className = "pi-panel";
+    panel.addEventListener("pointerdown", (e) => e.stopPropagation());
+    panel.addEventListener("click", (e) => e.stopPropagation());
+    const header = document.createElement("div");
+    header.className = "pi-header";
+    const title = document.createElement("h2");
+    title.className = "pi-title";
+    title.textContent = t("\xDCber & Lizenzen", "About & Licenses");
+    const closeX = document.createElement("button");
+    closeX.type = "button";
+    closeX.className = "pi-close-x";
+    closeX.textContent = "\u2715";
+    closeX.setAttribute("aria-label", t("Schlie\xDFen", "Close"));
+    closeX.addEventListener("click", () => {
+      options?.onClickSfx?.();
+      closeInfoModal();
+    });
+    header.append(title, closeX);
+    const body = document.createElement("div");
+    body.className = "pi-body";
+    const devSec = document.createElement("section");
+    devSec.className = "pi-section";
+    const devTitle = document.createElement("h3");
+    devTitle.className = "pi-section-title";
+    devTitle.textContent = t(
+      "Piraten Malreihe \u2013 \xDCber das Spiel",
+      "Pirate Times Tables \u2013 About the Game"
+    );
+    const kvGrid = document.createElement("div");
+    kvGrid.className = "pi-kv-grid";
+    const addKv = (label, value) => {
+      const l = document.createElement("div");
+      l.className = "pi-kv-label";
+      l.textContent = label;
+      const v = document.createElement("div");
+      v.className = "pi-kv-value";
+      v.textContent = value;
+      kvGrid.append(l, v);
+    };
+    addKv(
+      t("Titel:", "Title:"),
+      t(
+        "Piraten Malreihe \u2013 Das Einmaleins-Abenteuer",
+        "Pirate Times Tables \u2013 The Multiplication Adventure"
+      )
+    );
+    addKv(t("Entwickler:", "Developer:"), "Andreas Jakl");
+    addKv(
+      t("Credits:", "Credits:"),
+      t("Erstellt mit Pillowfort (Google Labs)", "Created with Pillowfort (Google Labs)")
+    );
+    const aboutDesc = document.createElement("p");
+    aboutDesc.className = "pi-text";
+    aboutDesc.textContent = t(
+      "Ein liebevoll gestaltetes Lernspiel zum \xDCben des kleinen Einmaleins (1\xD71 bis 10\xD710) mit 11 Schatzkarten-Inseln, Sammel-Urkunden und Schiff-Ausr\xFCstung.",
+      "A lovingly crafted educational game for practicing multiplication tables (1\xD71 to 10\xD710) with 11 treasure map islands, collectible certificates, and ship upgrades."
+    );
+    devSec.append(devTitle, kvGrid, aboutDesc);
+    const privacySec = document.createElement("section");
+    privacySec.className = "pi-section privacy";
+    const privacyTitle = document.createElement("h3");
+    privacyTitle.className = "pi-section-title";
+    privacyTitle.textContent = t(
+      "Datenschutz & Kinderfreundlichkeit",
+      "Privacy & Child Safety"
+    );
+    const privacyList = document.createElement("ul");
+    privacyList.className = "pi-list";
+    const privacyItems = [
+      [
+        t("100 % lokal auf dem Ger\xE4t:", "100% local on this device:"),
+        t(
+          "Alle Spielst\xE4nde, Piraten-Profile, Urkunden und Einstellungen werden ausschlie\xDFlich lokal auf diesem Ger\xE4t gespeichert.",
+          "All save data, pirate profiles, certificates, and settings are stored exclusively on this device."
+        )
+      ],
+      [
+        t("Kein Konto erforderlich:", "No account required:"),
+        t(
+          "Es wird kein Benutzerkonto, keine E-Mail-Adresse und kein Passwort ben\xF6tigt.",
+          "No user account, email address, or password is needed."
+        )
+      ],
+      [
+        t("Keine Datenerhebung:", "No data collection:"),
+        t(
+          "Es werden keine personenbezogenen Daten erhoben, \xFCbertragen oder an Dritte weitergegeben.",
+          "No personal data is collected, transmitted, or shared with third parties."
+        )
+      ],
+      [
+        t("Werbefrei & ohne Tracking:", "Ad-free & no tracking:"),
+        t(
+          "Keine Werbung, keine In-App-K\xE4ufe und keine Analyse- oder Tracking-Dienste.",
+          "No ads, no in-app purchases, and no analytics or tracking services."
+        )
+      ],
+      [
+        t("Optionaler Speicher-Code:", "Optional save code:"),
+        t(
+          "Der Speicher-Code im Profil-Men\xFC dient nur zur manuellen Sicherung oder \xDCbertragung zwischen eigenen Ger\xE4ten.",
+          "The save code in the Profile menu is only for manual backup or transferring progress between your own devices."
+        )
+      ]
+    ];
+    for (const [lead, detail] of privacyItems) {
+      const li = document.createElement("li");
+      const strong = document.createElement("strong");
+      strong.textContent = `${lead} `;
+      li.append(strong, document.createTextNode(detail));
+      privacyList.appendChild(li);
+    }
+    privacySec.append(privacyTitle, privacyList);
+    const licSec = document.createElement("section");
+    licSec.className = "pi-section";
+    const licTitle = document.createElement("h3");
+    licTitle.className = "pi-section-title";
+    licTitle.textContent = t("Software-Lizenzen (Open Source)", "Open-Source Software Licenses");
+    const licIntro = document.createElement("p");
+    licIntro.className = "pi-text";
+    licIntro.textContent = t(
+      "Dieses Spiel verwendet die folgenden Open-Source-Bibliotheken, Werkzeuge und Schriftarten:",
+      "This game uses the following open-source libraries, tools, and fonts:"
+    );
+    const licList = document.createElement("div");
+    licList.className = "pi-license-list";
+    for (const entry of getOpenSourceLicenses()) {
+      const card = document.createElement("div");
+      card.className = "pi-license-card";
+      const top = document.createElement("div");
+      top.className = "pi-license-top";
+      const name = document.createElement("span");
+      name.className = "pi-license-name";
+      name.textContent = `${entry.name} (${entry.version})`;
+      const badge = document.createElement("span");
+      badge.className = "pi-license-badge";
+      badge.textContent = entry.licenseBadge;
+      top.append(name, badge);
+      const meta = document.createElement("div");
+      meta.className = "pi-license-meta";
+      meta.textContent = `${entry.role} \xB7 ${entry.copyright}`;
+      const details = document.createElement("details");
+      details.className = "pi-details";
+      const summary = document.createElement("summary");
+      summary.textContent = t("Lizenztext anzeigen", "Show license text");
+      const pre = document.createElement("pre");
+      pre.textContent = entry.licenseText;
+      details.append(summary, pre);
+      card.append(top, meta, details);
+      licList.appendChild(card);
+    }
+    licSec.append(licTitle, licIntro, licList);
+    body.append(devSec, privacySec, licSec);
+    const footer = document.createElement("div");
+    footer.className = "pi-footer";
+    const footerNote = document.createElement("span");
+    footerNote.className = "pi-footer-note";
+    footerNote.textContent = t(
+      "\xA9 Andreas Jakl \xB7 Piraten Malreihe",
+      "\xA9 Andreas Jakl \xB7 Pirate Times Tables"
+    );
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "pi-btn";
+    closeBtn.id = "pi-close-btn";
+    closeBtn.textContent = t("Schlie\xDFen", "Close");
+    closeBtn.addEventListener("click", () => {
+      options?.onClickSfx?.();
+      closeInfoModal();
+    });
+    footer.append(footerNote, closeBtn);
+    panel.append(header, body, footer);
+    scrim.appendChild(panel);
+    scrim.addEventListener("click", (e) => {
+      if (e.target === scrim) {
+        options?.onClickSfx?.();
+        closeInfoModal();
+      }
+    });
+    keydownHandler = (e) => {
+      if (e.key === "Escape") {
+        closeInfoModal();
+      }
+    };
+    window.addEventListener("keydown", keydownHandler);
+    document.body.appendChild(scrim);
+    modalOverlay = scrim;
+    gameState.snapshot.infoModalOpen = true;
+  }
 
   // src/scenes/BootScene.ts
   var import_phaser2 = __toESM(require_phaser(), 1);
@@ -4413,8 +6334,8 @@
     });
     const handle = {
       container,
-      setLabel: (t) => {
-        txt.setText(t);
+      setLabel: (t2) => {
+        txt.setText(t2);
         return handle;
       },
       setPosition: (nx, ny) => {
@@ -4502,6 +6423,11 @@
     const draw = () => {
       const musicMuted = audioManager.isMusicMuted();
       const sfxMuted = audioManager.isSfxMuted();
+      musicLabel.setText(t("Musik", "Music"));
+      sfxLabel.setText(t("Effekte", "SFX"));
+      if (ttsLabel) {
+        ttsLabel.setText(t("Vorlesen", "Read"));
+      }
       musicBg.clear();
       musicBg.fillStyle(musicMuted ? 7877903 : 4528643, 0.9);
       musicBg.fillRoundedRect(-btnW / 2, -btnH / 2, btnW, btnH, 16);
@@ -4645,7 +6571,7 @@
     container.setVisible(supported);
     const bg = scene.add.graphics();
     const icon = scene.add.graphics();
-    const label = compact ? void 0 : scene.add.text(11, 0, "Vorlesen", {
+    const label = compact ? void 0 : scene.add.text(11, 0, t("Vorlesen", "Read"), {
       fontFamily: FONT_DISPLAY,
       fontSize: "15px",
       color: "#ffffff"
@@ -4665,7 +6591,7 @@
       if (speaking) {
         icon.fillStyle(16777215, 1);
         icon.fillRoundedRect(ix - 5, -6, 12, 12, 2);
-        label?.setText("Stopp");
+        label?.setText(t("Stopp", "Stop"));
       } else {
         icon.fillStyle(16707722, 1);
         icon.fillRect(ix - 7, -4, 4.5, 8);
@@ -4678,7 +6604,7 @@
         icon.beginPath();
         icon.arc(ix + 4.5, 0, 7.2, -0.7, 0.7);
         icon.strokePath();
-        label?.setText("Vorlesen");
+        label?.setText(t("Vorlesen", "Read"));
       }
     };
     draw();
@@ -4720,7 +6646,7 @@
     return handle;
   }
   function createProfileButton(scene, x, y, depth, onClick) {
-    return createPirateButton(scene, x, y, 96, 44, "Profil", onClick, {
+    return createPirateButton(scene, x, y, 96, 44, t("Profil", "Profile"), onClick, {
       fillColor: 1013358,
       highlightColor: 6220500,
       borderColor: 1265226,
@@ -4728,6 +6654,85 @@
       fontSize: 19,
       depth
     });
+  }
+  function createInfoButton(scene, x, y, depth, onClick, compact = false) {
+    const width = compact ? 44 : 80;
+    const label = compact ? "i" : "Info";
+    return createPirateButton(scene, x, y, width, 44, label, onClick, {
+      fillColor: 16708551,
+      highlightColor: 16777215,
+      borderColor: 7877903,
+      textColor: "#451a03",
+      fontSize: compact ? 22 : 18,
+      depth
+    });
+  }
+  function createLanguageToggleButton(scene, x, y, depth, onToggle) {
+    const w = 78;
+    const h = 44;
+    const container = scene.add.container(x, y).setDepth(depth);
+    const bg = scene.add.graphics();
+    const activePill = scene.add.graphics();
+    const deText = scene.add.text(-18, 0, "DE", {
+      fontFamily: FONT_DISPLAY,
+      fontSize: "15px",
+      color: "#451a03"
+    }).setOrigin(0.5);
+    const enText = scene.add.text(18, 0, "EN", {
+      fontFamily: FONT_DISPLAY,
+      fontSize: "15px",
+      color: "#fef3c7"
+    }).setOrigin(0.5);
+    const hitZone = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+    const draw = () => {
+      const lang = getLanguage();
+      bg.clear();
+      bg.fillStyle(4528643, 0.9);
+      bg.fillRoundedRect(-w / 2, -h / 2, w, h, 16);
+      bg.lineStyle(2.5, 16498468, 1);
+      bg.strokeRoundedRect(-w / 2, -h / 2, w, h, 16);
+      activePill.clear();
+      activePill.fillStyle(16096779, 1);
+      const pillX = lang === "de" ? -w / 2 + 4 : 1;
+      activePill.fillRoundedRect(pillX, -h / 2 + 4, w / 2 - 5, h - 8, 12);
+      deText.setColor(lang === "de" ? "#451a03" : "#fde68a");
+      enText.setColor(lang === "en" ? "#451a03" : "#fde68a");
+    };
+    draw();
+    hitZone.on("pointerover", () => {
+      const base = container.getData("baseScale") ?? 1;
+      container.setScale(base * 1.05);
+    });
+    hitZone.on("pointerout", () => {
+      const base = container.getData("baseScale") ?? 1;
+      container.setScale(base);
+    });
+    hitZone.on("pointerup", () => {
+      const base = container.getData("baseScale") ?? 1;
+      container.setScale(base);
+      audioManager.unlockAndStartMusic(scene);
+      audioManager.playSfx(scene, "sfx_click", 0.65);
+      const next = getLanguage() === "de" ? "en" : "de";
+      gameState.setAppLanguage(next);
+      draw();
+      onToggle(next);
+    });
+    container.add([bg, activePill, deText, enText, hitZone]);
+    const handle = {
+      container,
+      width: w,
+      setPosition: (nx, ny) => {
+        container.setPosition(nx, ny);
+        return handle;
+      },
+      setScale: (s) => {
+        container.setData("baseScale", s);
+        container.setScale(s);
+        return handle;
+      },
+      refresh: draw
+    };
+    return handle;
   }
 
   // src/scenes/BootScene.ts
@@ -4746,7 +6751,7 @@
       const bg = this.add.graphics();
       bg.fillGradientStyle(165063, 165063, 947344, 947344, 1);
       bg.fillRect(0, 0, width, height);
-      const loadingText = this.add.text(cx, cy - 36, "Das Piratenschiff wird beladen...", {
+      const loadingText = this.add.text(cx, cy - 36, t("Das Piratenschiff wird beladen...", "Loading the pirate ship..."), {
         fontFamily: FONT_DISPLAY,
         fontSize: "28px",
         color: "#fef3c7",
@@ -4768,7 +6773,7 @@
         barFill.fillRoundedRect(cx - barW / 2 + 4, cy + 4, fillW, barH - 8, 9);
       });
       this.load.on("complete", () => {
-        loadingText.setText("Leinen los!");
+        loadingText.setText(t("Leinen los!", "Cast off!"));
         this.assetsReady = true;
         this.tryLaunch();
       });
@@ -4886,8 +6891,8 @@
     }
   };
 
-  // src/scenes/MapScene.ts
-  var import_phaser5 = __toESM(require_phaser(), 1);
+  // src/scenes/DivisionPlayScene.ts
+  var import_phaser4 = __toESM(require_phaser(), 1);
 
   // src/celebrationEffects.ts
   var import_phaser3 = __toESM(require_phaser(), 1);
@@ -5301,292 +7306,1730 @@
     spawnCoinFountain(scene, x, y, depth + 4, coinCount, radius * 0.78, radius * 0.86);
   }
 
+  // src/divisionMissions.ts
+  var DIVISION_MISSIONS_DE = [
+    {
+      id: 1,
+      divisors: [10],
+      divisorLabel: "Geteilt durch 10",
+      title: "Flug zur Sonnentempel-Insel",
+      islandName: "Sonnentempel-Insel",
+      unlockCost: 25,
+      questionCount: 8,
+      introStory: "Piko breitet seine gr\xFCnen Fl\xFCgel aus und steigt hoch \xFCber das Archipel! In den Kronen der Sonnentempel-Insel glitzert das alte Sonnen-Amulett. L\xF6se die 10er-Teilungsr\xE4tsel auf den fliegenden Runensteinen, damit sich das goldene Tempeltor \xF6ffnet!",
+      outroStory: "Juhu! Piko landet elegant auf dem sonnigen Tempeldach und schnappt sich das strahlende Sonnen-Amulett f\xFCr Josefines Schatzkammer!",
+      treasureName: "Goldenes Sonnen-Amulett",
+      treasureLore: "Ein warm leuchtendes Medaillon aus dem alten Sonnentempel, das jedem Entdecker den Weg durch die Wolken weist.",
+      treasureFrame: 0,
+      accentColor: "#f59e0b"
+    },
+    {
+      id: 2,
+      divisors: [5],
+      divisorLabel: "Geteilt durch 5",
+      title: "\xDCber die Dschungel-Br\xFCcke",
+      islandName: "Smaragd-Dschungelruine",
+      unlockCost: 40,
+      questionCount: 8,
+      introStory: "Zwischen hohen Wasserf\xE4llen und rankenden Lianen entdeckt Piko eine verborgene Dschungelruine! Auf f\xFCnf steinernen S\xE4ulen ruht ein uralter Hinweis. Teile fair durch 5, um Piko sicher durch die Baumwipfel zur Smaragd-Krone zu lotsen!",
+      outroStory: "Bravour\xF6s geflogen! Zwischen Farnen und goldenen Bl\xFCten birgt Piko die funkelnde Smaragd-Krone und bringt sie stolz aufs Schiff!",
+      treasureName: "Smaragd-Krone",
+      treasureLore: "Aus gl\xE4nzenden Dschungelbl\xE4ttern und Gold geflochten \u2013 das geheime Zeichen der alten Inselw\xE4chter.",
+      treasureFrame: 1,
+      accentColor: "#16a34a"
+    },
+    {
+      id: 3,
+      divisors: [2],
+      divisorLabel: "Geteilt durch 2",
+      title: "R\xE4tsel der Zwillingsturm-Burg",
+      islandName: "Zwillingsturm-Burg",
+      unlockCost: 55,
+      questionCount: 8,
+      introStory: "Auf einem steilen Felsen ragen zwei uralte Burgt\xFCrme in den Himmel! Piko kreist um die verwitterten Zinnen und ersp\xE4ht im linken und rechten Turm geheimnisvolle Zahlentafeln. Halbiere jede Zahl genau durch 2, um den Kristall-Kompass zu finden!",
+      outroStory: "Volltreffer! Die beiden Burgtore schwingen gleichzeitig auf, und Piko tr\xE4gt den funkelnden Kristall-Kompass sicher durch die L\xFCfte!",
+      treasureName: "Kristall-Kompass",
+      treasureLore: "Sein gl\xE4serner Stern zeigt nicht nur nach Norden, sondern auch direkt zu vergessenen Inselsch\xE4tzen.",
+      treasureFrame: 2,
+      accentColor: "#0284c7"
+    },
+    {
+      id: 4,
+      divisors: [3],
+      divisorLabel: "Geteilt durch 3",
+      title: "Geheimnis der Moos-Zitadelle",
+      islandName: "Moos-Zitadelle",
+      unlockCost: 70,
+      questionCount: 8,
+      introStory: "Hoch \xFCber drei smaragdgr\xFCnen H\xFCgeln thront die geheimnisvolle Moos-Zitadelle! \xDCber den moosbewachsenen Mauern schweben drei Windb\xF6en mit alten Zahlen-R\xE4tseln. Hilf Piko mit der 3er-Teilung, den Weg zum Sternen-Kelch zu entschl\xFCsseln!",
+      outroStory: "Fantastisch! Im sonnigen Burghof funkelt der goldene Sternen-Kelch \u2013 Piko hebt ihn vorsichtig mit den Krallen empor!",
+      treasureName: "Sternen-Kelch",
+      treasureLore: "Ein antiker Goldkelch mit einem achtzackigen Stern, der im Sonnenlicht wie tausend Funken gl\xE4nzt.",
+      treasureFrame: 3,
+      accentColor: "#d97706"
+    },
+    {
+      id: 5,
+      divisors: [4],
+      divisorLabel: "Geteilt durch 4",
+      title: "Flug zur Windm\xFChlen-Ruine",
+      islandName: "Vier-Winde-Burgruine",
+      unlockCost: 85,
+      questionCount: 8,
+      introStory: "Vier kr\xE4ftige Inselwinde wehen um die alte Burgruine auf der Klippe! Piko nutzt die Aufwinde f\xFCr mutige Loopings und entdeckt eine verschlossene Schatzkammer. L\xF6se die 4er-Divisionsaufgaben, um den Saphir-Burgschl\xFCssel zu befreien!",
+      outroStory: "Was f\xFCr ein Flugkunstst\xFCck! Der glitzernde Saphir-Burgschl\xFCssel schwebt direkt in Pikos kleine Entdecker-Tasche!",
+      treasureName: "Saphir-Burgschl\xFCssel",
+      treasureLore: "Ein meisterhaft geschmiedeter Schl\xFCssel mit leuchtendem Saphir, der selbst die \xE4ltesten Burgtore \xF6ffnet.",
+      treasureFrame: 4,
+      accentColor: "#2563eb"
+    },
+    {
+      id: 6,
+      divisors: [6],
+      divisorLabel: "Geteilt durch 6",
+      title: "Schatzjagd an den Kristall-Klippen",
+      islandName: "Kristall-Klippen-Ruine",
+      unlockCost: 100,
+      questionCount: 8,
+      introStory: "An den schimmernden Kristall-Klippen gl\xE4nzen sechs steinerne Torb\xF6gen \xFCber dem t\xFCrkisen Meer! Piko gleitet geschickt durch die Felsen und sp\xFCrt eine seltene Rubin-Feder auf. Teile sicher durch 6, damit die Runensteine den Schatz freigeben!",
+      outroStory: "Wunderbar gel\xF6st! Hoch oben auf dem Klippenbogen erobert Piko die kostbare Rubin-Feder \u2013 ein echtes Prachtst\xFCck!",
+      treasureName: "Rubin-Feder",
+      treasureLore: "Eine in Gold gefasste Schmuckfeder mit tiefrotem Rubin, gefunden auf den h\xF6chsten Klippen des Archipels.",
+      treasureFrame: 5,
+      accentColor: "#e11d48"
+    },
+    {
+      id: 7,
+      divisors: [7, 8],
+      divisorLabel: "Geteilt durch 7 & 8",
+      title: "\xDCber die Nebel-Festung",
+      islandName: "Wolken-Nebel-Festung",
+      unlockCost: 120,
+      questionCount: 8,
+      introStory: "Zwischen wei\xDFen Wolkenb\xE4nken ragt die sagenumwobene Nebel-Festung empor! Piko zieht sein rotes Halstuch zurecht und fliegt mutig durch die goldenen Lichtstrahlen. Meistere die 7er- und 8er-Division, um die Perlen-Himmelslaterne zu bergen!",
+      outroStory: "Sensationell! Die Perlen-Himmelslaterne erstrahlt warm im Sonnenlicht und leuchtet Piko den Weg zur\xFCck zu Josefine!",
+      treasureName: "Perlen-Himmelslaterne",
+      treasureLore: "Eine zarte goldene Himmelslaterne mit schimmernden Perlen, die selbst \xFCber den Wolken nie erlischt.",
+      treasureFrame: 6,
+      accentColor: "#0d9488"
+    },
+    {
+      id: 8,
+      divisors: [9, 6, 7, 8, 4, 3],
+      divisorLabel: "9er & Meister-Teilung",
+      title: "Die K\xF6nigsburg im Himmel",
+      islandName: "Himmels-K\xF6nigsburg",
+      unlockCost: 150,
+      questionCount: 8,
+      introStory: "Ganz am Ende des Archipels erhebt sich die legend\xE4re K\xF6nigsburg hoch \xFCber den Wolken! Hier wartet der gr\xF6\xDFte Schatz aller Vogel-Missionen: das Archipel-Diadem! Zeige dein ganzes Divisions-K\xF6nnen mit der 9er-Reihe und gemischten Meister-Aufgaben!",
+      outroStory: "Unglaublich! Piko kreist jubelnd um den h\xF6chsten Turm der K\xF6nigsburg und bringt das k\xF6nigliche Archipel-Diadem sicher nach Hause!",
+      treasureName: "Archipel-Diadem",
+      treasureLore: "Das legend\xE4re goldene Diadem mit T\xFCrkis-Edelsteinen \u2013 der h\xF6chste Ehrenschatz f\xFCr wahre Divisions-Meister!",
+      treasureFrame: 7,
+      accentColor: "#9333ea"
+    }
+  ];
+  var DIVISION_MISSIONS_EN = [
+    {
+      id: 1,
+      divisors: [10],
+      divisorLabel: "Divide by 10",
+      title: "Flight to Sun Temple Isle",
+      islandName: "Sun Temple Isle",
+      unlockCost: 25,
+      questionCount: 8,
+      introStory: "Piko spreads his green wings and soars high above the archipelago! Among the palms of Sun Temple Isle gleams the ancient Sun Amulet. Solve the divide-by-10 riddles on the floating rune stones to open the golden temple gate!",
+      outroStory: "Hooray! Piko lands gracefully on the sunlit temple roof and claims the gleaming Sun Amulet for Josefine\u2019s Treasure Vault!",
+      treasureName: "Golden Sun Amulet",
+      treasureLore: "A warm glowing medallion from the ancient Sun Temple that guides explorers through the clouds.",
+      treasureFrame: 0,
+      accentColor: "#f59e0b"
+    },
+    {
+      id: 2,
+      divisors: [5],
+      divisorLabel: "Divide by 5",
+      title: "Over the Jungle Bridge",
+      islandName: "Emerald Jungle Ruins",
+      unlockCost: 40,
+      questionCount: 8,
+      introStory: "Between tall waterfalls and hanging vines, Piko spots a hidden jungle ruin! An ancient clue rests on five mossy stone pillars. Divide cleanly by 5 to guide Piko through the treetops to the Emerald Crown!",
+      outroStory: "Brilliant flying! Amid ferns and golden blossoms, Piko lifts the sparkling Emerald Crown and carries it proudly back!",
+      treasureName: "Emerald Crown",
+      treasureLore: "Woven from gleaming jungle leaves and gold \u2014 the secret crest of the ancient island guardians.",
+      treasureFrame: 1,
+      accentColor: "#16a34a"
+    },
+    {
+      id: 3,
+      divisors: [2],
+      divisorLabel: "Divide by 2",
+      title: "Riddle of Twin Tower Keep",
+      islandName: "Twin Tower Keep",
+      unlockCost: 55,
+      questionCount: 8,
+      introStory: "Two ancient stone towers rise high above a steep sea cliff! Piko circles the weathered battlements and spots carved number plaques on both towers. Halve each number by 2 to uncover the Crystal Compass!",
+      outroStory: "Direct hit! Both castle gates swing open together, and Piko carries the glittering Crystal Compass safely through the sky!",
+      treasureName: "Crystal Compass",
+      treasureLore: "Its crystal star points not only north, but straight toward forgotten island treasures.",
+      treasureFrame: 2,
+      accentColor: "#0284c7"
+    },
+    {
+      id: 4,
+      divisors: [3],
+      divisorLabel: "Divide by 3",
+      title: "Secret of the Moss Citadel",
+      islandName: "Moss Citadel",
+      unlockCost: 70,
+      questionCount: 8,
+      introStory: "High above three emerald hills stands the mysterious Moss Citadel! Three breezy updrafts carry old number riddles above the mossy castle walls. Help Piko divide by 3 to unlock the path to the Star Chalice!",
+      outroStory: "Fantastic! In the sunny courtyard gleams the golden Star Chalice \u2014 Piko lifts it gently into the sky!",
+      treasureName: "Star Chalice",
+      treasureLore: "An antique golden goblet bearing an eight-pointed star that sparkles like sunlight on waves.",
+      treasureFrame: 3,
+      accentColor: "#d97706"
+    },
+    {
+      id: 5,
+      divisors: [4],
+      divisorLabel: "Divide by 4",
+      title: "Flight to the Windmill Ruins",
+      islandName: "Four-Wind Castle Ruins",
+      unlockCost: 85,
+      questionCount: 8,
+      introStory: "Four lively island breezes swirl around the clifftop castle ruins! Piko rides the updrafts in daring loops and spots a locked treasure chamber. Solve the divide-by-4 riddles to free the Sapphire Castle Key!",
+      outroStory: "What an aerial stunt! The glittering Sapphire Castle Key glides right into Piko\u2019s little explorer satchel!",
+      treasureName: "Sapphire Castle Key",
+      treasureLore: "A masterfully forged key crowned with a bright sapphire that opens even the oldest castle vaults.",
+      treasureFrame: 4,
+      accentColor: "#2563eb"
+    },
+    {
+      id: 6,
+      divisors: [6],
+      divisorLabel: "Divide by 6",
+      title: "Treasure Hunt at Crystal Cliffs",
+      islandName: "Crystal Cliff Ruins",
+      unlockCost: 100,
+      questionCount: 8,
+      introStory: "Along the shimmering Crystal Cliffs stand six stone arches overlooking the turquoise sea! Piko glides deftly through the rocks and spots a rare Ruby Feather. Divide by 6 so the rune stones release the treasure!",
+      outroStory: "Wonderfully solved! High atop the cliff arch, Piko claims the precious Ruby Feather \u2014 a true masterpiece!",
+      treasureName: "Ruby Feather",
+      treasureLore: "A golden filigree feather set with a deep red ruby, discovered on the highest cliffs of the archipelago.",
+      treasureFrame: 5,
+      accentColor: "#e11d48"
+    },
+    {
+      id: 7,
+      divisors: [7, 8],
+      divisorLabel: "Divide by 7 & 8",
+      title: "Above the Mist Fortress",
+      islandName: "Cloud Mist Fortress",
+      unlockCost: 120,
+      questionCount: 8,
+      introStory: "Between bright white cloud banks rises the fabled Mist Fortress! Piko adjusts his red bandana and flies boldly through the golden sunbeams. Master dividing by 7 and 8 to rescue the Pearl Sky Lantern!",
+      outroStory: "Sensational! The Pearl Sky Lantern glows warmly in the sunlight and lights Piko\u2019s flight back to Josefine!",
+      treasureName: "Pearl Sky Lantern",
+      treasureLore: "A delicate golden sky lantern inlaid with shimmering pearls that never dims above the clouds.",
+      treasureFrame: 6,
+      accentColor: "#0d9488"
+    },
+    {
+      id: 8,
+      divisors: [9, 6, 7, 8, 4, 3],
+      divisorLabel: "\xF7 9 & Master Mix",
+      title: "The Sky Crown Castle",
+      islandName: "Sky Crown Castle",
+      unlockCost: 150,
+      questionCount: 8,
+      introStory: "At the far edge of the archipelago stands the legendary Sky Crown Castle above the clouds! Here awaits the grandest treasure of all flight missions: the Archipelago Diadem! Show your full division mastery with \xF7 9 and mixed challenges!",
+      outroStory: "Incredible! Piko circles the highest castle tower in triumph and carries the royal Archipelago Diadem safely home!",
+      treasureName: "Archipelago Diadem",
+      treasureLore: "The legendary golden diadem adorned with turquoise gems \u2014 the highest honor for true division masters!",
+      treasureFrame: 7,
+      accentColor: "#9333ea"
+    }
+  ];
+  function getDivisionMissions() {
+    const list = isEnglish() ? DIVISION_MISSIONS_EN : DIVISION_MISSIONS_DE;
+    return list.map((m) => ({
+      ...m,
+      introStory: formatPirateText(m.introStory),
+      outroStory: formatPirateText(m.outroStory)
+    }));
+  }
+  function getDivisionMissionById(id) {
+    const list = getDivisionMissions();
+    return list.find((m) => m.id === id) ?? list[0];
+  }
+  function getDivisionSymbol() {
+    return getLanguage() === "en" ? "\xF7" : ":";
+  }
+  function formatDivisionEquation(dividend, divisor, withQuestion = true) {
+    const sym = getDivisionSymbol();
+    return withQuestion ? `${dividend} ${sym} ${divisor} = ?` : `${dividend} ${sym} ${divisor}`;
+  }
+  function shuffle3(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+  function buildDivisionChoices2(answer) {
+    const candidates = /* @__PURE__ */ new Set();
+    const offsets = [answer - 1, answer + 1, answer - 2, answer + 2, answer + 3, answer - 3, answer + 4, answer - 4];
+    for (const val of shuffle3(offsets)) {
+      if (val >= 1 && val <= 12 && val !== answer) {
+        candidates.add(val);
+      }
+      if (candidates.size >= 3) break;
+    }
+    let fallback = 1;
+    while (candidates.size < 3) {
+      if (fallback !== answer) candidates.add(fallback);
+      fallback++;
+    }
+    return shuffle3([answer, ...Array.from(candidates).slice(0, 3)]);
+  }
+  function generateDivisionQuestions(mission) {
+    const count = mission.questionCount;
+    const pairs = [];
+    const usedKeys = /* @__PURE__ */ new Set();
+    if (mission.divisors.length === 1) {
+      const d = mission.divisors[0];
+      const quotients = shuffle3([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, count);
+      for (const q of quotients) {
+        pairs.push({ dividend: q * d, divisor: d, quotient: q });
+      }
+    } else {
+      const primaryDivisor = mission.divisors[0];
+      const primaryCount = mission.divisors.length === 2 ? Math.ceil(count / 2) : Math.ceil(count / 2);
+      const primaryQs = shuffle3([2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, primaryCount);
+      for (const q of primaryQs) {
+        const key = `${q * primaryDivisor}:${primaryDivisor}`;
+        usedKeys.add(key);
+        pairs.push({ dividend: q * primaryDivisor, divisor: primaryDivisor, quotient: q });
+      }
+      const otherDivisors = mission.divisors.slice(1);
+      const pool = [];
+      for (const d of otherDivisors) {
+        for (let q = 2; q <= 10; q++) {
+          const key = `${q * d}:${d}`;
+          if (!usedKeys.has(key)) {
+            pool.push({ dividend: q * d, divisor: d, quotient: q });
+          }
+        }
+      }
+      for (const item of shuffle3(pool)) {
+        if (pairs.length >= count) break;
+        pairs.push(item);
+      }
+    }
+    return shuffle3(pairs).map(({ dividend, divisor, quotient }) => ({
+      a: dividend,
+      b: divisor,
+      answer: quotient,
+      choices: buildDivisionChoices2(quotient)
+    }));
+  }
+  var FLIGHT_PROMPTS_DE = [
+    (a, b, island) => `Piko entdeckt ${a} glitzernde Steine vor ${island} und teilt sie auf ${b} S\xE4ulen auf!`,
+    (a, b) => `\xDCber der alten Burgmauer liegen ${a} goldene Federn f\xFCr ${b} Vogelnester \u2013 wie viele pro Nest?`,
+    (a, b) => `Auf einer verwachsenen Dschungelbr\xFCcke teilt Piko ${a} alte M\xFCnzen gerecht durch ${b}!`,
+    (a, b, island) => `Ein Windsto\xDF wirbelt ${a} Runenbl\xE4tter \xFCber ${island} in ${b} gleiche Stapel!`,
+    (a, b) => `Am Burgtor leuchten ${a} Kristalle in ${b} gleichen Reihen \u2013 wie viele sind in jeder Reihe?`,
+    (a, b) => `Piko z\xE4hlt ${a} funkelnde Beeren f\xFCr ${b} Dschungelfreunde \u2013 wie viele bekommt jeder?`,
+    (a, b, island) => `Im alten Turm von ${island} warten ${a} Schatzkarten in ${b} gleich gro\xDFen B\xFCndeln!`,
+    (a, b) => `Letzter Aufwind! Teile ${a} durch ${b}, damit sich die Schatzkammer der Ruine \xF6ffnet!`
+  ];
+  var FLIGHT_PROMPTS_EN = [
+    (a, b, island) => `Piko spots ${a} glowing stones near ${island} and splits them across ${b} pillars!`,
+    (a, b) => `Above the old castle wall lie ${a} golden feathers for ${b} nests \u2014 how many per nest?`,
+    (a, b) => `On a leafy jungle bridge, Piko shares ${a} ancient coins fairly into ${b} piles!`,
+    (a, b, island) => `A breeze swirls ${a} rune leaves over ${island} into ${b} equal stacks!`,
+    (a, b) => `At the castle gate shine ${a} crystals in ${b} equal rows \u2014 how many in each row?`,
+    (a, b) => `Piko counts ${a} bright berries for ${b} jungle friends \u2014 how many does each get?`,
+    (a, b, island) => `Inside the old tower of ${island} wait ${a} map scrolls in ${b} equal bundles!`,
+    (a, b) => `Final updraft! Divide ${a} by ${b} so the ruin\u2019s treasure chamber swings open!`
+  ];
+  function generateDivisionStoryPrompt(mission, questionIndex, dividend, divisor) {
+    const list = isEnglish() ? FLIGHT_PROMPTS_EN : FLIGHT_PROMPTS_DE;
+    const fn = list[questionIndex % list.length];
+    return fn(dividend, divisor, mission.islandName);
+  }
+  function getDivisionPraiseMessages() {
+    return isEnglish() ? [
+      "Soaring high, Piko!",
+      "Spot-on division!",
+      "Updraft unlocked!",
+      "Clever bird math!",
+      "Brilliant flight!"
+    ] : [
+      "Hoch hinaus, Piko!",
+      "Perfekt geteilt!",
+      "Aufwind frei!",
+      "Schlau gerechnet!",
+      "Klasse geflogen!"
+    ];
+  }
+  function getDivisionEncourageMessages() {
+    return isEnglish() ? [
+      "Almost! Try another rune stone (+2 coins)!",
+      "Close glide! Check the division once more!",
+      "Oops! Piko circles back \u2014 try again!"
+    ] : [
+      "Fast! Probier einen anderen Runenstein (+2 M\xFCnzen)!",
+      "Knapp daneben! Schau noch mal genau hin!",
+      "Hoppla! Piko dreht eine Schleife \u2013 noch mal!"
+    ];
+  }
+  function getDivisionQuestionCoins(mistakes) {
+    if (mistakes >= 2) return 0;
+    if (mistakes === 1) return 2;
+    return 5;
+  }
+  function getDivisionCompletionBonus(stars, missionId) {
+    const base = stars === 3 ? 16 : stars === 2 ? 10 : 6;
+    return base + (missionId >= 7 ? 6 : 0);
+  }
+
+  // src/scenes/DivisionPlayScene.ts
+  var DivisionPlayScene = class extends import_phaser4.default.Scene {
+    mission;
+    questions = [];
+    questionIndex = 0;
+    firstTryCorrect = 0;
+    mistakesOnCurrent = 0;
+    coinsEarned = 0;
+    lastBonusCoins = 0;
+    inputLocked = true;
+    storyIntroOpen = true;
+    victoryShown = false;
+    newlyFoundTreasure = false;
+    // Background & World
+    bg;
+    clouds = [];
+    pathGfx;
+    castleImg;
+    pikoSprite;
+    // Flight geometry
+    startX = 140;
+    endX = 960;
+    pathBaseY = 200;
+    pathArcHeight = 46;
+    currentProgress = 0;
+    bobTime = 0;
+    // Top HUD
+    backBtn;
+    missionPillBg;
+    missionPillText;
+    progressBg;
+    progressFill;
+    progressText;
+    coinBadge;
+    audioControls;
+    // Prompt & Equation
+    storyCardBg;
+    storyCardText;
+    storySpeakBtn;
+    plankImg;
+    equationText;
+    feedbackContainer;
+    feedbackBg;
+    feedbackText;
+    currentFeedbackBg = 15531509;
+    currentFeedbackColor = "#065f46";
+    // Floating Rune Stones
+    stones = [];
+    // Intro Modal
+    introContainer;
+    introScrim;
+    introPanel;
+    introHeaderText;
+    introBirdImg;
+    introTreasureImg;
+    introBodyText;
+    introTreasureHint;
+    introSpeakBtn;
+    introStartBtn;
+    // Victory Modal
+    victoryContainer;
+    victoryScrim;
+    victoryPanel;
+    victoryTitle;
+    victoryGlow;
+    victoryTreasureSprite;
+    victoryTreasureLabel;
+    victoryStars = [];
+    victoryOutroText;
+    victoryStatsText;
+    victorySpeakBtn;
+    victoryVaultBtn;
+    victoryNextBtn;
+    victoryMapBtn;
+    nextMissionId = null;
+    constructor() {
+      super({ key: "DivisionPlayScene" });
+    }
+    init(data) {
+      const id = data?.missionId ?? 1;
+      this.mission = getDivisionMissionById(id);
+      this.questions = generateDivisionQuestions(this.mission);
+      this.questionIndex = 0;
+      this.firstTryCorrect = 0;
+      this.mistakesOnCurrent = 0;
+      this.coinsEarned = 0;
+      this.lastBonusCoins = 0;
+      this.inputLocked = true;
+      this.storyIntroOpen = true;
+      this.victoryShown = false;
+      this.newlyFoundTreasure = false;
+      this.currentProgress = 0;
+      this.bobTime = 0;
+      this.stones = [];
+      this.clouds = [];
+      this.victoryStars = [];
+      this.nextMissionId = null;
+      gameState.playMode = "division";
+      gameState.snapshot.screen = "playing";
+      gameState.snapshot.playMode = "division";
+      gameState.snapshot.divisionMissionId = this.mission.id;
+      gameState.snapshot.questionIndex = 0;
+      gameState.snapshot.totalQuestions = this.questions.length;
+      gameState.snapshot.storyIntroOpen = true;
+      gameState.snapshot.currentEquation = "";
+      gameState.snapshot.lives = 3;
+      gameState.syncSnapshotMeta();
+    }
+    preload() {
+      if (!this.textures.exists("ruins_sky")) {
+        this.load.image("ruins_sky", "assets/backgrounds/ruins_sky.png");
+      }
+      if (!this.textures.exists("piko_bird")) {
+        this.load.image("piko_bird", "assets/sprites/piko_bird.png");
+      }
+      if (!this.textures.exists("ruin_castle")) {
+        this.load.image("ruin_castle", "assets/sprites/ruin_castle.png");
+      }
+      if (!this.textures.exists("rune_stone")) {
+        this.load.image("rune_stone", "assets/sprites/rune_stone.png");
+      }
+      if (!this.textures.exists("piko_fly_sheet")) {
+        this.load.spritesheet("piko_fly_sheet", "assets/sprites/piko_bird_fly_8x4.png", {
+          frameWidth: 512,
+          frameHeight: 512
+        });
+      }
+      if (!this.textures.exists("piko_treasures")) {
+        this.load.spritesheet("piko_treasures", "assets/sprites/piko_treasures_4x2.png", {
+          frameWidth: 1024,
+          frameHeight: 1024
+        });
+      }
+      if (!this.cache.audio.exists("piko_flight")) {
+        this.load.audio("piko_flight", "assets/audio/piko_flight.mp3");
+      }
+    }
+    create() {
+      if (!this.anims.exists("piko_fly") && this.textures.exists("piko_fly_sheet")) {
+        this.anims.create({
+          key: "piko_fly",
+          frames: this.anims.generateFrameNumbers("piko_fly_sheet", { start: 0, end: 23 }),
+          frameRate: 10,
+          repeat: -1
+        });
+      }
+      this.bg = this.add.image(0, 0, "ruins_sky").setOrigin(0.5).setDepth(0);
+      for (let i = 0; i < 4; i++) {
+        const c = this.add.graphics().setDepth(1);
+        c.fillStyle(16777215, 0.42);
+        c.fillEllipse(0, 0, 120, 40);
+        c.fillEllipse(-34, 6, 70, 30);
+        c.fillEllipse(34, 8, 76, 30);
+        c.setData("speed", 8 + i * 3.5);
+        c.setData("yFrac", 0.14 + i * 0.08);
+        c.setPosition(i * 340 % Math.max(800, this.scale.width), 100);
+        this.clouds.push(c);
+      }
+      this.pathGfx = this.add.graphics().setDepth(3);
+      this.castleImg = this.add.image(0, 0, "ruin_castle").setOrigin(0.5).setDepth(4);
+      this.pikoSprite = this.add.sprite(0, 0, "piko_fly_sheet", 0).setOrigin(0.5).setDepth(7);
+      if (this.anims.exists("piko_fly")) {
+        this.pikoSprite.play("piko_fly");
+      }
+      this.backBtn = createPirateButton(
+        this,
+        0,
+        0,
+        98,
+        44,
+        t("Karte", "Map"),
+        () => this.scene.start("MapScene"),
+        {
+          fillColor: 14251782,
+          highlightColor: 16639626,
+          borderColor: 4528643,
+          textColor: "#ffffff",
+          fontSize: 19,
+          depth: 30
+        }
+      );
+      this.missionPillBg = this.add.graphics().setDepth(28);
+      this.missionPillText = this.add.text(0, 0, `${t("Flug", "Flight")} ${this.mission.id} \xB7 ${this.mission.divisorLabel}`, {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "19px",
+        color: "#fef08a",
+        stroke: "#064e3b",
+        strokeThickness: 4
+      }).setOrigin(0.5).setDepth(29);
+      this.progressBg = this.add.graphics().setDepth(28);
+      this.progressFill = this.add.graphics().setDepth(29);
+      this.progressText = this.add.text(0, 0, `1 / ${this.questions.length}`, {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "16px",
+        color: "#ffffff",
+        stroke: "#064e3b",
+        strokeThickness: 3
+      }).setOrigin(0.5).setDepth(30);
+      this.coinBadge = createCoinBadge(this, 0, 0, 30);
+      this.audioControls = createAudioControls(this, 0, 0, 30, {
+        onTtsToggle: (enabled) => {
+          if (!enabled) return;
+          if (this.storyIntroOpen) {
+            ttsManager.speak(`${this.mission.title}. ${this.mission.introStory}`);
+          } else if (this.victoryShown) {
+            ttsManager.speak(`${this.victoryTitle.text}. ${this.victoryOutroText.text}`);
+          } else {
+            this.speakCurrentQuestion(false);
+          }
+        }
+      });
+      this.storyCardBg = this.add.graphics().setDepth(14);
+      this.storyCardText = this.add.text(0, 0, "", {
+        fontFamily: FONT_BODY,
+        fontSize: "15px",
+        color: "#064e3b",
+        fontStyle: "bold",
+        align: "center"
+      }).setOrigin(0.5).setDepth(15);
+      this.storySpeakBtn = createSpeakButton(
+        this,
+        0,
+        0,
+        16,
+        () => this.speakCurrentQuestion(true),
+        { compact: true }
+      );
+      this.plankImg = this.add.image(0, 0, "wood_plank_banner").setDepth(15);
+      this.equationText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "42px",
+        color: "#451a03",
+        stroke: "#fef3c7",
+        strokeThickness: 4
+      }).setOrigin(0.5).setDepth(16);
+      this.feedbackContainer = this.add.container(0, 0).setDepth(22).setAlpha(0);
+      this.feedbackBg = this.add.graphics();
+      this.feedbackText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "20px",
+        color: "#065f46",
+        align: "center"
+      }).setOrigin(0.5);
+      this.feedbackContainer.add([this.feedbackBg, this.feedbackText]);
+      this.createAnswerStones();
+      this.createIntroModal();
+      this.createVictoryModal();
+      const onKeyDown = (ev) => {
+        if (this.victoryShown) return;
+        if (this.storyIntroOpen) {
+          if (ev.key === "Enter" || ev.key === " ") {
+            this.dismissIntro();
+          }
+          return;
+        }
+        if (this.inputLocked) return;
+        const idx = ["1", "2", "3", "4"].indexOf(ev.key);
+        if (idx >= 0 && this.stones[idx] && !this.stones[idx].disabled) {
+          this.onStoneSelected(this.stones[idx]);
+        }
+      };
+      this.input.keyboard?.on("keydown", onKeyDown);
+      const onResize = (size) => {
+        this.applyLayout(size.width, size.height);
+      };
+      this.scale.on("resize", onResize);
+      this.events.once("shutdown", () => {
+        this.scale.off("resize", onResize);
+        this.input.keyboard?.off("keydown", onKeyDown);
+        ttsManager.stop();
+      });
+      this.loadCurrentQuestion(false);
+      this.applyLayout(this.scale.width, this.scale.height);
+      audioManager.setContext(this, "piko");
+    }
+    update(_time, delta) {
+      const dt = Math.min(0.05, delta / 1e3);
+      this.bobTime += dt;
+      const w = this.scale.width;
+      for (const cloud of this.clouds) {
+        const speed = cloud.getData("speed") || 10;
+        cloud.x += speed * dt;
+        if (cloud.x > w + 130) {
+          cloud.x = -130;
+        }
+      }
+      const targetProgress = this.questionIndex / Math.max(1, this.questions.length);
+      this.currentProgress = import_phaser4.default.Math.Linear(this.currentProgress, targetProgress, Math.min(1, dt * 5.2));
+      const px = import_phaser4.default.Math.Linear(this.startX, this.endX, this.currentProgress);
+      const arcY = -Math.sin(this.currentProgress * Math.PI) * this.pathArcHeight;
+      const bobY = Math.sin(this.bobTime * 4.2) * 7;
+      this.pikoSprite.setPosition(px, this.pathBaseY + arcY + bobY);
+      this.pikoSprite.setAngle(Math.sin(this.bobTime * 3.1) * 4);
+      gameState.snapshot.player = {
+        x: Math.round(px),
+        y: Math.round(this.pikoSprite.y),
+        progress: Number(this.currentProgress.toFixed(2))
+      };
+      if (!this.storyIntroOpen && !this.victoryShown) {
+        for (const st of this.stones) {
+          if (!st.disabled) {
+            st.container.y = st.baseY + Math.sin(this.bobTime * 2.5 + st.bobPhase) * 5;
+          }
+        }
+      }
+    }
+    createAnswerStones() {
+      for (let i = 0; i < 4; i++) {
+        const container = this.add.container(0, 0).setDepth(18);
+        const stoneImg = this.add.image(0, 0, "rune_stone").setOrigin(0.5);
+        const valueText = this.add.text(0, 0, "0", {
+          fontFamily: FONT_DISPLAY,
+          fontSize: "36px",
+          color: "#451a03",
+          stroke: "#fef3c7",
+          strokeThickness: 4
+        }).setOrigin(0.5);
+        const hitZone = this.add.zone(0, 0, 118, 118).setInteractive({ useHandCursor: true });
+        container.add([stoneImg, valueText, hitZone]);
+        const stone = {
+          container,
+          stoneImg,
+          valueText,
+          hitZone,
+          value: 0,
+          disabled: false,
+          baseX: 0,
+          baseY: 0,
+          bobPhase: i * 1.4
+        };
+        hitZone.on("pointerover", () => {
+          if (this.inputLocked || stone.disabled) return;
+          this.tweens.add({ targets: container, scaleX: 1.09, scaleY: 1.09, duration: 90, ease: "Back.easeOut" });
+        });
+        hitZone.on("pointerout", () => {
+          if (stone.disabled) return;
+          this.tweens.add({ targets: container, scaleX: 1, scaleY: 1, duration: 90 });
+        });
+        hitZone.on("pointerdown", () => {
+          if (this.inputLocked || stone.disabled) return;
+          container.setScale(0.94);
+        });
+        hitZone.on("pointerup", () => {
+          if (this.inputLocked || stone.disabled) return;
+          container.setScale(1);
+          audioManager.unlockAndStartMusic(this);
+          this.onStoneSelected(stone);
+        });
+        this.stones.push(stone);
+      }
+    }
+    createIntroModal() {
+      this.introContainer = this.add.container(0, 0).setDepth(50);
+      this.introScrim = this.add.graphics();
+      this.introPanel = this.add.graphics();
+      this.introHeaderText = this.add.text(0, 0, this.mission.title, {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "24px",
+        color: "#fef08a",
+        stroke: "#064e3b",
+        strokeThickness: 5,
+        align: "center"
+      }).setOrigin(0.5);
+      this.introBirdImg = this.add.image(0, 0, "piko_bird").setOrigin(0.5);
+      this.introTreasureImg = this.add.sprite(0, 0, "piko_treasures", this.mission.treasureFrame).setOrigin(0.5);
+      if (!gameState.isDivisionMissionCompleted(this.mission.id)) {
+        this.introTreasureImg.setTint(1976635).setAlpha(0.75);
+      }
+      this.introBodyText = this.add.text(0, 0, this.mission.introStory, {
+        fontFamily: FONT_BODY,
+        fontSize: "15.5px",
+        color: "#451a03",
+        fontStyle: "bold",
+        align: "center",
+        lineSpacing: 4
+      }).setOrigin(0.5);
+      this.introTreasureHint = this.add.text(
+        0,
+        0,
+        t(
+          `Ziel: ${this.mission.islandName} \xB7 ${this.mission.divisorLabel}`,
+          `Goal: ${this.mission.islandName} \xB7 ${this.mission.divisorLabel}`
+        ),
+        {
+          fontFamily: FONT_DISPLAY,
+          fontSize: "15px",
+          color: "#065f46",
+          align: "center"
+        }
+      ).setOrigin(0.5);
+      this.introSpeakBtn = createSpeakButton(this, 0, 0, 52, () => {
+        ttsManager.speakOrStop(`${this.mission.title}. ${this.mission.introStory}`);
+      });
+      this.introStartBtn = createPirateButton(
+        this,
+        0,
+        0,
+        210,
+        50,
+        t("Losfliegen!", "Take Off!"),
+        () => this.dismissIntro(),
+        {
+          fillColor: 1096065,
+          highlightColor: 7268279,
+          borderColor: 413243,
+          textColor: "#ffffff",
+          fontSize: 22,
+          depth: 52
+        }
+      );
+      this.introContainer.add([
+        this.introScrim,
+        this.introPanel,
+        this.introHeaderText,
+        this.introBirdImg,
+        this.introTreasureImg,
+        this.introBodyText,
+        this.introTreasureHint,
+        this.introSpeakBtn.container,
+        this.introStartBtn.container
+      ]);
+    }
+    dismissIntro() {
+      if (!this.storyIntroOpen) return;
+      this.storyIntroOpen = false;
+      this.inputLocked = false;
+      this.introContainer.setVisible(false);
+      gameState.snapshot.storyIntroOpen = false;
+      audioManager.unlockAndStartMusic(this);
+      ttsManager.stop();
+      if (ttsManager.isEnabled()) {
+        this.speakCurrentQuestion(false);
+      }
+    }
+    createVictoryModal() {
+      this.victoryContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
+      this.victoryScrim = this.add.graphics();
+      this.victoryPanel = this.add.graphics();
+      this.victoryTitle = this.add.text(0, 0, t("SCHATZ GEBORGEN!", "TREASURE FOUND!"), {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "28px",
+        color: "#fef08a",
+        stroke: "#064e3b",
+        strokeThickness: 6,
+        align: "center"
+      }).setOrigin(0.5);
+      this.victoryGlow = this.add.graphics();
+      this.victoryTreasureSprite = this.add.sprite(0, 0, "piko_treasures", this.mission.treasureFrame).setOrigin(0.5);
+      this.victoryTreasureLabel = this.add.text(0, 0, this.mission.treasureName, {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "21px",
+        color: "#b45309",
+        align: "center"
+      }).setOrigin(0.5);
+      for (let i = 0; i < 3; i++) {
+        const s = this.add.image(0, 0, "star_badge").setDisplaySize(38, 38);
+        this.victoryStars.push(s);
+      }
+      this.victoryOutroText = this.add.text(0, 0, this.mission.outroStory, {
+        fontFamily: FONT_BODY,
+        fontSize: "15px",
+        color: "#451a03",
+        fontStyle: "bold",
+        align: "center",
+        lineSpacing: 4
+      }).setOrigin(0.5);
+      this.victoryStatsText = this.add.text(0, 0, "", {
+        fontFamily: FONT_DISPLAY,
+        fontSize: "18px",
+        color: "#065f46",
+        align: "center"
+      }).setOrigin(0.5);
+      this.victorySpeakBtn = createSpeakButton(this, 0, 0, 57, () => {
+        ttsManager.speakOrStop(
+          `${this.victoryTitle.text}. ${this.mission.treasureName}. ${this.victoryOutroText.text}`
+        );
+      });
+      this.victoryVaultBtn = createPirateButton(
+        this,
+        0,
+        0,
+        174,
+        46,
+        t("Schatzkammer", "Treasure Vault"),
+        () => {
+          this.scene.start("MapScene", { openVaultTab: "vault" });
+        },
+        {
+          fillColor: 16096779,
+          highlightColor: 16707722,
+          borderColor: 7877903,
+          textColor: "#451a03",
+          fontSize: 18,
+          depth: 57
+        }
+      );
+      this.victoryNextBtn = createPirateButton(
+        this,
+        0,
+        0,
+        166,
+        46,
+        t("Nochmal fliegen", "Fly Again"),
+        () => {
+          const targetId = this.nextMissionId ?? this.mission.id;
+          this.scene.restart({ missionId: targetId });
+        },
+        {
+          fillColor: 1096065,
+          highlightColor: 7268279,
+          borderColor: 413243,
+          textColor: "#ffffff",
+          fontSize: 18,
+          depth: 57
+        }
+      );
+      this.victoryMapBtn = createPirateButton(
+        this,
+        0,
+        0,
+        118,
+        46,
+        t("Karte", "Map"),
+        () => this.scene.start("MapScene"),
+        {
+          fillColor: 165063,
+          highlightColor: 8246268,
+          borderColor: 805486,
+          textColor: "#ffffff",
+          fontSize: 18,
+          depth: 57
+        }
+      );
+      this.victoryContainer.add([
+        this.victoryScrim,
+        this.victoryPanel,
+        this.victoryTitle,
+        this.victoryGlow,
+        this.victoryTreasureSprite,
+        this.victoryTreasureLabel,
+        ...this.victoryStars,
+        this.victoryOutroText,
+        this.victoryStatsText,
+        this.victorySpeakBtn.container,
+        this.victoryVaultBtn.container,
+        this.victoryNextBtn.container,
+        this.victoryMapBtn.container
+      ]);
+    }
+    loadCurrentQuestion(speakNow) {
+      const q = this.questions[this.questionIndex];
+      if (!q) return;
+      this.mistakesOnCurrent = 0;
+      const eqStr = formatDivisionEquation(q.a, q.b, true);
+      const prompt = generateDivisionStoryPrompt(this.mission, this.questionIndex, q.a, q.b);
+      this.equationText.setText(eqStr);
+      this.storyCardText.setText(prompt);
+      this.progressText.setText(`${this.questionIndex + 1} / ${this.questions.length}`);
+      q.choices.forEach((val, idx) => {
+        const st = this.stones[idx];
+        if (!st) return;
+        st.value = val;
+        st.disabled = false;
+        st.valueText.setText(String(val));
+        st.container.setAlpha(1).setScale(1);
+        st.stoneImg.clearTint();
+      });
+      gameState.snapshot.questionIndex = this.questionIndex;
+      gameState.snapshot.currentEquation = eqStr;
+      gameState.snapshot.storyPrompt = prompt;
+      gameState.snapshot.choices = [...q.choices];
+      this.redrawProgressBar();
+      this.redrawStoryCard(this.scale.width, this.scale.height);
+      if (speakNow && ttsManager.isEnabled()) {
+        this.speakCurrentQuestion(false);
+      }
+    }
+    speakCurrentQuestion(forceToggle) {
+      const q = this.questions[this.questionIndex];
+      if (!q) return;
+      const spoken = formatEquationForSpeech(q.a, q.b, void 0, "divide");
+      if (forceToggle) {
+        ttsManager.speakOrStop(`${this.storyCardText.text} ${spoken}`);
+      } else {
+        ttsManager.speak(spoken);
+      }
+    }
+    onStoneSelected(stone) {
+      const q = this.questions[this.questionIndex];
+      if (!q) return;
+      if (stone.value === q.answer) {
+        this.inputLocked = true;
+        audioManager.playSfx(this, "sfx_correct", 0.78);
+        const gained = getDivisionQuestionCoins(this.mistakesOnCurrent);
+        if (this.mistakesOnCurrent === 0) {
+          this.firstTryCorrect++;
+        }
+        if (gained > 0) {
+          this.coinsEarned += gained;
+          gameState.addBonusCoins(gained);
+          this.coinBadge.setCoins(gameState.save.totalCoins);
+          audioManager.playSfx(this, "sfx_coin", 0.65);
+        }
+        spawnSparkleBurst(this, stone.container.x, stone.container.y, {
+          depth: 42,
+          count: 14,
+          radius: 64
+        });
+        const praises = getDivisionPraiseMessages();
+        const msg = praises[this.questionIndex % praises.length];
+        this.showFeedback(
+          gained > 0 ? `${msg}  +${gained} \u{1FA99}` : msg,
+          14482663,
+          "#14532d"
+        );
+        this.tweens.add({
+          targets: this.pikoSprite,
+          scaleX: this.pikoSprite.scaleX * 1.16,
+          scaleY: this.pikoSprite.scaleY * 1.16,
+          duration: 180,
+          yoyo: true,
+          ease: "Back.easeOut"
+        });
+        this.questionIndex++;
+        this.time.delayedCall(820, () => {
+          if (!this.sys || !this.sys.isActive()) return;
+          if (this.questionIndex >= this.questions.length) {
+            this.showVictory();
+          } else {
+            this.inputLocked = false;
+            this.loadCurrentQuestion(true);
+          }
+        });
+      } else {
+        this.mistakesOnCurrent++;
+        stone.disabled = true;
+        stone.container.setAlpha(0.45);
+        stone.stoneImg.setTint(9741240);
+        audioManager.playSfx(this, "sfx_wrong", 0.6);
+        this.tweens.add({
+          targets: stone.container,
+          x: stone.baseX + 8,
+          duration: 50,
+          yoyo: true,
+          repeat: 3,
+          onComplete: () => stone.container.setX(stone.baseX)
+        });
+        const encourages = getDivisionEncourageMessages();
+        this.showFeedback(
+          encourages[(this.mistakesOnCurrent - 1) % encourages.length],
+          16708551,
+          "#92400e"
+        );
+      }
+    }
+    showFeedback(text, bgColor, textColor) {
+      this.currentFeedbackBg = bgColor;
+      this.currentFeedbackColor = textColor;
+      this.feedbackText.setText(text).setColor(textColor);
+      const w = Math.max(200, this.feedbackText.width + 36);
+      const h = 38;
+      this.feedbackBg.clear();
+      this.feedbackBg.fillStyle(bgColor, 0.96);
+      this.feedbackBg.fillRoundedRect(-w / 2, -h / 2, w, h, 16);
+      this.feedbackBg.lineStyle(3, 417606, 1);
+      this.feedbackBg.strokeRoundedRect(-w / 2, -h / 2, w, h, 16);
+      this.tweens.killTweensOf(this.feedbackContainer);
+      this.feedbackContainer.setAlpha(1).setScale(0.88);
+      this.tweens.add({
+        targets: this.feedbackContainer,
+        scaleX: 1,
+        scaleY: 1,
+        duration: 160,
+        ease: "Back.easeOut"
+      });
+    }
+    showVictory() {
+      this.victoryShown = true;
+      this.inputLocked = true;
+      gameState.snapshot.screen = "victory";
+      const stars = calculateStars(this.firstTryCorrect, this.questions.length);
+      this.lastBonusCoins = getDivisionCompletionBonus(stars, this.mission.id);
+      this.coinsEarned += this.lastBonusCoins;
+      gameState.addBonusCoins(this.lastBonusCoins);
+      const { newlyFoundTreasure } = gameState.markDivisionMissionCompleted(this.mission.id, stars);
+      this.newlyFoundTreasure = newlyFoundTreasure;
+      this.coinBadge.setCoins(gameState.save.totalCoins);
+      const allMissions = getDivisionMissions();
+      const next = allMissions.find((m) => m.id === this.mission.id + 1);
+      if (next && gameState.isDivisionMissionUnlocked(next.id)) {
+        this.nextMissionId = next.id;
+        this.victoryNextBtn.setLabel(t("N\xE4chster Flug", "Next Flight"));
+      } else {
+        this.nextMissionId = null;
+        this.victoryNextBtn.setLabel(t("Nochmal fliegen", "Fly Again"));
+      }
+      this.victoryTitle.setText(
+        newlyFoundTreasure ? t("NEUER SCHATZ GEBORGEN!", "NEW TREASURE FOUND!") : t("FLUG GEMEISTERT!", "FLIGHT MASTERED!")
+      );
+      this.victoryTreasureLabel.setText(this.mission.treasureName);
+      this.victoryStatsText.setText(
+        t(
+          `+${this.coinsEarned} Goldm\xFCnzen \xB7 ${this.firstTryCorrect}/${this.questions.length} sofort richtig`,
+          `+${this.coinsEarned} Gold Coins \xB7 ${this.firstTryCorrect}/${this.questions.length} first try`
+        )
+      );
+      this.victoryStars.forEach((star, i) => {
+        star.setTint(i < stars ? 16777215 : 6583435).setAlpha(i < stars ? 1 : 0.45);
+      });
+      this.victoryContainer.setVisible(true);
+      this.layoutVictoryModal(this.scale.width, this.scale.height);
+      audioManager.setContext(this, "victory");
+      audioManager.playChestOpenSfx(this, "chest", 0.85);
+      spawnTreasureChestCelebration(this, this.victoryTreasureSprite.x, this.victoryTreasureSprite.y, {
+        depth: 62,
+        radius: 120
+      });
+      if (ttsManager.isEnabled()) {
+        ttsManager.speak(`${this.victoryTitle.text}. ${this.mission.treasureName}. ${this.victoryOutroText.text}`);
+      }
+    }
+    redrawProgressBar() {
+      const w = this.scale.width;
+      const isNarrow = w < 640;
+      const barW = isNarrow ? 112 : 160;
+      const barH = 24;
+      const bx = this.progressText.x;
+      const by = this.progressText.y;
+      this.progressBg.clear();
+      this.progressBg.fillStyle(413243, 0.88);
+      this.progressBg.fillRoundedRect(bx - barW / 2, by - barH / 2, barW, barH, 12);
+      this.progressBg.lineStyle(2.5, 16498468, 1);
+      this.progressBg.strokeRoundedRect(bx - barW / 2, by - barH / 2, barW, barH, 12);
+      const frac = Math.min(1, this.questionIndex / Math.max(1, this.questions.length));
+      this.progressFill.clear();
+      if (frac > 0) {
+        this.progressFill.fillStyle(1096065, 1);
+        this.progressFill.fillRoundedRect(
+          bx - barW / 2 + 3,
+          by - barH / 2 + 3,
+          Math.max(14, (barW - 6) * frac),
+          barH - 6,
+          9
+        );
+      }
+    }
+    redrawStoryCard(w, h) {
+      const safe = getSafeAreaInsets();
+      const safeW = Math.max(260, w - safe.left - safe.right - 24);
+      const cardW = Math.min(safeW, 660);
+      const hasSpeak = ttsManager.isSupported();
+      const textWrapW = cardW - (hasSpeak ? 74 : 28);
+      const isShort = h < 480;
+      this.storyCardText.setFontSize(isShort ? "12.5px" : w < 520 ? "13.5px" : "15px").setWordWrapWidth(textWrapW);
+      const cardH = Math.max(isShort ? 36 : 42, this.storyCardText.height + 14);
+      const cx = safe.left + (w - safe.left - safe.right) / 2;
+      const cy = this.storyCardText.y;
+      this.storyCardBg.clear();
+      this.storyCardBg.fillStyle(16776171, 0.94);
+      this.storyCardBg.fillRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 14);
+      this.storyCardBg.lineStyle(2.5, 366185, 1);
+      this.storyCardBg.strokeRoundedRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 14);
+      if (hasSpeak) {
+        this.storyCardText.setX(cx - 18);
+        this.storySpeakBtn.setPosition(cx + cardW / 2 - 24, cy).setScale(isShort ? 0.85 : 0.95);
+      } else {
+        this.storyCardText.setX(cx);
+      }
+    }
+    applyLayout(w, h) {
+      const pad = Math.max(10, Math.round(Math.min(w, h) * 0.022));
+      const safe = getSafeAreaInsets();
+      const padLeft = pad + safe.left;
+      const padRight = pad + safe.right;
+      const padTop = pad + safe.top;
+      const padBottom = pad + safe.bottom;
+      const safeW = Math.max(240, w - padLeft - padRight);
+      const centerX = padLeft + safeW / 2;
+      const isShort = h < 480;
+      const isNarrow = w < 680;
+      const bgScale = Math.max(w / 2048, h / 1024);
+      this.bg.setPosition(w / 2, h / 2).setScale(bgScale);
+      for (const cloud of this.clouds) {
+        const yFrac = cloud.getData("yFrac") || 0.2;
+        cloud.setY(padTop + h * yFrac);
+      }
+      const audioW = this.audioControls.width;
+      const hudY = padTop + 22;
+      const neededHudW = 104 + 130 + audioW + 24;
+      const hudScale = Math.min(isShort ? 0.86 : 1, Math.max(0.6, safeW / neededHudW));
+      this.backBtn.setScale(hudScale).setPosition(padLeft + 49 * hudScale, hudY);
+      this.audioControls.container.setScale(hudScale).setPosition(w - padRight - audioW / 2 * hudScale, hudY);
+      this.coinBadge.container.setScale(hudScale).setPosition(w - padRight - (audioW + 71) * hudScale, hudY);
+      const pillY = isNarrow ? padTop + 68 : hudY;
+      this.missionPillText.setFontSize(isShort ? "14px" : isNarrow ? "15px" : "18px");
+      const pillW = Math.min(safeW * 0.62, Math.max(180, this.missionPillText.width + 28));
+      const pillH = isShort ? 32 : 38;
+      const pillX = isNarrow ? centerX - 58 : centerX - 64;
+      this.missionPillBg.clear();
+      this.missionPillBg.fillStyle(417606, 0.92);
+      this.missionPillBg.fillRoundedRect(pillX - pillW / 2, pillY - pillH / 2, pillW, pillH, 16);
+      this.missionPillBg.lineStyle(2.5, 16498468, 1);
+      this.missionPillBg.strokeRoundedRect(pillX - pillW / 2, pillY - pillH / 2, pillW, pillH, 16);
+      this.missionPillText.setPosition(pillX, pillY);
+      const progX = Math.min(
+        w - padRight - (isNarrow ? 62 : (audioW + 145) * hudScale + 88),
+        pillX + pillW / 2 + (isNarrow ? 66 : 92)
+      );
+      this.progressText.setPosition(progX, pillY);
+      this.redrawProgressBar();
+      const skyTop = pillY + pillH / 2 + (isShort ? 18 : 28);
+      const skyH = isShort ? h * 0.23 : h * 0.25;
+      this.pathBaseY = skyTop + skyH * 0.62;
+      this.pathArcHeight = Math.min(48, skyH * 0.34);
+      this.startX = padLeft + Math.min(110, safeW * 0.14);
+      this.endX = w - padRight - Math.min(115, safeW * 0.15);
+      const castleSize = isShort ? Math.min(96, h * 0.24) : Math.max(96, Math.min(152, Math.round(Math.min(w * 0.16, h * 0.24))));
+      this.castleImg.setPosition(this.endX + 10, this.pathBaseY - 4).setDisplaySize(castleSize, castleSize);
+      const pikoSize = isShort ? 72 : Math.max(76, Math.min(118, Math.round(Math.min(w * 0.12, h * 0.18))));
+      this.pikoSprite.setDisplaySize(pikoSize, pikoSize);
+      this.pathGfx.clear();
+      const steps = 18;
+      for (let i = 0; i <= steps; i++) {
+        const frac = i / steps;
+        const x = import_phaser4.default.Math.Linear(this.startX, this.endX - castleSize * 0.22, frac);
+        const y = this.pathBaseY - Math.sin(frac * Math.PI) * this.pathArcHeight;
+        this.pathGfx.fillStyle(16777215, 0.72);
+        this.pathGfx.fillCircle(x, y, i % 2 === 0 ? 4.5 : 3);
+        this.pathGfx.fillStyle(16707722, 0.9);
+        this.pathGfx.fillCircle(x, y, i % 2 === 0 ? 3 : 2);
+      }
+      const storyY = this.pathBaseY + (isShort ? 38 : 58);
+      this.storyCardText.setPosition(centerX, storyY);
+      this.redrawStoryCard(w, h);
+      const plankY = storyY + (isShort ? 48 : 66);
+      const plankW = Math.min(safeW * 0.82, isShort ? 310 : 410);
+      const plankH = isShort ? 58 : 78;
+      this.plankImg.setPosition(centerX, plankY).setDisplaySize(plankW, plankH);
+      this.equationText.setPosition(centerX, plankY - 2).setFontSize(isShort ? "28px" : w < 440 ? "32px" : "40px");
+      this.feedbackContainer.setPosition(centerX, plankY + plankH / 2 + (isShort ? 18 : 24));
+      const stonesAreaTop = plankY + plankH / 2 + (isShort ? 34 : 50);
+      const stonesAreaBottom = h - padBottom - (isShort ? 10 : 18);
+      const availH = Math.max(84, stonesAreaBottom - stonesAreaTop);
+      const useGrid2x2 = w < 520 && h > 560;
+      if (useGrid2x2) {
+        const stoneSize = Math.max(82, Math.min(118, Math.floor(Math.min(safeW * 0.38, availH * 0.44))));
+        const colGap = Math.min(168, safeW * 0.42);
+        const rowGap = Math.min(126, availH * 0.48);
+        const midY = stonesAreaTop + availH / 2;
+        this.stones.forEach((st, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          st.baseX = centerX + (col === 0 ? -colGap / 2 : colGap / 2);
+          st.baseY = midY + (row === 0 ? -rowGap / 2 : rowGap / 2);
+          st.container.setPosition(st.baseX, st.baseY);
+          st.stoneImg.setDisplaySize(stoneSize, stoneSize);
+          st.valueText.setFontSize(`${Math.round(stoneSize * 0.38)}px`);
+          st.hitZone.setSize(stoneSize + 10, stoneSize + 10);
+        });
+      } else {
+        const stoneSize = Math.max(
+          74,
+          Math.min(isShort ? 88 : 124, Math.floor(Math.min((safeW - 48) / 4.2, availH * 0.88)))
+        );
+        const spacing = Math.min(stoneSize + 36, safeW / 4.15);
+        const rowY = stonesAreaTop + availH / 2;
+        this.stones.forEach((st, i) => {
+          st.baseX = centerX + (i - 1.5) * spacing;
+          st.baseY = rowY;
+          st.container.setPosition(st.baseX, st.baseY);
+          st.stoneImg.setDisplaySize(stoneSize, stoneSize);
+          st.valueText.setFontSize(`${Math.round(stoneSize * 0.38)}px`);
+          st.hitZone.setSize(stoneSize + 10, stoneSize + 10);
+        });
+      }
+      if (this.storyIntroOpen) this.layoutIntroModal(w, h);
+      if (this.victoryShown) this.layoutVictoryModal(w, h);
+    }
+    layoutIntroModal(w, h) {
+      const safe = getSafeAreaInsets();
+      this.introScrim.clear();
+      this.introScrim.fillStyle(988970, 0.68);
+      this.introScrim.fillRect(0, 0, w, h);
+      const pw = Math.min(w - safe.left - safe.right - 24, 560);
+      const ph = Math.min(h - safe.top - safe.bottom - 24, 460);
+      const px = safe.left + (w - safe.left - safe.right) / 2;
+      const py = safe.top + (h - safe.top - safe.bottom) / 2;
+      this.introPanel.clear();
+      this.introPanel.fillStyle(16776171, 0.98);
+      this.introPanel.fillRoundedRect(px - pw / 2, py - ph / 2, pw, ph, 24);
+      this.introPanel.lineStyle(5, 417606, 1);
+      this.introPanel.strokeRoundedRect(px - pw / 2, py - ph / 2, pw, ph, 24);
+      this.introPanel.fillStyle(1096065, 1);
+      this.introPanel.fillRoundedRect(px - pw / 2 + 10, py - ph / 2 + 10, pw - 20, 50, 16);
+      this.introHeaderText.setPosition(px, py - ph / 2 + 35).setFontSize(pw < 360 ? "18px" : "22px").setWordWrapWidth(pw - 36);
+      const artY = py - ph * 0.17;
+      const birdSize = Math.min(106, ph * 0.24);
+      const trSize = Math.min(82, ph * 0.19);
+      this.introBirdImg.setPosition(px - pw * 0.17, artY).setDisplaySize(birdSize, birdSize);
+      this.introTreasureImg.setPosition(px + pw * 0.17, artY).setDisplaySize(trSize, trSize);
+      this.introTreasureHint.setPosition(px, artY + birdSize * 0.52 + 8).setFontSize(pw < 380 ? "13px" : "15px").setWordWrapWidth(pw - 40);
+      const btnY = py + ph / 2 - 38;
+      const bodyTop = this.introTreasureHint.y + 18;
+      const bodyBottom = btnY - 38;
+      const availBodyH = Math.max(60, bodyBottom - bodyTop);
+      let fSize = pw < 380 ? 13 : 15;
+      this.introBodyText.setFontSize(`${fSize}px`).setWordWrapWidth(pw - 44);
+      while (this.introBodyText.height > availBodyH && fSize > 10.5) {
+        fSize -= 0.5;
+        this.introBodyText.setFontSize(`${fSize}px`);
+      }
+      this.introBodyText.setPosition(px, bodyTop + availBodyH / 2);
+      const btnScale = Math.min(1, (pw - 36) / 360);
+      if (ttsManager.isSupported()) {
+        this.introSpeakBtn.setScale(btnScale).setPosition(px - 116 * btnScale, btnY);
+        this.introStartBtn.setScale(btnScale).setPosition(px + 60 * btnScale, btnY);
+      } else {
+        this.introStartBtn.setScale(btnScale).setPosition(px, btnY);
+      }
+    }
+    layoutVictoryModal(w, h) {
+      const safe = getSafeAreaInsets();
+      this.victoryScrim.clear();
+      this.victoryScrim.fillStyle(988970, 0.72);
+      this.victoryScrim.fillRect(0, 0, w, h);
+      const pw = Math.min(w - safe.left - safe.right - 24, 580);
+      const ph = Math.min(h - safe.top - safe.bottom - 20, 500);
+      const px = safe.left + (w - safe.left - safe.right) / 2;
+      const py = safe.top + (h - safe.top - safe.bottom) / 2;
+      this.victoryPanel.clear();
+      this.victoryPanel.fillStyle(16776171, 0.98);
+      this.victoryPanel.fillRoundedRect(px - pw / 2, py - ph / 2, pw, ph, 24);
+      this.victoryPanel.lineStyle(5, 417606, 1);
+      this.victoryPanel.strokeRoundedRect(px - pw / 2, py - ph / 2, pw, ph, 24);
+      this.victoryPanel.fillStyle(1096065, 1);
+      this.victoryPanel.fillRoundedRect(px - pw / 2 + 10, py - ph / 2 + 10, pw - 20, 50, 16);
+      this.victoryTitle.setPosition(px, py - ph / 2 + 35).setFontSize(pw < 360 ? "19px" : "24px");
+      const trY = py - ph * 0.17;
+      const trSize = Math.min(112, ph * 0.24);
+      this.victoryGlow.clear();
+      this.victoryGlow.fillStyle(16707722, 0.55);
+      this.victoryGlow.fillCircle(px, trY, trSize * 0.56);
+      this.victoryGlow.lineStyle(3, 16096779, 0.9);
+      this.victoryGlow.strokeCircle(px, trY, trSize * 0.56);
+      this.victoryTreasureSprite.setPosition(px, trY).setDisplaySize(trSize, trSize);
+      this.victoryTreasureLabel.setPosition(px, trY + trSize * 0.56 + 14).setFontSize(pw < 360 ? "17px" : "21px");
+      const starsY = this.victoryTreasureLabel.y + 30;
+      const starSize = Math.min(34, ph * 0.075);
+      this.victoryStars.forEach((s, i) => {
+        s.setPosition(px + (i - 1) * (starSize + 10), starsY).setDisplaySize(starSize, starSize);
+      });
+      const btnY = py + ph / 2 - 36;
+      const statsY = btnY - 40;
+      this.victoryStatsText.setPosition(px, statsY).setFontSize(pw < 380 ? "14px" : "17px");
+      const outroTop = starsY + starSize * 0.6 + 8;
+      const outroAvailH = Math.max(46, statsY - 16 - outroTop);
+      let fSize = pw < 380 ? 12.5 : 14.5;
+      this.victoryOutroText.setFontSize(`${fSize}px`).setWordWrapWidth(pw - 44);
+      while (this.victoryOutroText.height > outroAvailH && fSize > 10) {
+        fSize -= 0.5;
+        this.victoryOutroText.setFontSize(`${fSize}px`);
+      }
+      this.victoryOutroText.setPosition(px, outroTop + outroAvailH / 2);
+      this.victorySpeakBtn.setScale(0.85).setPosition(px + pw / 2 - 64, py - ph / 2 + 86);
+      const btnScale = Math.min(0.95, (pw - 32) / 486);
+      this.victoryVaultBtn.setScale(btnScale).setPosition(px - 144 * btnScale, btnY);
+      this.victoryNextBtn.setScale(btnScale).setPosition(px + 28 * btnScale, btnY);
+      this.victoryMapBtn.setScale(btnScale).setPosition(px + 178 * btnScale, btnY);
+    }
+  };
+
+  // src/scenes/MapScene.ts
+  var import_phaser6 = __toESM(require_phaser(), 1);
+
   // src/certificates.ts
-  function formatTodayGerman() {
+  function formatTodayDate() {
     const d = /* @__PURE__ */ new Date();
     const dd = String(d.getDate()).padStart(2, "0");
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const yyyy = d.getFullYear();
-    return `${dd}.${mm}.${yyyy}`;
+    return isEnglish() ? `${mm}/${dd}/${yyyy}` : `${dd}.${mm}.${yyyy}`;
+  }
+  function formatStoredDate(raw) {
+    if (!isEnglish()) return raw;
+    const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(raw.trim());
+    if (m) {
+      return `${m[2]}/${m[1]}/${m[3]}`;
+    }
+    return raw;
   }
   function getDateFor(save, id) {
     const stored = save.earnedDates?.[id];
-    return stored && stored.trim().length > 0 ? stored : formatTodayGerman();
+    return stored && stored.trim().length > 0 ? formatStoredDate(stored) : formatTodayDate();
   }
   var CHAPTER_HONORS = {
     1: {
       honorTitle: "Seefahrerin der Zehner-Bucht",
+      honorTitleEn: "Voyager of Tenfold Bay",
       dedication: "hat die 10er-Reihe in der Zehner-Bucht gemeistert und die kleine Meeresschildkr\xF6te mutig gerettet!",
+      dedicationEn: "mastered the 10\xD7 table in Tenfold Bay and bravely rescued the little sea turtle!",
       sealText: "10er",
+      sealTextEn: "10\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     2: {
       honorTitle: "Sturmbezwingerin vom F\xFCnfer-Riff",
+      honorTitleEn: "Storm Tamer of Five-Star Reef",
       dedication: "hat die 5er-Reihe am F\xFCnfer-Riff geknackt und gemeinsam mit Oktopus Oskar die Schatzkisten geborgen!",
+      dedicationEn: "cracked the 5\xD7 table at Five-Star Reef and rescued the sunken treasure chests with Oscar the Octopus!",
       sealText: "5er",
+      sealTextEn: "5\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     3: {
       honorTitle: "Kompass-Retterin der Zweier-Lagune",
+      honorTitleEn: "Compass Hero of Twin Lagoon",
       dedication: "hat die 2er-Reihe in der Zweier-Lagune gemeistert und den Kompass vom frechen \xC4ffchen Bongo zur\xFCckgeholt!",
+      dedicationEn: "mastered the 2\xD7 table in Twin Lagoon and won the compass back from cheeky monkey Bongo!",
       sealText: "2er",
+      sealTextEn: "2\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     4: {
       honorTitle: "Leuchtturm-W\xE4chterin der Dreier-Insel",
+      honorTitleEn: "Lighthouse Keeper of Triple Isle",
       dedication: "hat die 3er-Reihe auf der Dreier-Insel gel\xF6st und das goldene Leuchtfeuer \xFCber dem Meer entz\xFCndet!",
+      dedicationEn: "solved the 3\xD7 table on Triple Isle and lit the golden lighthouse beacon across the sea!",
       sealText: "3er",
+      sealTextEn: "3\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     5: {
       honorTitle: "Wettrennen-Siegerin vom Vierer-Kap",
+      honorTitleEn: "Race Champion of Four-Wind Cape",
       dedication: "hat die 4er-Reihe am Vierer-Kap bezwungen und das gro\xDFe Nebel-Wettrennen gegen K\xE4pt\u2019n Krabbelbart gewonnen!",
+      dedicationEn: "conquered the 4\xD7 table at Four-Wind Cape and won the great fog race against Captain Scuttlebeard!",
       sealText: "4er",
+      sealTextEn: "4\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     6: {
       honorTitle: "Kristall-Entdeckerin vom Sechser-Atoll",
+      honorTitleEn: "Crystal Explorer of Six-Gem Atoll",
       dedication: "hat die 6er-Reihe im Sechser-Atoll bravour\xF6s gel\xF6st und die leuchtende Kristallh\xF6hle erkundet!",
+      dedicationEn: "brilliantly solved the 6\xD7 table at Six-Gem Atoll and explored the glowing crystal cave!",
       sealText: "6er",
+      sealTextEn: "6\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     7: {
       honorTitle: "Tempel-Forscherin der Siebener-K\xFCste",
+      honorTitleEn: "Temple Explorer of Seven-Palm Coast",
       dedication: "hat die 7er-Reihe an der Siebener-K\xFCste gemeistert und das alte Steintor des Dschungeltempels ge\xF6ffnet!",
+      dedicationEn: "mastered the 7\xD7 table on Seven-Palm Coast and opened the ancient stone gate of the jungle temple!",
       sealText: "7er",
+      sealTextEn: "7\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     8: {
       honorTitle: "Delfin-Retterin vom Achter-Hafen",
+      honorTitleEn: "Dolphin Rescuer of Eight-Bell Harbor",
       dedication: "hat die 8er-Reihe im Achter-Hafen sicher gerechnet und den kleinen Delfin aus dem Netz befreit!",
+      dedicationEn: "confidently solved the 8\xD7 table at Eight-Bell Harbor and freed the little dolphin from the net!",
       sealText: "8er",
+      sealTextEn: "8\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     9: {
       honorTitle: "Runen-Meisterin am Neuner-Felsen",
+      honorTitleEn: "Rune Master of Nine-Crag Rocks",
       dedication: "hat die 9er-Reihe am Neuner-Felsen bei Blitz und Donner gel\xF6st und alle goldenen Runen erweckt!",
+      dedicationEn: "solved the 9\xD7 table at Nine-Crag Rocks through thunder and lightning and awakened all golden runes!",
       sealText: "9er",
+      sealTextEn: "9\xD7",
       spritePath: "assets/sprites/map_island.png"
     },
     10: {
       honorTitle: "Heldin der Goldschatz-Insel",
+      honorTitleEn: "Hero of Gold Treasure Isle",
       dedication: "hat das Schatz-Finale auf der Goldschatz-Insel bestanden und die legend\xE4re Regenbogen-Schatztruhe ge\xF6ffnet!",
+      dedicationEn: "triumphed in the Treasure Finale on Gold Treasure Isle and opened the legendary Rainbow Treasure Chest!",
       sealText: "SCHATZ",
+      sealTextEn: "GOLD",
       spritePath: "assets/sprites/treasure_island.png"
     },
     11: {
       honorTitle: "Legende der Kronenschatz-Insel",
+      honorTitleEn: "Legend of Crown Treasure Isle",
       dedication: "hat im Gro\xDFen Finale alle Einmaleins-Reihen von 1er bis 10er gemeistert und die Krone der sieben Meere errungen!",
+      dedicationEn: "mastered every times table from 1\xD7 to 10\xD7 in the Grand Finale and claimed the Crown of the Seven Seas!",
       sealText: "KRONE",
+      sealTextEn: "CROWN",
       spritePath: "assets/sprites/treasure_chest_states_2x1.png",
       spriteHalf: "right"
     }
   };
-  var CHAPTER_CERTIFICATES = LEVELS.map((lvl) => {
-    const honor = CHAPTER_HONORS[lvl.id];
-    const isFinale = lvl.id === 11;
-    return {
-      id: `chapter_${lvl.id}`,
-      kind: "chapter",
-      levelId: lvl.id,
-      badgeLabel: isFinale ? "Kapitel 11 \xB7 Finale" : `Kapitel ${lvl.id}`,
-      title: lvl.title,
-      subtitle: lvl.islandName,
-      honorTitle: honor.honorTitle,
-      dedicationTemplate: honor.dedication,
-      lockedHint: `Schlie\xDFe Kapitel ${lvl.id} (${lvl.title}) auf der Schatzkarte ab.`,
-      spritePath: honor.spritePath,
-      spriteHalf: honor.spriteHalf,
-      theme: isFinale ? "finale" : "parchment",
-      downloadFilename: `piraten-urkunde-kapitel-${lvl.id}.png`,
-      evaluate: (save) => {
-        const unlocked = save.completedLevels.includes(lvl.id) || (save.stars[lvl.id] ?? 0) > 0;
-        const stars = Math.max(
-          unlocked ? 1 : 0,
-          save.stars[lvl.id] ?? 0,
-          save.lockStars[lvl.id] ?? 0,
-          save.cannonStars[lvl.id] ?? 0
-        );
-        const extraBadges = [];
-        if (save.lockCompletedLevels.includes(lvl.id)) extraBadges.push("Zahlenschloss \u2713");
-        if (save.cannonCompletedLevels.includes(lvl.id)) extraBadges.push("Kanone \u2713");
-        if (save.bonusCompletedLevels.includes(lvl.id)) extraBadges.push("Bonus-Insel \u2713");
-        const milestoneText = unlocked ? `${stars} von 3 Sternen${extraBadges.length > 0 ? ` \xB7 ${extraBadges.join(" \xB7 ")}` : ""}` : `Noch gesperrt \xB7 ${lvl.subtitle}`;
-        return {
-          unlocked,
-          stars: unlocked ? stars : 0,
-          milestoneText,
-          extraBadges,
-          sealText: honor.sealText,
-          earnedDate: getDateFor(save, `chapter_${lvl.id}`)
-        };
+  function getChapterCertificates() {
+    const en = isEnglish();
+    return getLevels().map((lvl) => {
+      const honor = CHAPTER_HONORS[lvl.id];
+      const isFinale = lvl.id === 11;
+      return {
+        id: `chapter_${lvl.id}`,
+        kind: "chapter",
+        levelId: lvl.id,
+        badgeLabel: isFinale ? en ? "Chapter 11 \xB7 Finale" : "Kapitel 11 \xB7 Finale" : en ? `Chapter ${lvl.id}` : `Kapitel ${lvl.id}`,
+        title: lvl.title,
+        subtitle: lvl.islandName,
+        honorTitle: en ? honor.honorTitleEn : honor.honorTitle,
+        dedicationTemplate: en ? honor.dedicationEn : honor.dedication,
+        lockedHint: en ? `Complete Chapter ${lvl.id} (${lvl.title}) on the treasure map.` : `Schlie\xDFe Kapitel ${lvl.id} (${lvl.title}) auf der Schatzkarte ab.`,
+        spritePath: honor.spritePath,
+        spriteHalf: honor.spriteHalf,
+        theme: isFinale ? "finale" : "parchment",
+        downloadFilename: en ? `pirate-certificate-chapter-${lvl.id}.png` : `piraten-urkunde-kapitel-${lvl.id}.png`,
+        evaluate: (save) => {
+          const unlocked = save.completedLevels.includes(lvl.id) || (save.stars[lvl.id] ?? 0) > 0;
+          const stars = Math.max(
+            unlocked ? 1 : 0,
+            save.stars[lvl.id] ?? 0,
+            save.lockStars[lvl.id] ?? 0,
+            save.cannonStars[lvl.id] ?? 0
+          );
+          const extraBadges = [];
+          if (save.lockCompletedLevels.includes(lvl.id))
+            extraBadges.push(t("Zahlenschloss \u2713", "Number Lock \u2713"));
+          if (save.cannonCompletedLevels.includes(lvl.id))
+            extraBadges.push(t("Kanone \u2713", "Cannon \u2713"));
+          if (save.bonusCompletedLevels.includes(lvl.id))
+            extraBadges.push(t("Bonus-Insel \u2713", "Bonus Island \u2713"));
+          const milestoneText = unlocked ? t(
+            `${stars} von 3 Sternen${extraBadges.length > 0 ? ` \xB7 ${extraBadges.join(" \xB7 ")}` : ""}`,
+            `${stars} of 3 Stars${extraBadges.length > 0 ? ` \xB7 ${extraBadges.join(" \xB7 ")}` : ""}`
+          ) : t(`Noch gesperrt \xB7 ${lvl.subtitle}`, `Still locked \xB7 ${lvl.subtitle}`);
+          return {
+            unlocked,
+            stars: unlocked ? stars : 0,
+            milestoneText,
+            extraBadges,
+            sealText: isEnglish() ? honor.sealTextEn : honor.sealText,
+            earnedDate: getDateFor(save, `chapter_${lvl.id}`)
+          };
+        }
+      };
+    });
+  }
+  function getSpecialBadges() {
+    const en = isEnglish();
+    return [
+      {
+        id: "badge_finale",
+        kind: "badge",
+        badgeLabel: en ? "Grand Finale" : "Gro\xDFes Finale",
+        title: en ? "Crown Treasure Legend" : "Kronenschatz-Legende",
+        subtitle: en ? "Chapter 11 Badge" : "Kapitel 11 Abzeichen",
+        honorTitle: en ? "Grand Captain of the Crown Treasure" : "Gro\xDFkapit\xE4nin des Kronenschatzes",
+        dedicationTemplate: en ? "conquered all 11 chapters and claimed the legendary Golden Crown Treasure of the seven seas!" : "hat alle 11 Kapitel bezwungen und den sagenhaften Goldenen Kronenschatz der sieben Meere gehoben!",
+        lockedHint: en ? "Master Chapter 11 on Crown Treasure Isle." : "Meistere Kapitel 11 auf der Kronenschatz-Insel.",
+        spritePath: "assets/sprites/treasure_chest_states_2x1.png",
+        spriteHalf: "right",
+        theme: "finale",
+        downloadFilename: en ? "pirate-badge-crown-legend.png" : "piraten-abzeichen-kronenschatz-legende.png",
+        evaluate: (save) => {
+          const unlocked = save.completedLevels.includes(11) || (save.stars[11] ?? 0) > 0;
+          const stars = Math.max(unlocked ? 1 : 0, save.stars[11] ?? 0);
+          return {
+            unlocked,
+            stars: unlocked ? stars : 0,
+            milestoneText: unlocked ? t(
+              `Alle 11 Kapitel & Gro\xDFes Finale gemeistert (${stars}/3 \u2605)`,
+              `All 11 Chapters & Grand Finale mastered (${stars}/3 \u2605)`
+            ) : t(
+              `${save.completedLevels.length} / 11 Kapitel abgeschlossen`,
+              `${save.completedLevels.length} / 11 Chapters completed`
+            ),
+            extraBadges: unlocked ? [t("Kronenschatz", "Crown Treasure"), t("1er\u201310er Reihen", "1\xD7\u201310\xD7 Tables")] : [],
+            sealText: t("LEGENDE", "LEGEND"),
+            earnedDate: getDateFor(save, "badge_finale")
+          };
+        }
+      },
+      {
+        id: "badge_bonus",
+        kind: "badge",
+        badgeLabel: en ? "Time Trial" : "Zeit-Abenteuer",
+        title: en ? "Bonus Island Master" : "Bonus-Insel-Meister",
+        subtitle: en ? "Speed Math Badge" : "Schnellrechner-Abzeichen",
+        honorTitle: en ? "Lightning-Fast Bonus Island Master" : "Blitzschnelle Bonus-Insel-Meisterin",
+        dedicationTemplate: en ? "bravely raced against the hourglass and claimed secret treasures on Bonus Island!" : "hat mutig gegen die Sanduhr gerechnet und geheime Sch\xE4tze auf der Bonus-Insel erobert!",
+        lockedHint: en ? "Complete at least one Bonus Island against the clock." : "Meistere mindestens eine Bonus-Insel auf Zeit.",
+        spritePath: "assets/sprites/treasure_island.png",
+        theme: "bonus",
+        downloadFilename: en ? "pirate-badge-bonus-master.png" : "piraten-abzeichen-bonus-insel-meister.png",
+        evaluate: (save) => {
+          const count = save.bonusCompletedLevels.length;
+          const unlocked = count >= 1;
+          return {
+            unlocked,
+            milestoneText: unlocked ? t(
+              `${count} / 11 Bonus-Inseln auf Zeit gemeistert`,
+              `${count} / 11 Bonus Islands beat the clock`
+            ) : t("0 / 11 Bonus-Inseln gemeistert", "0 / 11 Bonus Islands completed"),
+            extraBadges: count >= 11 ? [t("Alle 11 Bonus-Inseln!", "All 11 Bonus Islands!")] : count >= 5 ? [t("Tempo-Profi", "Speed Pro")] : [],
+            sealText: `${Math.max(1, count)}/11`,
+            earnedDate: getDateFor(save, "badge_bonus")
+          };
+        }
+      },
+      {
+        id: "badge_cannon",
+        kind: "badge",
+        badgeLabel: en ? "Storm Voyage" : "Sturm-Fahrt",
+        title: en ? "Storm Cannon Captain" : "Sturm-Kanonen-Kapit\xE4n",
+        subtitle: en ? "Cannon Voyage Badge" : "Kanonen-Fahrt Abzeichen",
+        honorTitle: en ? "Sharpshooting Storm Cannon Captain" : "Treffsichere Sturm-Kanonen-Kapit\xE4nin",
+        dedicationTemplate: en ? "aimed at the right number buoys through a raging pirate storm and hit the target!" : "hat im tobenden Piraten-Sturm die richtigen Zahlen-Ziele anvisiert und zielsicher getroffen!",
+        lockedHint: en ? "Win at least one Cannon Voyage in the storm." : "Gewinne mindestens eine Kanonen-Fahrt im Sturm.",
+        spritePath: "assets/sprites/pirate_ship.png",
+        theme: "cannon",
+        downloadFilename: en ? "pirate-badge-storm-cannon-captain.png" : "piraten-abzeichen-sturm-kanonen-kapitaen.png",
+        evaluate: (save) => {
+          const count = save.cannonCompletedLevels.length;
+          const unlocked = count >= 1;
+          return {
+            unlocked,
+            milestoneText: unlocked ? t(
+              `${count} / 11 Kanonen-Fahrten im Sturm gewonnen`,
+              `${count} / 11 Storm Cannon Voyages won`
+            ) : t("0 / 11 Kanonen-Fahrten gewonnen", "0 / 11 Cannon Voyages won"),
+            extraBadges: count >= 11 ? [t("Sturm-Legende!", "Storm Legend!")] : count >= 5 ? [t("Meister-Sch\xFCtzin", "Master Gunner")] : [],
+            sealText: t("STURM", "STORM"),
+            earnedDate: getDateFor(save, "badge_cannon")
+          };
+        }
+      },
+      {
+        id: "badge_bottle",
+        kind: "badge",
+        badgeLabel: en ? "Secret Find" : "Geheimfund",
+        title: en ? "Bottle Mail Explorer" : "Flaschenpost-Entdecker",
+        subtitle: en ? "Treasure Hunt at Sea" : "Schatzsuche auf See",
+        honorTitle: en ? "Eagle-Eyed Bottle Mail Explorer" : "Adler\xE4ugige Flaschenpost-Entdeckerin",
+        dedicationTemplate: en ? "fished a sparkling secret message in a bottle from the wide ocean waves with Koko!" : "hat mit Kokos Hilfe eine glitzernde geheime Flaschenpost aus den weiten Wellen gefischt!",
+        lockedHint: en ? "Fish a secret message in a bottle from the ocean on the treasure map." : "Fische eine geheime Flaschenpost aus dem Meer auf der Schatzkarte.",
+        spritePath: "assets/sprites/message_bottle.png",
+        theme: "bottle",
+        downloadFilename: en ? "pirate-badge-bottle-explorer.png" : "piraten-abzeichen-flaschenpost-entdecker.png",
+        evaluate: (save) => {
+          const count = Math.max(save.bottlesCollected ?? 0, getBottlesCollectedCount());
+          const unlocked = count >= 1;
+          return {
+            unlocked,
+            milestoneText: unlocked ? t(
+              `${count} geheime ${count === 1 ? "Flaschenpost" : "Flaschenposten"} entdeckt`,
+              `${count} secret ${count === 1 ? "bottle message" : "bottle messages"} found`
+            ) : t("Noch keine Flaschenpost entdeckt", "No bottle mail found yet"),
+            extraBadges: count >= 5 ? [t("Meeres-Sp\xFCrnase", "Sea Sleuth")] : [],
+            sealText: t("FUND", "FIND"),
+            earnedDate: getDateFor(save, "badge_bottle")
+          };
+        }
+      },
+      {
+        id: "badge_lock",
+        kind: "badge",
+        badgeLabel: en ? "Code Cracker" : "Zahlen-Knacker",
+        title: en ? "Number Lock Pro" : "Zahlenschloss-Profi",
+        subtitle: en ? "Mental Math Challenge" : "Freies Kopfrechnen",
+        honorTitle: en ? "Master Number Lock Cracker" : "Meisterhafte Zahlenschloss-Knackerin",
+        dedicationTemplate: en ? "cracked a heavy pirate combination lock completely from memory without multiple choice!" : "hat ein schweres Piraten-Zahlenschloss ganz ohne Antwort-Auswahl im Kopf geknackt!",
+        lockedHint: en ? "Crack at least one Number Lock using the number pad." : "Knacke mindestens ein Zahlenschloss mit der Zifferntastatur.",
+        spritePath: "assets/sprites/lock_icon.png",
+        theme: "lock",
+        downloadFilename: en ? "pirate-badge-number-lock-pro.png" : "piraten-abzeichen-zahlenschloss-profi.png",
+        evaluate: (save) => {
+          const count = save.lockCompletedLevels.length;
+          const unlocked = count >= 1;
+          return {
+            unlocked,
+            milestoneText: unlocked ? t(
+              `${count} / 11 Zahlenschl\xF6sser geknackt`,
+              `${count} / 11 Number Locks cracked`
+            ) : t("0 / 11 Zahlenschl\xF6sser geknackt", "0 / 11 Number Locks cracked"),
+            extraBadges: count >= 11 ? [t("Alle 11 Schl\xF6sser!", "All 11 Locks!")] : count >= 5 ? [t("Kopfrechen-Ass", "Mental Math Ace")] : [],
+            sealText: t("PROFI", "PRO"),
+            earnedDate: getDateFor(save, "badge_lock")
+          };
+        }
+      },
+      {
+        id: "badge_stars",
+        kind: "badge",
+        badgeLabel: en ? "Star Treasure" : "Sternen-Schatz",
+        title: en ? "Master of the Stars" : "Schatzmeister der Sterne",
+        subtitle: en ? "15+ Stars Collected" : "15+ Sterne gesammelt",
+        honorTitle: en ? "Radiant Master of the Stars" : "Strahlende Schatzmeisterin der Sterne",
+        dedicationTemplate: en ? "collected a dazzling hoard of golden pirate stars across the seven seas!" : "hat \xFCber die sieben Meere hinweg besonders viele goldene Piraten-Sterne gesammelt!",
+        lockedHint: en ? "Collect at least 15 stars across your island adventures." : "Sammle mindestens 15 Sterne auf deinen Insel-Abenteuern.",
+        spritePath: "assets/sprites/star_badge.png",
+        theme: "stars",
+        downloadFilename: en ? "pirate-badge-star-master.png" : "piraten-abzeichen-schatzmeister-sterne.png",
+        evaluate: (save) => {
+          const totalStars = Object.values(save.stars).reduce((sum, s) => sum + s, 0);
+          const unlocked = totalStars >= 15;
+          return {
+            unlocked,
+            stars: totalStars >= 33 ? 3 : totalStars >= 24 ? 2 : unlocked ? 1 : 0,
+            milestoneText: t(
+              `${totalStars} / 33 Sterne gesammelt`,
+              `${totalStars} / 33 Stars collected`
+            ),
+            extraBadges: totalStars >= 33 ? [t("Alle 33 Sterne!", "All 33 Stars!")] : [],
+            sealText: `${totalStars}\u2605`,
+            earnedDate: getDateFor(save, "badge_stars")
+          };
+        }
       }
-    };
-  });
-  var SPECIAL_BADGES = [
-    {
-      id: "badge_finale",
-      kind: "badge",
-      badgeLabel: "Gro\xDFes Finale",
-      title: "Kronenschatz-Legende",
-      subtitle: "Kapitel 11 Abzeichen",
-      honorTitle: "Gro\xDFkapit\xE4nin des Kronenschatzes",
-      dedicationTemplate: "hat alle 11 Kapitel bezwungen und den sagenhaften Goldenen Kronenschatz der sieben Meere gehoben!",
-      lockedHint: "Meistere Kapitel 11 auf der Kronenschatz-Insel.",
-      spritePath: "assets/sprites/treasure_chest_states_2x1.png",
-      spriteHalf: "right",
-      theme: "finale",
-      downloadFilename: "piraten-abzeichen-kronenschatz-legende.png",
-      evaluate: (save) => {
-        const unlocked = save.completedLevels.includes(11) || (save.stars[11] ?? 0) > 0;
-        const stars = Math.max(unlocked ? 1 : 0, save.stars[11] ?? 0);
-        return {
-          unlocked,
-          stars: unlocked ? stars : 0,
-          milestoneText: unlocked ? `Alle 11 Kapitel & Gro\xDFes Finale gemeistert (${stars}/3 \u2605)` : `${save.completedLevels.length} / 11 Kapitel abgeschlossen`,
-          extraBadges: unlocked ? ["Kronenschatz", "1er\u201310er Reihen"] : [],
-          sealText: "LEGENDE",
-          earnedDate: getDateFor(save, "badge_finale")
-        };
-      }
-    },
-    {
-      id: "badge_bonus",
-      kind: "badge",
-      badgeLabel: "Zeit-Abenteuer",
-      title: "Bonus-Insel-Meister",
-      subtitle: "Schnellrechner-Abzeichen",
-      honorTitle: "Blitzschnelle Bonus-Insel-Meisterin",
-      dedicationTemplate: "hat mutig gegen die Sanduhr gerechnet und geheime Sch\xE4tze auf der Bonus-Insel erobert!",
-      lockedHint: "Meistere mindestens eine Bonus-Insel auf Zeit.",
-      spritePath: "assets/sprites/treasure_island.png",
-      theme: "bonus",
-      downloadFilename: "piraten-abzeichen-bonus-insel-meister.png",
-      evaluate: (save) => {
-        const count = save.bonusCompletedLevels.length;
-        const unlocked = count >= 1;
-        return {
-          unlocked,
-          milestoneText: unlocked ? `${count} / 11 Bonus-Inseln auf Zeit gemeistert` : "0 / 11 Bonus-Inseln gemeistert",
-          extraBadges: count >= 11 ? ["Alle 11 Bonus-Inseln!"] : count >= 5 ? ["Tempo-Profi"] : [],
-          sealText: `${Math.max(1, count)}/11`,
-          earnedDate: getDateFor(save, "badge_bonus")
-        };
-      }
-    },
-    {
-      id: "badge_cannon",
-      kind: "badge",
-      badgeLabel: "Sturm-Fahrt",
-      title: "Sturm-Kanonen-Kapit\xE4n",
-      subtitle: "Kanonen-Fahrt Abzeichen",
-      honorTitle: "Treffsichere Sturm-Kanonen-Kapit\xE4nin",
-      dedicationTemplate: "hat im tobenden Piraten-Sturm die richtigen Zahlen-Ziele anvisiert und zielsicher getroffen!",
-      lockedHint: "Gewinne mindestens eine Kanonen-Fahrt im Sturm.",
-      spritePath: "assets/sprites/pirate_ship.png",
-      theme: "cannon",
-      downloadFilename: "piraten-abzeichen-sturm-kanonen-kapitaen.png",
-      evaluate: (save) => {
-        const count = save.cannonCompletedLevels.length;
-        const unlocked = count >= 1;
-        return {
-          unlocked,
-          milestoneText: unlocked ? `${count} / 11 Kanonen-Fahrten im Sturm gewonnen` : "0 / 11 Kanonen-Fahrten gewonnen",
-          extraBadges: count >= 11 ? ["Sturm-Legende!"] : count >= 5 ? ["Meister-Sch\xFCtzin"] : [],
-          sealText: "STURM",
-          earnedDate: getDateFor(save, "badge_cannon")
-        };
-      }
-    },
-    {
-      id: "badge_bottle",
-      kind: "badge",
-      badgeLabel: "Geheimfund",
-      title: "Flaschenpost-Entdecker",
-      subtitle: "Schatzsuche auf See",
-      honorTitle: "Adler\xE4ugige Flaschenpost-Entdeckerin",
-      dedicationTemplate: "hat mit Kokos Hilfe eine glitzernde geheime Flaschenpost aus den weiten Wellen gefischt!",
-      lockedHint: "Fische eine geheime Flaschenpost aus dem Meer auf der Schatzkarte.",
-      spritePath: "assets/sprites/message_bottle.png",
-      theme: "bottle",
-      downloadFilename: "piraten-abzeichen-flaschenpost-entdecker.png",
-      evaluate: (save) => {
-        const count = Math.max(save.bottlesCollected ?? 0, getBottlesCollectedCount());
-        const unlocked = count >= 1;
-        return {
-          unlocked,
-          milestoneText: unlocked ? `${count} geheime ${count === 1 ? "Flaschenpost" : "Flaschenposten"} entdeckt` : "Noch keine Flaschenpost entdeckt",
-          extraBadges: count >= 5 ? ["Meeres-Sp\xFCrnase"] : [],
-          sealText: "FUND",
-          earnedDate: getDateFor(save, "badge_bottle")
-        };
-      }
-    },
-    {
-      id: "badge_lock",
-      kind: "badge",
-      badgeLabel: "Zahlen-Knacker",
-      title: "Zahlenschloss-Profi",
-      subtitle: "Freies Kopfrechnen",
-      honorTitle: "Meisterhafte Zahlenschloss-Knackerin",
-      dedicationTemplate: "hat ein schweres Piraten-Zahlenschloss ganz ohne Antwort-Auswahl im Kopf geknackt!",
-      lockedHint: "Knacke mindestens ein Zahlenschloss mit der Zifferntastatur.",
-      spritePath: "assets/sprites/lock_icon.png",
-      theme: "lock",
-      downloadFilename: "piraten-abzeichen-zahlenschloss-profi.png",
-      evaluate: (save) => {
-        const count = save.lockCompletedLevels.length;
-        const unlocked = count >= 1;
-        return {
-          unlocked,
-          milestoneText: unlocked ? `${count} / 11 Zahlenschl\xF6sser geknackt` : "0 / 11 Zahlenschl\xF6sser geknackt",
-          extraBadges: count >= 11 ? ["Alle 11 Schl\xF6sser!"] : count >= 5 ? ["Kopfrechen-Ass"] : [],
-          sealText: "PROFI",
-          earnedDate: getDateFor(save, "badge_lock")
-        };
-      }
-    },
-    {
-      id: "badge_stars",
-      kind: "badge",
-      badgeLabel: "Sternen-Schatz",
-      title: "Schatzmeister der Sterne",
-      subtitle: "15+ Sterne gesammelt",
-      honorTitle: "Strahlende Schatzmeisterin der Sterne",
-      dedicationTemplate: "hat \xFCber die sieben Meere hinweg besonders viele goldene Piraten-Sterne gesammelt!",
-      lockedHint: "Sammle mindestens 15 Sterne auf deinen Insel-Abenteuern.",
-      spritePath: "assets/sprites/star_badge.png",
-      theme: "stars",
-      downloadFilename: "piraten-abzeichen-schatzmeister-sterne.png",
-      evaluate: (save) => {
-        const totalStars = Object.values(save.stars).reduce((sum, s) => sum + s, 0);
-        const unlocked = totalStars >= 15;
-        return {
-          unlocked,
-          stars: totalStars >= 33 ? 3 : totalStars >= 24 ? 2 : unlocked ? 1 : 0,
-          milestoneText: `${totalStars} / 33 Sterne gesammelt`,
-          extraBadges: totalStars >= 33 ? ["Alle 33 Sterne!"] : [],
-          sealText: `${totalStars}\u2605`,
-          earnedDate: getDateFor(save, "badge_stars")
-        };
-      }
-    }
-  ];
-  var ALL_CERTIFICATES = [
-    ...CHAPTER_CERTIFICATES,
-    ...SPECIAL_BADGES
-  ];
+    ];
+  }
+  function getAllCertificates() {
+    return [...getChapterCertificates(), ...getSpecialBadges()];
+  }
   function getDedicationText(cert) {
     return formatPirateText(cert.dedicationTemplate);
   }
   function getUnlockedCertificateCount(save) {
+    const all = getAllCertificates();
     let unlocked = 0;
-    for (const cert of ALL_CERTIFICATES) {
+    for (const cert of all) {
       if (cert.evaluate(save).unlocked) {
         unlocked += 1;
       }
     }
-    return { unlocked, total: ALL_CERTIFICATES.length };
+    return { unlocked, total: all.length };
   }
 
   // src/certificateRenderer.ts
@@ -5865,11 +9308,11 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = 'bold 11.5px "VarelaRound", sans-serif';
-    ctx.fillText("PIRATEN-SIEGEL", 0, -25);
+    ctx.fillText(t("PIRATEN-SIEGEL", "PIRATE SEAL"), 0, -25);
     ctx.font = `400 ${sealText.length > 5 ? 19 : 25}px "LilitaOne", "VarelaRound", sans-serif`;
     ctx.fillText(sealText, 0, 2);
     ctx.font = 'bold 11px "VarelaRound", sans-serif';
-    ctx.fillText("\u2605 GEPR\xDCFT \u2605", 0, 27);
+    ctx.fillText(t("\u2605 GEPR\xDCFT \u2605", "\u2605 VERIFIED \u2605"), 0, 27);
     ctx.restore();
   }
   function wrapTextLines(ctx, text, maxWidth) {
@@ -6009,17 +9452,25 @@
     ctx.lineWidth = 5;
     ctx.strokeStyle = palette.bannerBorder;
     ctx.stroke();
+    const headerTag = cert.theme === "parchment" ? t("SCHATZKARTEN-URKUNDE", "TREASURE MAP CERTIFICATE") : cert.theme === "finale" ? t("GOLDENE FINALE-URKUNDE", "GOLDEN FINALE CERTIFICATE") : t("PIRATEN-ABZEICHEN", "PIRATE BADGE");
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = '400 44px "LilitaOne", "VarelaRound", sans-serif';
     ctx.lineWidth = 6;
     ctx.strokeStyle = palette.bannerBorder;
-    ctx.strokeText(palette.headerTag, CERT_WIDTH / 2, bannerY + 40);
+    ctx.strokeText(headerTag, CERT_WIDTH / 2, bannerY + 40);
     ctx.fillStyle = palette.bannerText;
-    ctx.fillText(palette.headerTag, CERT_WIDTH / 2, bannerY + 40);
+    ctx.fillText(headerTag, CERT_WIDTH / 2, bannerY + 40);
     ctx.font = 'bold 17px "VarelaRound", sans-serif';
     ctx.fillStyle = "#fffbeb";
-    ctx.fillText("PIRATEN MALREIHE \xB7 DAS EINMALEINS-ABENTEUER", CERT_WIDTH / 2, bannerY + 74);
+    ctx.fillText(
+      t(
+        "PIRATEN MALREIHE \xB7 DAS EINMALEINS-ABENTEUER",
+        "PIRATE TIMES TABLES \xB7 THE MULTIPLICATION ADVENTURE"
+      ),
+      CERT_WIDTH / 2,
+      bannerY + 74
+    );
     drawMedallionImage(ctx, 214, 430, 108, josefineImg, "#fef3c7", "#78350f");
     drawMedallionImage(
       ctx,
@@ -6038,7 +9489,11 @@
     const cx = CERT_WIDTH / 2;
     ctx.font = 'bold 24px "VarelaRound", sans-serif';
     ctx.fillStyle = "#78350f";
-    ctx.fillText("Hiermit wird feierlich best\xE4tigt, dass", cx, 232);
+    ctx.fillText(
+      t("Hiermit wird feierlich best\xE4tigt, dass", "This proudly certifies that"),
+      cx,
+      232
+    );
     ctx.font = '400 72px "LilitaOne", "VarelaRound", sans-serif';
     ctx.lineWidth = 7;
     ctx.strokeStyle = "#fffbeb";
@@ -6098,7 +9553,7 @@
     ctx.textAlign = "left";
     ctx.font = 'bold 20px "VarelaRound", sans-serif';
     ctx.fillStyle = "#78350f";
-    ctx.fillText(`Verliehen am: ${status.earnedDate}`, 128, 816);
+    ctx.fillText(`${t("Verliehen am:", "Awarded on:")} ${status.earnedDate}`, 128, 816);
     ctx.strokeStyle = "#92400e";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -6107,10 +9562,14 @@
     ctx.stroke();
     ctx.font = 'italic bold 20px "VarelaRound", sans-serif';
     ctx.fillStyle = "#451a03";
-    ctx.fillText("Papagei Koko & die Piraten-Crew", 128, 852);
+    ctx.fillText(t("Papagei Koko & die Piraten-Crew", "Parrot Koko & the Pirate Crew"), 128, 852);
     ctx.font = 'bold 15px "VarelaRound", sans-serif';
     ctx.fillStyle = "#92400e";
-    ctx.fillText("Offizielle Schatzkarten-Best\xE4tigung", 128, 890);
+    ctx.fillText(
+      t("Offizielle Schatzkarten-Best\xE4tigung", "Official Treasure Map Confirmation"),
+      128,
+      890
+    );
     drawWaxSeal(ctx, CERT_WIDTH - 220, 792, palette, status.sealText);
   }
   async function downloadCertificatePng(cert, save) {
@@ -6153,10 +9612,10 @@
   }
 
   // src/certificatesModal.ts
-  var modalOverlay = null;
+  var modalOverlay2 = null;
   var toastTimeout;
-  var keydownHandler = null;
-  function injectStyles() {
+  var keydownHandler2 = null;
+  function injectStyles2() {
     if (document.getElementById("pirate-cert-styles")) return;
     const style = document.createElement("style");
     style.id = "pirate-cert-styles";
@@ -6523,16 +9982,16 @@
     document.head.appendChild(style);
   }
   function isCertificatesModalOpen() {
-    return modalOverlay !== null;
+    return modalOverlay2 !== null;
   }
   function closeCertificatesModal() {
-    if (keydownHandler) {
-      window.removeEventListener("keydown", keydownHandler);
-      keydownHandler = null;
+    if (keydownHandler2) {
+      window.removeEventListener("keydown", keydownHandler2);
+      keydownHandler2 = null;
     }
-    if (modalOverlay) {
-      modalOverlay.remove();
-      modalOverlay = null;
+    if (modalOverlay2) {
+      modalOverlay2.remove();
+      modalOverlay2 = null;
     }
     if (toastTimeout !== void 0) {
       window.clearTimeout(toastTimeout);
@@ -6541,7 +10000,7 @@
     gameState.snapshot.certificatesModalOpen = false;
   }
   function openCertificatesModal(options) {
-    injectStyles();
+    injectStyles2();
     closeCertificatesModal();
     ttsManager.stop();
     const save = gameState.save;
@@ -6552,7 +10011,7 @@
     scrim.id = "pirate-certificates-modal";
     scrim.setAttribute("role", "dialog");
     scrim.setAttribute("aria-modal", "true");
-    scrim.setAttribute("aria-label", "Urkunden-Galerie");
+    scrim.setAttribute("aria-label", t("Urkunden-Galerie", "Certificate Gallery"));
     const panel = document.createElement("div");
     panel.className = "pc-panel";
     panel.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -6563,17 +10022,23 @@
     headerLeft.className = "pc-header-left";
     const title = document.createElement("h2");
     title.className = "pc-title";
-    title.textContent = `${getPiratePossessive()} Urkunden-Galerie`;
+    title.textContent = t(
+      `${getPiratePossessive()} Urkunden-Galerie`,
+      `${getPiratePossessive()} Certificate Gallery`
+    );
     const counts = getUnlockedCertificateCount(save);
     const counterPill = document.createElement("span");
     counterPill.className = "pc-counter-pill";
-    counterPill.textContent = `${counts.unlocked} / ${counts.total} freigeschaltet`;
+    counterPill.textContent = t(
+      `${counts.unlocked} / ${counts.total} freigeschaltet`,
+      `${counts.unlocked} / ${counts.total} unlocked`
+    );
     headerLeft.append(title, counterPill);
     const closeX = document.createElement("button");
     closeX.type = "button";
     closeX.className = "pc-close-x";
     closeX.textContent = "\u2715";
-    closeX.setAttribute("aria-label", "Schlie\xDFen");
+    closeX.setAttribute("aria-label", t("Schlie\xDFen", "Close"));
     closeX.addEventListener("click", () => {
       options?.onClickSfx?.();
       closeCertificatesModal();
@@ -6616,7 +10081,7 @@
         const lockImg = document.createElement("img");
         lockImg.className = "pc-card-lock-overlay";
         lockImg.src = "assets/sprites/lock_icon.png";
-        lockImg.alt = "Gesperrt";
+        lockImg.alt = t("Gesperrt", "Locked");
         artWrap.appendChild(lockImg);
       }
       const titleEl = document.createElement("div");
@@ -6635,13 +10100,13 @@
         }
         const cta = document.createElement("span");
         cta.className = "pc-card-cta";
-        cta.textContent = "Urkunde ansehen";
+        cta.textContent = t("Urkunde ansehen", "View Certificate");
         btn.appendChild(cta);
       }
       btn.addEventListener("click", () => {
         options?.onClickSfx?.();
         if (!status.unlocked) {
-          showToast(`Noch gesperrt: ${cert.lockedHint}`, true);
+          showToast(t(`Noch gesperrt: ${cert.lockedHint}`, `Still locked: ${cert.lockedHint}`), true);
           return;
         }
         selectedCert = cert;
@@ -6651,40 +10116,49 @@
     };
     const renderGallery = () => {
       contentHost.innerHTML = "";
+      const allCerts = getAllCertificates();
+      const chapterCerts = getChapterCertificates();
+      const specialBadges = getSpecialBadges();
       const tabsBar = document.createElement("div");
       tabsBar.className = "pc-tabs";
       const tabGroup = document.createElement("div");
       tabGroup.className = "pc-tab-group";
       const tabDefs = [
-        { id: "all", label: `Alle (${ALL_CERTIFICATES.length})` },
-        { id: "chapters", label: `Schatzkarten (${CHAPTER_CERTIFICATES.length})` },
-        { id: "badges", label: `Abzeichen (${SPECIAL_BADGES.length})` }
+        { id: "all", label: t(`Alle (${allCerts.length})`, `All (${allCerts.length})`) },
+        { id: "chapters", label: t(`Schatzkarten (${chapterCerts.length})`, `Chapters (${chapterCerts.length})`) },
+        { id: "badges", label: t(`Abzeichen (${specialBadges.length})`, `Badges (${specialBadges.length})`) }
       ];
-      for (const t of tabDefs) {
+      for (const tab of tabDefs) {
         const tabBtn = document.createElement("button");
         tabBtn.type = "button";
-        tabBtn.className = `pc-tab${activeFilter === t.id ? " active" : ""}`;
-        tabBtn.textContent = t.label;
+        tabBtn.className = `pc-tab${activeFilter === tab.id ? " active" : ""}`;
+        tabBtn.textContent = tab.label;
         tabBtn.addEventListener("click", () => {
           options?.onClickSfx?.();
-          activeFilter = t.id;
+          activeFilter = tab.id;
           renderGallery();
         });
         tabGroup.appendChild(tabBtn);
       }
       const hint = document.createElement("div");
       hint.className = "pc-subtitle-hint";
-      hint.textContent = "Tippe auf eine Urkunde, um sie anzusehen und zu speichern!";
+      hint.textContent = t(
+        "Tippe auf eine Urkunde, um sie anzusehen und zu speichern!",
+        "Tap a certificate to view and save it!"
+      );
       tabsBar.append(tabGroup, hint);
       contentHost.appendChild(tabsBar);
       if (activeFilter === "all" || activeFilter === "chapters") {
         const chHeading = document.createElement("h3");
         chHeading.className = "pc-section-heading";
-        chHeading.textContent = "Schatzkarten-Urkunden (Kapitel 1\u201311)";
+        chHeading.textContent = t(
+          "Schatzkarten-Urkunden (Kapitel 1\u201311)",
+          "Treasure Map Certificates (Chapters 1\u201311)"
+        );
         contentHost.appendChild(chHeading);
         const chGrid = document.createElement("div");
         chGrid.className = "pc-grid";
-        for (const cert of CHAPTER_CERTIFICATES) {
+        for (const cert of chapterCerts) {
           chGrid.appendChild(buildCard(cert));
         }
         contentHost.appendChild(chGrid);
@@ -6692,11 +10166,11 @@
       if (activeFilter === "all" || activeFilter === "badges") {
         const bHeading = document.createElement("h3");
         bHeading.className = "pc-section-heading";
-        bHeading.textContent = "Besondere Piraten-Abzeichen";
+        bHeading.textContent = t("Besondere Piraten-Abzeichen", "Special Pirate Badges");
         contentHost.appendChild(bHeading);
         const bGrid = document.createElement("div");
         bGrid.className = "pc-grid";
-        for (const cert of SPECIAL_BADGES) {
+        for (const cert of specialBadges) {
           bGrid.appendChild(buildCard(cert));
         }
         contentHost.appendChild(bGrid);
@@ -6709,7 +10183,7 @@
       const backBtn = document.createElement("button");
       backBtn.type = "button";
       backBtn.className = "pc-btn blue";
-      backBtn.textContent = "\u2190 Zur Galerie";
+      backBtn.textContent = t("\u2190 Zur Galerie", "\u2190 Back to Gallery");
       backBtn.addEventListener("click", () => {
         options?.onClickSfx?.();
         selectedCert = null;
@@ -6719,18 +10193,30 @@
       saveBtn.type = "button";
       saveBtn.className = "pc-btn green";
       saveBtn.id = "pc-download-cert-btn";
-      saveBtn.textContent = "Als Bild speichern (PNG)";
+      const saveLabel = t("Als Bild speichern (PNG)", "Save as Image (PNG)");
+      saveBtn.textContent = saveLabel;
       saveBtn.addEventListener("click", async () => {
         saveBtn.disabled = true;
-        saveBtn.textContent = "Wird gespeichert \u2026";
+        saveBtn.textContent = t("Wird gespeichert \u2026", "Saving \u2026");
         const ok = await downloadCertificatePng(cert, save);
         saveBtn.disabled = false;
-        saveBtn.textContent = "Als Bild speichern (PNG)";
+        saveBtn.textContent = saveLabel;
         if (ok) {
           options?.onSaveSfx?.();
-          showToast(`Urkunde \u201E${cert.title}\u201C als PNG-Erinnerung gespeichert!`);
+          showToast(
+            t(
+              `Urkunde \u201E${cert.title}\u201C als PNG-Erinnerung gespeichert!`,
+              `Certificate \u201C${cert.title}\u201D saved as PNG keepsake!`
+            )
+          );
         } else {
-          showToast("Speichern hat leider nicht geklappt. Versuch es noch mal!", true);
+          showToast(
+            t(
+              "Speichern hat leider nicht geklappt. Versuch es noch mal!",
+              "Saving did not work. Please try again!"
+            ),
+            true
+          );
         }
       });
       topBar.append(backBtn, saveBtn);
@@ -6744,7 +10230,10 @@
       contentHost.appendChild(frame);
       const meta = document.createElement("div");
       meta.className = "pc-detail-meta";
-      meta.textContent = `Datei: ${cert.downloadFilename} \xB7 Hohe Aufl\xF6sung zum Ausdrucken & Aufheben!`;
+      meta.textContent = t(
+        `Datei: ${cert.downloadFilename} \xB7 Hohe Aufl\xF6sung zum Ausdrucken & Aufheben!`,
+        `File: ${cert.downloadFilename} \xB7 High resolution for printing & keeping!`
+      );
       contentHost.appendChild(meta);
       renderCertificateToCanvas(canvas, cert, save).catch(() => {
       });
@@ -6766,7 +10255,7 @@
         closeCertificatesModal();
       }
     });
-    keydownHandler = (e) => {
+    keydownHandler2 = (e) => {
       if (e.key === "Escape") {
         if (selectedCert) {
           selectedCert = null;
@@ -6776,19 +10265,20 @@
         }
       }
     };
-    window.addEventListener("keydown", keydownHandler);
+    window.addEventListener("keydown", keydownHandler2);
     render();
     document.body.appendChild(scrim);
-    modalOverlay = scrim;
+    modalOverlay2 = scrim;
     gameState.snapshot.certificatesModalOpen = true;
   }
 
   // src/profileModal.ts
-  var PRESET_NAMES = ["Piratin Lina", "Kapit\xE4nin Mia", "Pirat Leo", "Seer\xE4uberin Leni"];
-  var modalOverlay2 = null;
+  var PRESET_NAMES_DE = ["Piratin Lina", "Kapit\xE4nin Mia", "Pirat Leo", "Seer\xE4uberin Leni"];
+  var PRESET_NAMES_EN = ["Pirate Lina", "Captain Mia", "Pirate Leo", "Buccaneer Leni"];
+  var modalOverlay3 = null;
   var toastTimeout2;
   var onChangedCallback;
-  function injectStyles2() {
+  function injectStyles3() {
     if (document.getElementById("pirate-profile-styles")) return;
     const style = document.createElement("style");
     style.id = "pirate-profile-styles";
@@ -6906,6 +10396,32 @@
       color: #451a03;
       margin: 0;
     }
+    .pp-lang-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pp-lang-btn {
+      flex: 1;
+      min-width: 130px;
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 15px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 3px solid #78350f;
+      background: #fffbeb;
+      color: #78350f;
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(69, 26, 3, 0.25);
+      transition: transform 0.08s ease;
+    }
+    .pp-lang-btn.active {
+      background: #0f766e;
+      border-color: #134e4a;
+      color: #fef08a;
+      box-shadow: 0 3px 0 rgba(19, 78, 74, 0.45);
+    }
+    .pp-lang-btn:active { transform: translateY(1px); }
     .pp-active-row {
       display: flex;
       align-items: center;
@@ -7059,13 +10575,13 @@
     document.head.appendChild(style);
   }
   function isProfileModalOpen() {
-    return modalOverlay2 !== null;
+    return modalOverlay3 !== null;
   }
   function closeProfileModal() {
     ttsManager.stop();
-    if (modalOverlay2) {
-      modalOverlay2.remove();
-      modalOverlay2 = null;
+    if (modalOverlay3) {
+      modalOverlay3.remove();
+      modalOverlay3 = null;
     }
     if (toastTimeout2 !== void 0) {
       window.clearTimeout(toastTimeout2);
@@ -7073,12 +10589,13 @@
     }
   }
   function openProfileModal(options) {
-    injectStyles2();
+    injectStyles3();
     closeProfileModal();
     ttsManager.stop();
     onChangedCallback = options?.onChanged;
     const scrim = document.createElement("div");
     scrim.className = "pp-scrim";
+    scrim.id = "pirate-profile-modal";
     scrim.setAttribute("role", "dialog");
     scrim.setAttribute("aria-modal", "true");
     const panel = document.createElement("div");
@@ -7089,12 +10606,10 @@
     header.className = "pp-header";
     const title = document.createElement("h2");
     title.className = "pp-title";
-    title.textContent = "Piraten-Profil & Speichern";
     const closeX = document.createElement("button");
     closeX.type = "button";
     closeX.className = "pp-close-x";
     closeX.textContent = "\u2715";
-    closeX.setAttribute("aria-label", "Schlie\xDFen");
     closeX.addEventListener("click", () => closeProfileModal());
     header.append(title, closeX);
     const body = document.createElement("div");
@@ -7109,9 +10624,37 @@
         toastEl.className = "pp-toast";
       }, 3e3);
     };
+    const langSec = document.createElement("div");
+    langSec.className = "pp-section";
+    const langTitle = document.createElement("h3");
+    langTitle.className = "pp-section-title";
+    const langRow = document.createElement("div");
+    langRow.className = "pp-lang-row";
+    const deBtn = document.createElement("button");
+    deBtn.type = "button";
+    deBtn.className = "pp-lang-btn";
+    deBtn.id = "pp-lang-de-btn";
+    deBtn.textContent = "DE \xB7 Deutsch";
+    const enBtn = document.createElement("button");
+    enBtn.type = "button";
+    enBtn.className = "pp-lang-btn";
+    enBtn.id = "pp-lang-en-btn";
+    enBtn.textContent = "EN \xB7 English";
+    const handleSelectLanguage = (nextLang) => {
+      if (getLanguage() === nextLang) return;
+      gameState.setAppLanguage(nextLang);
+      render();
+      showModalToast(
+        nextLang === "en" ? "Language switched to English!" : "Sprache auf Deutsch umgestellt!"
+      );
+      onChangedCallback?.();
+    };
+    deBtn.addEventListener("click", () => handleSelectLanguage("de"));
+    enBtn.addEventListener("click", () => handleSelectLanguage("en"));
+    langRow.append(deBtn, enBtn);
+    langSec.append(langTitle, langRow);
     const info = document.createElement("div");
     info.className = "pp-info";
-    info.textContent = "Kein Konto oder Passwort n\xF6tig! Dein Fortschritt wird automatisch gespeichert. Mit dem Speicher-Code kannst du deinen Spielstand auf jedes Ger\xE4t mitnehmen.";
     const activeSec = document.createElement("div");
     activeSec.className = "pp-section";
     const activeTitle = document.createElement("h3");
@@ -7123,18 +10666,16 @@
     const saveNowBtn = document.createElement("button");
     saveNowBtn.type = "button";
     saveNowBtn.className = "pp-btn green";
-    saveNowBtn.textContent = "Jetzt speichern";
     saveNowBtn.addEventListener("click", () => {
       persistSaveData(gameState.save);
       gameState.syncSnapshotMeta();
       render();
-      showModalToast("Gespeichert!");
+      showModalToast(t("Gespeichert!", "Saved!"));
       onChangedCallback?.();
     });
     activeRow.append(activeStats, saveNowBtn);
     const pirateNameHint = document.createElement("div");
     pirateNameHint.className = "pp-subhint";
-    pirateNameHint.textContent = "Name der Piratin (f\xFCr alle Geschichten, Logbuch & Laden):";
     const pirateNameRow = document.createElement("div");
     pirateNameRow.className = "pp-row";
     const pirateNameInput = document.createElement("input");
@@ -7143,16 +10684,17 @@
     pirateNameInput.id = "pp-pirate-name-input";
     pirateNameInput.maxLength = 20;
     pirateNameInput.autocomplete = "off";
-    pirateNameInput.placeholder = "z. B. Josefine, Lina, Mia \u2026";
     const savePirateNameBtn = document.createElement("button");
     savePirateNameBtn.type = "button";
     savePirateNameBtn.className = "pp-btn green";
     savePirateNameBtn.id = "pp-save-pirate-name-btn";
-    savePirateNameBtn.textContent = "Name speichern";
     const handleSavePirateName = () => {
       const raw = pirateNameInput.value.trim();
       if (!raw) {
-        showModalToast("Bitte gib einen Namen f\xFCr die Piratin ein!", true);
+        showModalToast(
+          t("Bitte gib einen Namen f\xFCr die Piratin ein!", "Please enter a pirate name!"),
+          true
+        );
         return;
       }
       const updated = updateActivePirateName(raw);
@@ -7160,7 +10702,12 @@
       setActivePirateName(updated.save.pirateName);
       gameState.syncSnapshotMeta();
       render();
-      showModalToast(`Ahoi! Die Piratin hei\xDFt jetzt \u201E${updated.save.pirateName}\u201C!`);
+      showModalToast(
+        t(
+          `Ahoi! Die Piratin hei\xDFt jetzt \u201E${updated.save.pirateName}\u201C!`,
+          `Ahoy! Your pirate is now named \u201C${updated.save.pirateName}\u201D!`
+        )
+      );
       onChangedCallback?.();
     };
     savePirateNameBtn.addEventListener("click", handleSavePirateName);
@@ -7176,7 +10723,6 @@
     profilesSec.className = "pp-section";
     const profilesTitle = document.createElement("h3");
     profilesTitle.className = "pp-section-title";
-    profilesTitle.textContent = "Piraten-Profile (Spitzname ohne E-Mail)";
     const profileList = document.createElement("div");
     profileList.className = "pp-profile-list";
     const createRow = document.createElement("div");
@@ -7186,22 +10732,28 @@
     nameInput.className = "pp-input";
     nameInput.maxLength = 22;
     nameInput.autocomplete = "off";
-    nameInput.placeholder = "Piraten-Spitzname (z. B. Piratin Lina)";
     const createBtn = document.createElement("button");
     createBtn.type = "button";
     createBtn.className = "pp-btn blue";
-    createBtn.textContent = "Neues Profil";
     const handleCreateProfile = (customName) => {
       const raw = (customName ?? nameInput.value).trim();
       if (!raw) {
-        showModalToast("Bitte gib einen lustigen Piraten-Namen ein!", true);
+        showModalToast(
+          t("Bitte gib einen lustigen Piraten-Namen ein!", "Please enter a fun pirate name!"),
+          true
+        );
         return;
       }
       const created = createProfile(raw);
       gameState.applyLoadedSave(created.save);
       nameInput.value = "";
       render();
-      showModalToast(`Ahoi, ${created.save.pirateName}! Neues Profil aktiv.`);
+      showModalToast(
+        t(
+          `Ahoi, ${created.save.pirateName}! Neues Profil aktiv.`,
+          `Ahoy, ${created.save.pirateName}! New profile active.`
+        )
+      );
       onChangedCallback?.();
     };
     createBtn.addEventListener("click", () => handleCreateProfile());
@@ -7214,26 +10766,13 @@
     createRow.append(nameInput, createBtn);
     const chipsWrap = document.createElement("div");
     chipsWrap.className = "pp-chips";
-    for (const preset of PRESET_NAMES) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "pp-chip";
-      chip.textContent = `+ ${preset}`;
-      chip.addEventListener("click", () => {
-        nameInput.value = preset;
-        nameInput.focus();
-      });
-      chipsWrap.appendChild(chip);
-    }
     profilesSec.append(profilesTitle, profileList, createRow, chipsWrap);
     const codeSec = document.createElement("div");
     codeSec.className = "pp-section";
     const codeTitle = document.createElement("h3");
     codeTitle.className = "pp-section-title";
-    codeTitle.textContent = "Speicher-Code (f\xFCr ein anderes Ger\xE4t)";
     const exportHint = document.createElement("div");
     exportHint.className = "pp-subhint";
-    exportHint.textContent = "Dein pers\xF6nlicher Speicher-Code (Name, M\xFCnzen, Sterne, Inseln & Ausr\xFCstung):";
     const exportRow = document.createElement("div");
     exportRow.className = "pp-row";
     const exportArea = document.createElement("textarea");
@@ -7243,7 +10782,6 @@
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "pp-btn";
-    copyBtn.textContent = "Code kopieren";
     copyBtn.addEventListener("click", async () => {
       const code = exportArea.value;
       let copied = false;
@@ -7264,22 +10802,21 @@
           copied = false;
         }
       }
-      showModalToast(copied ? "Code kopiert!" : "Code markiert \u2013 jetzt kopieren!");
+      showModalToast(
+        copied ? t("Code kopiert!", "Code copied!") : t("Code markiert \u2013 jetzt kopieren!", "Code selected \u2014 copy it now!")
+      );
     });
     exportRow.append(exportArea, copyBtn);
     const importHint = document.createElement("div");
     importHint.className = "pp-subhint";
-    importHint.textContent = "Speicher-Code hier einf\xFCgen, um einen Spielstand zu laden:";
     const importArea = document.createElement("textarea");
     importArea.className = "pp-textarea";
-    importArea.placeholder = "PIRAT1:... hier einf\xFCgen";
     importArea.addEventListener("keydown", (e) => e.stopPropagation());
     const importRow = document.createElement("div");
     importRow.className = "pp-row";
     const importBtn = document.createElement("button");
     importBtn.type = "button";
     importBtn.className = "pp-btn green";
-    importBtn.textContent = "Code laden";
     importBtn.addEventListener("click", () => {
       const res = importProfileCode(importArea.value);
       if (!res.ok) {
@@ -7289,17 +10826,24 @@
       gameState.applyLoadedSave(res.save);
       importArea.value = "";
       render();
-      showModalToast("Fortschritt geladen!");
+      showModalToast(t("Fortschritt geladen!", "Progress loaded!"));
       onChangedCallback?.();
+    });
+    const infoBtn = document.createElement("button");
+    infoBtn.type = "button";
+    infoBtn.className = "pp-btn blue";
+    infoBtn.id = "pp-open-info-btn";
+    infoBtn.addEventListener("click", () => {
+      closeProfileModal();
+      openInfoModal();
     });
     const closeFooterBtn = document.createElement("button");
     closeFooterBtn.type = "button";
     closeFooterBtn.className = "pp-btn";
-    closeFooterBtn.textContent = "Schlie\xDFen";
     closeFooterBtn.addEventListener("click", () => closeProfileModal());
-    importRow.append(importBtn, closeFooterBtn);
+    importRow.append(importBtn, infoBtn, closeFooterBtn);
     codeSec.append(codeTitle, exportHint, exportRow, importHint, importArea, importRow);
-    body.append(toastEl, info, activeSec, profilesSec, codeSec);
+    body.append(toastEl, langSec, info, activeSec, profilesSec, codeSec);
     panel.append(header, body);
     scrim.appendChild(panel);
     scrim.addEventListener("click", (e) => {
@@ -7311,8 +10855,69 @@
       const state = getProfilesState();
       const totalStars = Object.values(active.save.stars).reduce((a, b) => a + b, 0);
       const bonusCount = active.save.bonusCompletedLevels.length;
-      activeTitle.textContent = `Aktives Profil: ${active.name}`;
-      activeStats.textContent = `Kapitel ${active.save.unlockedLevel}/11 \xB7 ${totalStars} Sterne \xB7 ${bonusCount}/11 Bonus \xB7 ${active.save.totalCoins} Gold`;
+      const lang = getLanguage();
+      title.textContent = t("Piraten-Profil & Speichern", "Pirate Profile & Save");
+      closeX.setAttribute("aria-label", t("Schlie\xDFen", "Close"));
+      langTitle.textContent = t("Sprache / Language", "Language / Sprache");
+      deBtn.className = `pp-lang-btn${lang === "de" ? " active" : ""}`;
+      enBtn.className = `pp-lang-btn${lang === "en" ? " active" : ""}`;
+      deBtn.textContent = lang === "de" ? "DE \xB7 Deutsch \u2713" : "DE \xB7 Deutsch";
+      enBtn.textContent = lang === "en" ? "EN \xB7 English \u2713" : "EN \xB7 English";
+      info.textContent = t(
+        "Kein Konto oder Passwort n\xF6tig! Dein Fortschritt wird automatisch gespeichert. Mit dem Speicher-Code kannst du deinen Spielstand auf jedes Ger\xE4t mitnehmen.",
+        "No account or password needed! Your progress is saved automatically. With the save code, you can carry your adventure to any device."
+      );
+      saveNowBtn.textContent = t("Jetzt speichern", "Save Now");
+      pirateNameHint.textContent = t(
+        "Name der Piratin (f\xFCr alle Geschichten, Logbuch & Laden):",
+        "Captain\u2019s name (used in all stories, logbook & shop):"
+      );
+      pirateNameInput.placeholder = t("z. B. Josefine, Lina, Mia \u2026", "e.g. Josefine, Lina, Mia \u2026");
+      savePirateNameBtn.textContent = t("Name speichern", "Save Name");
+      profilesTitle.textContent = t(
+        "Piraten-Profile (Spitzname ohne E-Mail)",
+        "Pirate Profiles (Nickname without Email)"
+      );
+      nameInput.placeholder = t(
+        "Piraten-Spitzname (z. B. Piratin Lina)",
+        "Pirate nickname (e.g. Pirate Lina)"
+      );
+      createBtn.textContent = t("Neues Profil", "New Profile");
+      codeTitle.textContent = t(
+        "Speicher-Code (f\xFCr ein anderes Ger\xE4t)",
+        "Save Code (for Another Device)"
+      );
+      exportHint.textContent = t(
+        "Dein pers\xF6nlicher Speicher-Code (Name, M\xFCnzen, Sterne, Inseln & Ausr\xFCstung):",
+        "Your personal save code (name, coins, stars, islands & gear):"
+      );
+      copyBtn.textContent = t("Code kopieren", "Copy Code");
+      importHint.textContent = t(
+        "Speicher-Code hier einf\xFCgen, um einen Spielstand zu laden:",
+        "Paste a save code here to load progress:"
+      );
+      importArea.placeholder = t("PIRAT1:... hier einf\xFCgen", "Paste PIRAT1:... here");
+      importBtn.textContent = t("Code laden", "Load Code");
+      infoBtn.textContent = t("\xDCber & Lizenzen", "About & Licenses");
+      closeFooterBtn.textContent = t("Schlie\xDFen", "Close");
+      chipsWrap.innerHTML = "";
+      const presets = isEnglish() ? PRESET_NAMES_EN : PRESET_NAMES_DE;
+      for (const preset of presets) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "pp-chip";
+        chip.textContent = `+ ${preset}`;
+        chip.addEventListener("click", () => {
+          nameInput.value = preset;
+          nameInput.focus();
+        });
+        chipsWrap.appendChild(chip);
+      }
+      activeTitle.textContent = t(`Aktives Profil: ${active.name}`, `Active Profile: ${active.name}`);
+      activeStats.textContent = t(
+        `Kapitel ${active.save.unlockedLevel}/11 \xB7 ${totalStars} Sterne \xB7 ${bonusCount}/11 Bonus \xB7 ${active.save.totalCoins} Gold`,
+        `Chapter ${active.save.unlockedLevel}/11 \xB7 ${totalStars} Stars \xB7 ${bonusCount}/11 Bonus \xB7 ${active.save.totalCoins} Gold`
+      );
       pirateNameInput.value = active.save.pirateName;
       exportArea.value = exportProfileCode(active);
       profileList.innerHTML = "";
@@ -7329,7 +10934,10 @@
         const pBonus = p.save.bonusCompletedLevels.length;
         const pSub = document.createElement("div");
         pSub.className = "pp-profile-sub";
-        pSub.textContent = `Kap. ${p.save.unlockedLevel}/11 \xB7 ${pStars} \u2605 \xB7 ${pBonus} Bonus \xB7 ${p.save.totalCoins} Gold`;
+        pSub.textContent = t(
+          `Kap. ${p.save.unlockedLevel}/11 \xB7 ${pStars} \u2605 \xB7 ${pBonus} Bonus \xB7 ${p.save.totalCoins} Gold`,
+          `Ch. ${p.save.unlockedLevel}/11 \xB7 ${pStars} \u2605 \xB7 ${pBonus} Bonus \xB7 ${p.save.totalCoins} Gold`
+        );
         meta.append(pName, pSub);
         const actions = document.createElement("div");
         actions.className = "pp-profile-actions";
@@ -7337,19 +10945,19 @@
           const badge = document.createElement("span");
           badge.className = "pp-btn small green";
           badge.style.cursor = "default";
-          badge.textContent = "Aktiv \u2713";
+          badge.textContent = t("Aktiv \u2713", "Active \u2713");
           actions.appendChild(badge);
         } else {
           const swBtn = document.createElement("button");
           swBtn.type = "button";
           swBtn.className = "pp-btn small blue";
-          swBtn.textContent = "Wechseln";
+          swBtn.textContent = t("Wechseln", "Switch");
           swBtn.addEventListener("click", () => {
             const loaded = switchProfile(p.id);
             if (loaded) {
               gameState.applyLoadedSave(loaded);
               render();
-              showModalToast(`Willkommen zur\xFCck, ${p.name}!`);
+              showModalToast(t(`Willkommen zur\xFCck, ${p.name}!`, `Welcome back, ${p.name}!`));
               onChangedCallback?.();
             }
           });
@@ -7360,13 +10968,13 @@
           delBtn.type = "button";
           delBtn.className = "pp-btn red";
           delBtn.textContent = "\u2715";
-          delBtn.title = "Profil entfernen";
+          delBtn.title = t("Profil entfernen", "Remove profile");
           delBtn.addEventListener("click", () => {
             if (deleteProfile(p.id)) {
               const nowActive = getActiveProfile();
               gameState.applyLoadedSave(nowActive.save);
               render();
-              showModalToast("Profil entfernt.");
+              showModalToast(t("Profil entfernt.", "Profile removed."));
               onChangedCallback?.();
             }
           });
@@ -7378,11 +10986,799 @@
     };
     render();
     document.body.appendChild(scrim);
-    modalOverlay2 = scrim;
+    modalOverlay3 = scrim;
+  }
+
+  // src/treasureVaultModal.ts
+  var modalOverlay4 = null;
+  var keydownHandler3 = null;
+  var toastTimer;
+  function injectStyles4() {
+    if (document.getElementById("piko-vault-styles")) return;
+    const style = document.createElement("style");
+    style.id = "piko-vault-styles";
+    style.textContent = `
+    .pv-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(10px + env(safe-area-inset-top, 0px))
+        calc(10px + env(safe-area-inset-right, 0px))
+        calc(10px + env(safe-area-inset-bottom, 0px))
+        calc(10px + env(safe-area-inset-left, 0px));
+      pointer-events: auto;
+      font-family: 'VarelaRound', sans-serif;
+    }
+    .pv-panel {
+      width: 100%;
+      max-width: 900px;
+      max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      background: #fffbeb;
+      border: 5px solid #78350f;
+      border-radius: 24px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #451a03;
+    }
+    .pv-header {
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      border-bottom: 4px solid #065f46;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .pv-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .pv-bird-avatar {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35));
+      flex-shrink: 0;
+    }
+    .pv-title {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 24px;
+      color: #fef08a;
+      text-shadow: 0 2px 0 #064e3b, -1px -1px 0 #064e3b, 1px -1px 0 #064e3b, -1px 1px 0 #064e3b, 1px 1px 0 #064e3b;
+      margin: 0;
+      line-height: 1.15;
+    }
+    .pv-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .pv-coin-pill {
+      background: #451a03;
+      color: #fef08a;
+      border: 2.5px solid #fbbf24;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .pv-coin-pill img {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+    }
+    .pv-close-x {
+      background: #fffbeb;
+      color: #451a03;
+      border: 3px solid #451a03;
+      border-radius: 12px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      width: 38px;
+      height: 38px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pv-close-x:active { transform: scale(0.94); }
+    .pv-topbar {
+      padding: 10px 16px 8px;
+      background: #fef3c7;
+      border-bottom: 2.5px solid #fde68a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .pv-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pv-tab {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 15px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 2.5px solid #78350f;
+      background: #fffbeb;
+      color: #78350f;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+    .pv-tab.active {
+      background: #059669;
+      border-color: #064e3b;
+      color: #fef08a;
+    }
+    .pv-tab:active { transform: scale(0.96); }
+    .pv-progress-pill {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 14px;
+      color: #065f46;
+      background: #d1fae5;
+      border: 2px solid #10b981;
+      border-radius: 999px;
+      padding: 5px 12px;
+      white-space: nowrap;
+    }
+    .pv-body {
+      padding: 12px 16px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .pv-toast {
+      display: none;
+      background: #15803d;
+      color: #ffffff;
+      border: 2.5px solid #14532d;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: bold;
+      font-size: 14px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .pv-toast.warn {
+      background: #b45309;
+      border-color: #78350f;
+    }
+    .pv-toast.show { display: block; }
+    .pv-banner {
+      background: linear-gradient(135deg, #ecfdf5 0%, #fef9c3 100%);
+      border: 2.5px solid #10b981;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pv-banner-text {
+      font-size: 14px;
+      font-weight: bold;
+      color: #065f46;
+      line-height: 1.35;
+      flex: 1 1 260px;
+    }
+    .pv-progress-bar-wrap {
+      flex: 0 1 220px;
+      min-width: 140px;
+      height: 14px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      border: 2px solid #065f46;
+      overflow: hidden;
+    }
+    .pv-progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b 0%, #10b981 100%);
+      transition: width 0.25s ease;
+    }
+    .pv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .pv-card {
+      background: #ffffff;
+      border: 3px solid #d97706;
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 10px rgba(69, 26, 3, 0.08);
+    }
+    .pv-card.locked {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .pv-card.found {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #16a34a;
+    }
+    .pv-card-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pv-treasure-box {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      background: radial-gradient(circle, #fef08a 0%, #fde68a 65%, #f59e0b 100%);
+      border: 2.5px solid #b45309;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .pv-card.locked .pv-treasure-box {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
+    .pv-treasure-sprite {
+      width: 60px;
+      height: 60px;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .pv-treasure-sprite img {
+      position: absolute;
+      width: 700%;
+      height: 350%;
+      max-width: none;
+      max-height: none;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+    .pv-treasure-sprite.silhouette img {
+      filter: brightness(0) opacity(0.32);
+    }
+    .pv-card-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .pv-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pv-badge {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #ffffff;
+      background: #0284c7;
+    }
+    .pv-badge.found {
+      background: #16a34a;
+    }
+    .pv-badge.locked {
+      background: #64748b;
+    }
+    .pv-card-title {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 17px;
+      color: #451a03;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .pv-card-sub {
+      font-size: 12.5px;
+      font-weight: bold;
+      color: #78350f;
+    }
+    .pv-card-desc {
+      font-size: 13px;
+      color: #451a03;
+      line-height: 1.38;
+      margin: 0;
+    }
+    .pv-card-footer {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .pv-stars {
+      font-size: 16px;
+      letter-spacing: 2px;
+      color: #f59e0b;
+      font-weight: bold;
+    }
+    .pv-stars.empty {
+      color: #cbd5e1;
+    }
+    .pv-btn {
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 15px;
+      padding: 8px 14px;
+      min-height: 40px;
+      border-radius: 12px;
+      border: 2.5px solid #064e3b;
+      background: #10b981;
+      color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .pv-btn:active { transform: scale(0.96); }
+    .pv-btn.unlock {
+      background: #f59e0b;
+      border-color: #78350f;
+      color: #451a03;
+    }
+    .pv-btn.disabled {
+      background: #cbd5e1;
+      border-color: #64748b;
+      color: #475569;
+    }
+    .pv-btn.speak {
+      background: #0284c7;
+      border-color: #0c4a6e;
+      color: #ffffff;
+      font-size: 13px;
+      padding: 6px 10px;
+      min-height: 34px;
+    }
+    .pv-vault-card-icon {
+      width: 82px;
+      height: 82px;
+      border-radius: 18px;
+      background: radial-gradient(circle, #fef08a 0%, #fde68a 60%, #f59e0b 100%);
+      border: 3px solid #b45309;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pv-card.locked .pv-vault-card-icon {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
+    .pv-vault-card-icon .pv-treasure-sprite {
+      width: 76px;
+      height: 76px;
+    }
+    @media (max-width: 640px) {
+      .pv-grid {
+        grid-template-columns: 1fr;
+      }
+      .pv-title {
+        font-size: 20px;
+      }
+      .pv-bird-avatar {
+        width: 36px;
+        height: 36px;
+      }
+    }
+  `;
+    document.head.appendChild(style);
+  }
+  var TREASURE_FRAME_CENTERS = [
+    { cx: 0.5, cy: 0.746 },
+    // 0: Goldenes Sonnen-Amulett
+    { cx: 0.5, cy: 0.826 },
+    // 1: Smaragd-Krone
+    { cx: 0.5, cy: 0.74 },
+    // 2: Kristall-Kompass
+    { cx: 0.5, cy: 0.754 },
+    // 3: Sternen-Kelch
+    { cx: 0.5, cy: 0.738 },
+    // 4: Saphir-Burgschlüssel
+    { cx: 0.5, cy: 0.754 },
+    // 5: Rubin-Feder
+    { cx: 0.5, cy: 0.739 },
+    // 6: Perlen-Himmelslaterne
+    { cx: 0.5, cy: 0.834 }
+    // 7: Archipel-Diadem
+  ];
+  var TREASURE_CELL_ZOOM = 1.75;
+  function createTreasureSpriteEl(frame, silhouette) {
+    const safeFrame = Math.max(0, Math.min(7, Math.floor(frame)));
+    const col = safeFrame % 4;
+    const row = Math.floor(safeFrame / 4);
+    const center = TREASURE_FRAME_CENTERS[safeFrame] ?? { cx: 0.5, cy: 0.75 };
+    const wrap = document.createElement("div");
+    wrap.className = `pv-treasure-sprite ${silhouette ? "silhouette" : ""}`;
+    const img = document.createElement("img");
+    img.src = "assets/sprites/piko_treasures_4x2.png";
+    img.alt = "";
+    img.draggable = false;
+    img.style.left = `${(50 - (col + center.cx) * TREASURE_CELL_ZOOM * 100).toFixed(2)}%`;
+    img.style.top = `${(50 - (row + center.cy) * TREASURE_CELL_ZOOM * 100).toFixed(2)}%`;
+    wrap.appendChild(img);
+    return wrap;
+  }
+  function renderStars(count) {
+    if (count <= 0) return "\u2606\u2606\u2606";
+    return "\u2605".repeat(count) + "\u2606".repeat(Math.max(0, 3 - count));
+  }
+  function isTreasureVaultOpen() {
+    return modalOverlay4 !== null && modalOverlay4.isConnected;
+  }
+  function closeTreasureVault() {
+    if (toastTimer !== void 0) {
+      window.clearTimeout(toastTimer);
+      toastTimer = void 0;
+    }
+    if (keydownHandler3) {
+      window.removeEventListener("keydown", keydownHandler3);
+      keydownHandler3 = null;
+    }
+    if (modalOverlay4) {
+      modalOverlay4.remove();
+      modalOverlay4 = null;
+    }
+    gameState.snapshot.treasureVaultOpen = false;
+    ttsManager.stop();
+  }
+  function openTreasureVault(options) {
+    closeTreasureVault();
+    injectStyles4();
+    let activeTab = options.initialTab ?? "missions";
+    const scrim = document.createElement("div");
+    scrim.className = "pv-scrim";
+    scrim.setAttribute("role", "dialog");
+    scrim.setAttribute("aria-modal", "true");
+    const panel = document.createElement("div");
+    panel.className = "pv-panel";
+    scrim.appendChild(panel);
+    const header = document.createElement("div");
+    header.className = "pv-header";
+    const headerLeft = document.createElement("div");
+    headerLeft.className = "pv-header-left";
+    const birdImg = document.createElement("img");
+    birdImg.className = "pv-bird-avatar";
+    birdImg.src = "assets/sprites/piko_bird.png";
+    birdImg.alt = "Piko";
+    const titleEl = document.createElement("h2");
+    titleEl.className = "pv-title";
+    headerLeft.append(birdImg, titleEl);
+    const headerRight = document.createElement("div");
+    headerRight.className = "pv-header-right";
+    const coinPill = document.createElement("div");
+    coinPill.className = "pv-coin-pill";
+    const coinImg = document.createElement("img");
+    coinImg.src = "assets/sprites/gold_coin.png";
+    coinImg.alt = "";
+    const coinSpan = document.createElement("span");
+    coinPill.append(coinImg, coinSpan);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "pv-close-x";
+    closeBtn.textContent = "\u2715";
+    closeBtn.setAttribute("aria-label", t("Schlie\xDFen", "Close"));
+    closeBtn.onclick = () => {
+      options.onClickSfx?.();
+      closeTreasureVault();
+    };
+    headerRight.append(coinPill, closeBtn);
+    header.append(headerLeft, headerRight);
+    const topbar = document.createElement("div");
+    topbar.className = "pv-topbar";
+    const tabsDiv = document.createElement("div");
+    tabsDiv.className = "pv-tabs";
+    const tabMissions = document.createElement("button");
+    tabMissions.type = "button";
+    tabMissions.className = "pv-tab";
+    tabMissions.textContent = t("Piko-Fl\xFCge (Division)", "Piko Flights (Division)");
+    const tabVault = document.createElement("button");
+    tabVault.type = "button";
+    tabVault.className = "pv-tab";
+    tabVault.textContent = t("Schatzkammer", "Treasure Vault");
+    tabsDiv.append(tabMissions, tabVault);
+    const progressPill = document.createElement("div");
+    progressPill.className = "pv-progress-pill";
+    topbar.append(tabsDiv, progressPill);
+    const body = document.createElement("div");
+    body.className = "pv-body";
+    const toastEl = document.createElement("div");
+    toastEl.className = "pv-toast";
+    body.appendChild(toastEl);
+    const contentWrap = document.createElement("div");
+    contentWrap.style.display = "flex";
+    contentWrap.style.flexDirection = "column";
+    contentWrap.style.gap = "12px";
+    body.appendChild(contentWrap);
+    panel.append(header, topbar, body);
+    const showToast = (msg, warn = false) => {
+      toastEl.textContent = msg;
+      toastEl.className = warn ? "pv-toast warn show" : "pv-toast show";
+      if (toastTimer !== void 0) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toastEl.classList.remove("show");
+      }, 2600);
+    };
+    const render = () => {
+      const missions = getDivisionMissions();
+      const foundCount = gameState.getFoundTreasuresCount();
+      const totalCount = missions.length;
+      titleEl.textContent = activeTab === "missions" ? t("PIKOS INSEL-FL\xDCGE", "PIKO\u2019S ISLAND FLIGHTS") : t("SCHATZKAMMER", "TREASURE VAULT");
+      coinSpan.textContent = String(gameState.save.totalCoins);
+      progressPill.textContent = t(
+        `${foundCount} / ${totalCount} Sch\xE4tze`,
+        `${foundCount} / ${totalCount} Treasures`
+      );
+      tabMissions.classList.toggle("active", activeTab === "missions");
+      tabVault.classList.toggle("active", activeTab === "vault");
+      contentWrap.innerHTML = "";
+      const banner = document.createElement("div");
+      banner.className = "pv-banner";
+      const bannerText = document.createElement("div");
+      bannerText.className = "pv-banner-text";
+      if (activeTab === "missions") {
+        bannerText.textContent = t(
+          "Schalte mit Goldm\xFCnzen Pikos Divisions-Fl\xFCge frei! Fliege \xFCber Dschungelruinen und Burgen, l\xF6se Geteilt-Aufgaben und sammle alle 8 Sch\xE4tze.",
+          "Unlock Piko\u2019s division flights with gold coins! Soar over jungle ruins and stone castles, solve division riddles, and collect all 8 treasures."
+        );
+      } else {
+        bannerText.textContent = foundCount === totalCount ? t(
+          "Unglaublich! Piko hat alle 8 sagenhaften Archipel-Sch\xE4tze gefunden und in die Schatzkammer gebracht!",
+          "Incredible! Piko found all 8 legendary archipelago treasures and brought them to the Treasure Vault!"
+        ) : t(
+          `Hier gl\xE4nzen alle Sch\xE4tze aus Pikos Divisions-Abenteuern (${foundCount} von ${totalCount} gefunden).`,
+          `Here gleam all treasures from Piko\u2019s division adventures (${foundCount} of ${totalCount} found).`
+        );
+      }
+      const barWrap = document.createElement("div");
+      barWrap.className = "pv-progress-bar-wrap";
+      const barFill = document.createElement("div");
+      barFill.className = "pv-progress-bar-fill";
+      barFill.style.width = `${Math.round(foundCount / Math.max(1, totalCount) * 100)}%`;
+      barWrap.appendChild(barFill);
+      banner.append(bannerText, barWrap);
+      contentWrap.appendChild(banner);
+      const grid = document.createElement("div");
+      grid.className = "pv-grid";
+      for (const mission of missions) {
+        if (activeTab === "missions") {
+          grid.appendChild(buildMissionCard(mission));
+        } else {
+          grid.appendChild(buildVaultCard(mission));
+        }
+      }
+      contentWrap.appendChild(grid);
+    };
+    const handleUnlock = (mission) => {
+      if (gameState.save.totalCoins < mission.unlockCost) {
+        const missing = mission.unlockCost - gameState.save.totalCoins;
+        options.onErrorSfx?.();
+        showToast(
+          t(
+            `Dir fehlen noch ${missing} Goldm\xFCnzen f\xFCr \u201E${mission.title}\u201C!`,
+            `You still need ${missing} gold coins for \u201C${mission.title}\u201D!`
+          ),
+          true
+        );
+        return;
+      }
+      if (gameState.unlockDivisionMission(mission.id, mission.unlockCost)) {
+        options.onPurchaseSfx?.();
+        options.onCoinsChanged?.();
+        showToast(
+          t(
+            `Freigeschaltet! Piko ist bereit f\xFCr \u201E${mission.islandName}\u201C!`,
+            `Unlocked! Piko is ready for \u201C${mission.islandName}\u201D!`
+          )
+        );
+        render();
+      }
+    };
+    const buildMissionCard = (mission) => {
+      const unlocked = gameState.isDivisionMissionUnlocked(mission.id);
+      const completed = gameState.isDivisionMissionCompleted(mission.id);
+      const stars = gameState.getDivisionStars(mission.id);
+      const canAfford = gameState.save.totalCoins >= mission.unlockCost;
+      const card = document.createElement("div");
+      card.className = `pv-card ${completed ? "found" : unlocked ? "" : "locked"}`;
+      const top = document.createElement("div");
+      top.className = "pv-card-top";
+      const tBox = document.createElement("div");
+      tBox.className = "pv-treasure-box";
+      tBox.appendChild(createTreasureSpriteEl(mission.treasureFrame, !completed));
+      const meta = document.createElement("div");
+      meta.className = "pv-card-meta";
+      const badges = document.createElement("div");
+      badges.className = "pv-badges";
+      const divBadge = document.createElement("span");
+      divBadge.className = "pv-badge";
+      divBadge.style.background = mission.accentColor;
+      divBadge.textContent = mission.divisorLabel;
+      badges.appendChild(divBadge);
+      if (completed) {
+        const doneBadge = document.createElement("span");
+        doneBadge.className = "pv-badge found";
+        doneBadge.textContent = t("Schatz gefunden!", "Treasure Found!");
+        badges.appendChild(doneBadge);
+      } else if (!unlocked) {
+        const lockBadge = document.createElement("span");
+        lockBadge.className = "pv-badge locked";
+        lockBadge.textContent = t("Gesperrt", "Locked");
+        badges.appendChild(lockBadge);
+      }
+      const title = document.createElement("h3");
+      title.className = "pv-card-title";
+      title.textContent = `${mission.id}. ${mission.title}`;
+      const sub = document.createElement("div");
+      sub.className = "pv-card-sub";
+      sub.textContent = completed ? t(`Schatz: ${mission.treasureName}`, `Treasure: ${mission.treasureName}`) : t(`Ziel: ${mission.islandName}`, `Destination: ${mission.islandName}`);
+      meta.append(badges, title, sub);
+      top.append(tBox, meta);
+      const desc = document.createElement("p");
+      desc.className = "pv-card-desc";
+      desc.textContent = mission.introStory;
+      const footer = document.createElement("div");
+      footer.className = "pv-card-footer";
+      const starsEl = document.createElement("div");
+      starsEl.className = `pv-stars ${stars > 0 ? "" : "empty"}`;
+      starsEl.textContent = renderStars(stars);
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      if (unlocked) {
+        actionBtn.className = "pv-btn";
+        actionBtn.textContent = completed ? t("Nochmal fliegen", "Fly Again") : t("Losfliegen!", "Fly Now!");
+        actionBtn.onclick = () => {
+          options.onClickSfx?.();
+          closeTreasureVault();
+          options.onStartMission(mission.id);
+        };
+      } else {
+        actionBtn.className = `pv-btn unlock ${canAfford ? "" : "disabled"}`;
+        actionBtn.textContent = t(
+          `Freischalten (${mission.unlockCost} \u{1FA99})`,
+          `Unlock (${mission.unlockCost} \u{1FA99})`
+        );
+        actionBtn.onclick = () => handleUnlock(mission);
+      }
+      footer.append(starsEl, actionBtn);
+      card.append(top, desc, footer);
+      return card;
+    };
+    const buildVaultCard = (mission) => {
+      const found = gameState.isDivisionMissionCompleted(mission.id);
+      const unlocked = gameState.isDivisionMissionUnlocked(mission.id);
+      const stars = gameState.getDivisionStars(mission.id);
+      const card = document.createElement("div");
+      card.className = `pv-card ${found ? "found" : "locked"}`;
+      const top = document.createElement("div");
+      top.className = "pv-card-top";
+      const iconWrap = document.createElement("div");
+      iconWrap.className = "pv-vault-card-icon";
+      iconWrap.appendChild(createTreasureSpriteEl(mission.treasureFrame, !found));
+      const meta = document.createElement("div");
+      meta.className = "pv-card-meta";
+      const badges = document.createElement("div");
+      badges.className = "pv-badges";
+      const statusBadge = document.createElement("span");
+      statusBadge.className = `pv-badge ${found ? "found" : "locked"}`;
+      statusBadge.textContent = found ? t("Gefunden", "Found") : t("Noch verborgen", "Hidden");
+      const divBadge = document.createElement("span");
+      divBadge.className = "pv-badge";
+      divBadge.style.background = mission.accentColor;
+      divBadge.textContent = mission.divisorLabel;
+      badges.append(statusBadge, divBadge);
+      const title = document.createElement("h3");
+      title.className = "pv-card-title";
+      title.textContent = found ? mission.treasureName : "???";
+      const sub = document.createElement("div");
+      sub.className = "pv-card-sub";
+      sub.textContent = found ? t(`Fundort: ${mission.islandName}`, `Found at: ${mission.islandName}`) : t(`Versteckt bei: ${mission.islandName}`, `Hidden at: ${mission.islandName}`);
+      meta.append(badges, title, sub);
+      top.append(iconWrap, meta);
+      const desc = document.createElement("p");
+      desc.className = "pv-card-desc";
+      desc.textContent = found ? mission.treasureLore : t(
+        `Schicke Piko auf Flug ${mission.id} (${mission.divisorLabel}), um diesen Schatz zu entdecken!`,
+        `Send Piko on Flight ${mission.id} (${mission.divisorLabel}) to discover this treasure!`
+      );
+      const footer = document.createElement("div");
+      footer.className = "pv-card-footer";
+      const starsEl = document.createElement("div");
+      starsEl.className = `pv-stars ${stars > 0 ? "" : "empty"}`;
+      starsEl.textContent = found ? renderStars(stars) : t(`Flug ${mission.id}`, `Flight ${mission.id}`);
+      footer.appendChild(starsEl);
+      if (found && ttsManager.isSupported()) {
+        const speakBtn = document.createElement("button");
+        speakBtn.type = "button";
+        speakBtn.className = "pv-btn speak";
+        speakBtn.textContent = t("\u{1F50A} Vorlesen", "\u{1F50A} Read");
+        speakBtn.onclick = () => {
+          options.onClickSfx?.();
+          ttsManager.speakOrStop(`${mission.treasureName}. ${mission.treasureLore}`);
+        };
+        footer.appendChild(speakBtn);
+      } else if (!found) {
+        const goBtn = document.createElement("button");
+        goBtn.type = "button";
+        goBtn.className = unlocked ? "pv-btn" : "pv-btn unlock";
+        goBtn.textContent = unlocked ? t("Jetzt fliegen!", "Fly Now!") : t("Zu Pikos Fl\xFCgen", "Go to Flights");
+        goBtn.onclick = () => {
+          options.onClickSfx?.();
+          if (unlocked) {
+            closeTreasureVault();
+            options.onStartMission(mission.id);
+          } else {
+            activeTab = "missions";
+            render();
+          }
+        };
+        footer.appendChild(goBtn);
+      }
+      card.append(top, desc, footer);
+      return card;
+    };
+    tabMissions.onclick = () => {
+      if (activeTab === "missions") return;
+      options.onClickSfx?.();
+      activeTab = "missions";
+      render();
+    };
+    tabVault.onclick = () => {
+      if (activeTab === "vault") return;
+      options.onClickSfx?.();
+      activeTab = "vault";
+      render();
+    };
+    scrim.addEventListener("click", (e) => {
+      if (e.target === scrim) {
+        options.onClickSfx?.();
+        closeTreasureVault();
+      }
+    });
+    keydownHandler3 = (e) => {
+      if (e.key === "Escape") {
+        closeTreasureVault();
+      }
+    };
+    window.addEventListener("keydown", keydownHandler3);
+    render();
+    document.body.appendChild(scrim);
+    modalOverlay4 = scrim;
+    gameState.snapshot.treasureVaultOpen = true;
   }
 
   // src/shipRenderer.ts
-  var import_phaser4 = __toESM(require_phaser(), 1);
+  var import_phaser5 = __toESM(require_phaser(), 1);
   var ShipVisual = class {
     container;
     sprite;
@@ -7463,7 +11859,7 @@
       const baseX = this.container.x + this.cannonContainer.x * s;
       const baseY = this.container.y + this.cannonContainer.y * s;
       const angle = Math.atan2(worldY - baseY, worldX - baseX);
-      this.cannonContainer.rotation = import_phaser4.default.Math.Clamp(angle * 0.38, -0.35, 0.45);
+      this.cannonContainer.rotation = import_phaser5.default.Math.Clamp(angle * 0.38, -0.35, 0.45);
     }
     triggerCannonRecoil() {
       if (!this.cannonContainer) return;
@@ -7801,8 +12197,99 @@
       outroText: "BUMM \u2013 GLITZERREGEN \u2013 HURRA! Ein riesiges goldenes Feuerwerk erleuchtet den Nachthimmel \xFCber der Kronenschatz-Insel, und alle sieben Meere feiern Kapit\xE4nin Josefine und Papagei Koko!"
     }
   ];
+  var CANNON_STORIES_EN = [
+    {
+      levelId: 1,
+      title: "Night Cannon Voyage 1: Lights in Tenfold Bay",
+      subtitle: "Starry Night \xB7 10\xD7 Table",
+      weatherLabel: "Starry Night",
+      introText: "Beneath the glittering stars, mysterious glowing buoys drift across Tenfold Bay and block the night harbor! Josefine loads the ship\u2019s cannon with harmless glowing cannonballs while Koko calls from the crow\u2019s nest: \u201CAim for the right 10\xD7 buoy!\u201D",
+      outroText: "BOOM \u2013 SPLASH \u2013 HOORAY! All the decoy fog buoys are cleared away and the moon shimmers clearly over Tenfold Bay. Josefine and Koko are true night captains!"
+    },
+    {
+      levelId: 2,
+      title: "Storm Cannon Voyage 2: Thunder Buoys at Five-Star Reef",
+      subtitle: "Stormy Rain \xB7 5\xD7 Table",
+      weatherLabel: "Stormy Rain",
+      introText: "Heavy raindrops patter onto the deck at Five-Star Reef! The storm has washed floating target barrels right into the channel. With an accurate cannon shot at the right 5\xD7 answer, Josefine lights up the safe beacons!",
+      outroText: "KABOOM! Even in pouring rain, Josefine hits every 5\xD7 buoy right on target! The rain eases and the first stars begin to twinkle on the horizon!"
+    },
+    {
+      levelId: 3,
+      title: "Night Cannon Voyage 3: Moonlight over Twin Lagoon",
+      subtitle: "Starry Night \xB7 2\xD7 Table",
+      weatherLabel: "Starry Night",
+      introText: "The full moon bathes Twin Lagoon in silver light while soft night mist creeps across the water. Glowing target buoys bob between the waves \u2014 help Josefine hit the right 2\xD7 answer with the cannon!",
+      outroText: "Bullseye in the moonlight! Golden sparks dance like fireflies over Twin Lagoon, and Koko squawks with pride: \u201CWhat a master shot!\u201D"
+    },
+    {
+      levelId: 4,
+      title: "Storm Cannon Voyage 4: Storm Salvo at the Lighthouse",
+      subtitle: "Stormy Rain \xB7 3\xD7 Table",
+      weatherLabel: "Stormy Rain",
+      introText: "A nighttime rainstorm lashes the cliffs of Triple Isle! The storm buoys outside the lighthouse are flashing wildly. Fire Josefine\u2019s cannon at the right 3\xD7 buoy so the harbor boats can find their way!",
+      outroText: "AWESOME! Every storm buoy you hit lights a golden beacon in the rain \u2014 the lighthouse shines brightly through the night once more!"
+    },
+    {
+      levelId: 5,
+      title: "Night Cannon Voyage 5: Fog Duel at Four-Wind Cape",
+      subtitle: "Starry Night & Storm \xB7 4\xD7 Table",
+      weatherLabel: "Starry Night",
+      introText: "Under cover of night and thick sea fog, Captain Scuttlebeard set out cheeky decoy buoys at Four-Wind Cape! Only by hitting the right 4\xD7 number with the cannon can you steer safely through the dark!",
+      outroText: "SPLASH! Captain Scuttlebeard\u2019s trick didn\u2019t work \u2014 Josefine\u2019s cannon shots were faster than any storm wind at Four-Wind Cape!"
+    },
+    {
+      levelId: 6,
+      title: "Storm Cannon Voyage 6: Thunder Waves at Six-Gem Atoll",
+      subtitle: "Stormy Rain \xB7 6\xD7 Table",
+      weatherLabel: "Stormy Rain",
+      introText: "Lightning flashes briefly above Six-Gem Atoll as rain dances on the waves! Sparkling number buoys bob outside the crystal cave. Aim the cannon right at the correct 6\xD7 answer!",
+      outroText: "BOOM \u2013 SPARKLE! The buoys you hit glow like blue crystals in the rain, and the stormy waves calm down peacefully!"
+    },
+    {
+      levelId: 7,
+      title: "Night Cannon Voyage 7: Starry Watch at Seven-Palm Coast",
+      subtitle: "Starry Night & Storm \xB7 7\xD7 Table",
+      weatherLabel: "Starry Night",
+      introText: "Deep night blankets the jungle of Seven-Palm Coast while distant thunder rumbles! In the warm glow of the ship\u2019s lantern, Josefine aims at the floating 7\xD7 target buoys to unlock the secret night channel.",
+      outroText: "Perfect aim! The stone coastal gate swings open in the starlight, and Koko flies a proud victory lap around the mast!"
+    },
+    {
+      levelId: 8,
+      title: "Storm Cannon Voyage 8: Night Rescue at Eight-Bell Harbor",
+      subtitle: "Stormy Rain \xB7 8\xD7 Table",
+      weatherLabel: "Stormy Rain",
+      introText: "A fierce night squall pushes old driftwood buoys across the entrance to Eight-Bell Harbor! The harbor sailors are counting on Josefine\u2019s steady aim at the cannon: hit the right 8\xD7 buoy to clear the channel!",
+      outroText: "Cheers on the pier! All the sailors wave their lanterns in the rain \u2014 thanks to Josefine\u2019s sharp 8\xD7 cannon aim, Eight-Bell Harbor is safe again!"
+    },
+    {
+      levelId: 9,
+      title: "Night Cannon Voyage 9: Midnight Runes at Nine-Crag Rocks",
+      subtitle: "Starry Night & Storm \xB7 9\xD7 Table",
+      weatherLabel: "Starry Night",
+      introText: "At midnight, mysterious rune buoys flash between the dark cliffs of Nine-Crag Rocks! A storm is rolling in \u2014 only accurate cannon shots at the right 9\xD7 answers will light the safe passage!",
+      outroText: "MAGICAL! Every rune buoy you hit sends golden shooting stars into the night sky \u2014 Nine-Crag Rocks bows to Captain Josefine!"
+    },
+    {
+      levelId: 10,
+      title: "Storm Cannon Voyage 10: Grand Storm Salvo to Gold Treasure Isle",
+      subtitle: "Stormy Rain \xB7 Mixed Finale",
+      weatherLabel: "Stormy Rain",
+      introText: "The great night-and-storm finale! Rain, lightning, and tall waves guard the mysterious Gold Treasure Isle. Load the cannon for every times table \u2014 every bullseye brings you closer to the midnight treasure!",
+      outroText: "THUNDER AND LIGHTNING \u2013 YOU DID IT! The storm parts, golden stars shimmer over Gold Treasure Isle, and you are the undisputed cannon champions of the seven seas!"
+    },
+    {
+      levelId: 11,
+      title: "Starry Cannon Voyage 11: Fireworks at Crown Treasure Isle",
+      subtitle: "Starry Night & Fireworks \xB7 1\xD7 to 10\xD7",
+      weatherLabel: "Starry Night",
+      introText: "Beneath a sparkling canopy of stars, ten golden firework buoys float before the legendary Crown Treasure Isle! Each buoy tests a different table from 1\xD7 to 10\xD7. Fire Josefine\u2019s cannon and launch the grand victory fireworks!",
+      outroText: "BOOM \u2013 GLITTER RAIN \u2013 HOORAY! A giant golden firework display lights up the night sky over Crown Treasure Isle, and all seven seas cheer for Captain Josefine and Parrot Koko!"
+    }
+  ];
   function getCannonStoryForLevel(levelId) {
-    const base = CANNON_STORIES.find((c) => c.levelId === levelId) ?? CANNON_STORIES[0];
+    const list = isEnglish() ? CANNON_STORIES_EN : CANNON_STORIES;
+    const base = list.find((c) => c.levelId === levelId) ?? list[0];
     return {
       ...base,
       title: formatPirateText(base.title),
@@ -7853,10 +12340,284 @@
       plural: (a, b) => `Letzte Salve! ${a} goldene Schatzbojen leuchten mit je ${b} Sternen!`
     }
   ];
+  var CANNON_BEATS_EN = [
+    {
+      singular: (b) => `In the lantern glow, 1 storm buoy carries ${b} glowing marks \u2014 fire the cannon!`,
+      plural: (a, b) => `On the night waves drift ${a} buoys with ${b} lanterns each \u2014 hit the right target!`
+    },
+    {
+      singular: (b) => `Koko peers through the rain: 1 floating barrel holds ${b} gold rings \u2014 fire away!`,
+      plural: (a, b) => `Through the spray, Koko spots ${a} target crates with ${b} rings each \u2014 aim carefully!`
+    },
+    {
+      singular: (b) => `Lightning lights the sea: 1 night buoy blinks ${b} times \u2014 shoot the answer!`,
+      plural: (a, b) => `On the horizon, ${a} signal buoys blink ${b} times each \u2014 load the cannon!`
+    },
+    {
+      singular: (b) => `In the fog bobs 1 wooden raft with ${b} glow orbs \u2014 hit the right number!`,
+      plural: (a, b) => `Out of the sea mist appear ${a} rafts with ${b} glow orbs each \u2014 cannon ready!`
+    },
+    {
+      singular: (b) => `Tall waves! 1 storm barrel has ${b} shiny brass rivets \u2014 take aim!`,
+      plural: (a, b) => `In the trough bob ${a} storm barrels with ${b} rivets each \u2014 which shot is right?`
+    },
+    {
+      singular: (b) => `The moon shines on 1 target buoy with ${b} silver stars \u2014 fire away!`,
+      plural: (a, b) => `Under the starry sky glitter ${a} target buoys with ${b} stars each \u2014 hit the right one!`
+    },
+    {
+      singular: (b) => `Spray splashes over the bow! 1 glowing drum shows ${b} sparks \u2014 fire!`,
+      plural: (a, b) => `${a} glowing drums dance with ${b} sparks each on the waves \u2014 pick the target!`
+    },
+    {
+      singular: (b) => `Almost through the storm! 1 signal ring holds ${b} golden pearls \u2014 bullseye!`,
+      plural: (a, b) => `${a} more buoy rows with ${b} pearls each before the harbor \u2014 fire the cannon!`
+    },
+    {
+      singular: (b) => `Koko calls \u201CHeads up!\u201D: 1 last fog buoy has ${b} lights \u2014 aim steady!`,
+      plural: (a, b) => `In the night wind bob ${a} fog buoys with ${b} lights each \u2014 fire away!`
+    },
+    {
+      singular: (b) => `Final shot! 1 golden treasure buoy shines with ${b} stars \u2014 direct hit!`,
+      plural: (a, b) => `Final salvo! ${a} golden treasure buoys shine with ${b} stars each!`
+    }
+  ];
   function generateCannonStoryPrompt(levelId, a, b, questionIdx) {
-    const tpl = CANNON_BEATS[(questionIdx + levelId - 1) % CANNON_BEATS.length];
+    const list = isEnglish() ? CANNON_BEATS_EN : CANNON_BEATS;
+    const tpl = list[(questionIdx + levelId - 1) % list.length];
     return formatPirateText(a === 1 ? tpl.singular(b) : tpl.plural(a, b));
   }
+
+  // src/storyGearEn.ts
+  var GEAR_STORIES_EN = {
+    // --- Josefine's Cosmetics ---
+    j_feather_hat: {
+      intro: "The red plume on Josefine\u2019s hat bobs proudly in the sea breeze \u2014 everyone spots the brave captain right away!",
+      outro: "Josefine waves her Plumed Captain Hat in farewell, and everyone cheers for the proud captain!",
+      promptPrefix: "With her feathered hat bobbing in the breeze, Josefine counts:",
+      praise: "Your hat plume bobs with joy!",
+      titleLine: "Ahoy! With my Plumed Captain Hat, Koko and I are ready for treasure!"
+    },
+    j_gold_hat: {
+      intro: "Josefine\u2019s Golden Captain Hat flashes its ruby anchor in the light and impresses even the cheekiest sea creatures.",
+      outro: "The ruby on Josefine\u2019s Golden Captain Hat sparkles in victory like a true royal treasure!",
+      promptPrefix: "Her Golden Captain Hat gleams in the sun:",
+      praise: "Your Golden Captain Hat sparkles!",
+      titleLine: "Ahoy! With the Golden Captain Hat, Koko and I find every treasure!"
+    },
+    j_legend_crown: {
+      intro: "The legendary Crown of the Seas sparkles atop Josefine\u2019s hat \u2014 all seven seas know her times-table legend!",
+      outro: "Wearing the radiant Crown of the Seas, Josefine celebrates an unforgettable triumph!",
+      promptPrefix: "The legendary Crown of the Seas shines bright:",
+      praise: "Your Crown of the Seas shines!",
+      titleLine: "Ahoy! With the Crown of the Seas, Koko and I are true legends!"
+    },
+    j_star_bandana: {
+      intro: "Thanks to her Star Bandana, not a single strand blows in Josefine\u2019s eyes while the golden stars gleam bravely.",
+      outro: "The little golden stars on Josefine\u2019s Star Bandana seem to glow even brighter with pride!",
+      promptPrefix: "Her Star Bandana holds tight in the wind:",
+      praise: "Your Star Bandana glitters!",
+      titleLine: "Ahoy! With the Star Bandana, Koko and I sail into every adventure!"
+    },
+    j_red_cape: {
+      intro: "Josefine\u2019s Red Pirate Cape billows heroically in the breeze and shields her from the salty spray.",
+      outro: "With her red cape flying high, Josefine stands triumphantly at the bow like a true pirate hero!",
+      promptPrefix: "Her red cape flutters bravely in the wind:",
+      praise: "Your red cape flies with pride!",
+      titleLine: "Ahoy! In my Red Pirate Cape, Koko and I are off on a treasure hunt!"
+    },
+    j_star_cape: {
+      intro: "The glowing golden stars on Josefine\u2019s Starlight Cape shimmer mysteriously and give the whole crew courage.",
+      outro: "In the evening glow, Josefine\u2019s Starlight Cape sparkles as brightly as the sky!",
+      promptPrefix: "Her Starlight Cape shimmers in the light:",
+      praise: "Your Starlight Cape glows!",
+      titleLine: "Ahoy! In my Starlight Cape, Koko and I sail on magical adventures!"
+    },
+    j_rainbow_cape: {
+      intro: "Everyone marvels at Josefine\u2019s fabled Rainbow Cape \u2014 nothing can go wrong today!",
+      outro: "Josefine\u2019s Rainbow Cape shines in every color and crowns this wonderful victory!",
+      promptPrefix: "Her Rainbow Cape gleams with luck:",
+      praise: "Champion power in the Rainbow Cape!",
+      titleLine: "Ahoy! In the legendary Rainbow Cape, Koko and I rule the waves!"
+    },
+    j_spyglass: {
+      intro: "From far away, Josefine raises her Golden Spyglass and spots every reef and clue first!",
+      outro: "Through her Golden Spyglass, Josefine already spots the next exciting adventure on the horizon!",
+      promptPrefix: "Through her Golden Spyglass, Josefine spots it right away:",
+      praise: "Eagle eyes with the Golden Spyglass!",
+      titleLine: "Ahoy! With my Golden Spyglass, I already have the treasure in sight!"
+    },
+    j_glow_spyglass: {
+      intro: "The sun crystal in Josefine\u2019s Glowing Spyglass pierces right through fog and shadow to reveal the treasure!",
+      outro: "With one last golden flash, the Glowing Spyglass already points toward the next island!",
+      promptPrefix: "Her Glowing Spyglass shines bright ahead:",
+      praise: "Crystal clear with the Glowing Spyglass!",
+      titleLine: "Ahoy! My Glowing Spyglass finds treasure even in thick fog!"
+    },
+    j_compass: {
+      intro: "Josefine\u2019s Magic Compass hums softly in her hand and guides the crew safely through currents and mist.",
+      outro: "The needle of the Magic Compass trembles happily \u2014 pointing straight toward the next hoard of gold!",
+      promptPrefix: "The Magic Compass holds a steady course:",
+      praise: "The Magic Compass points spot on!",
+      titleLine: "Ahoy! Our Magic Compass leads Koko and me straight to the gold!"
+    },
+    j_compass_amulet: {
+      intro: "Around Josefine\u2019s neck, the Compass Amulet glows warmly and points the right way even in dark passages.",
+      outro: "The Compass Amulet shimmers in gold on Josefine\u2019s chest \u2014 a true lucky charm!",
+      promptPrefix: "Her Compass Amulet glows warmly:",
+      praise: "Your Compass Amulet guides you true!",
+      titleLine: "Ahoy! With the Compass Amulet, Koko and I never lose our course!"
+    },
+    j_captain_scarf: {
+      intro: "Snugly wrapped in her turquoise-and-gold Captain Scarf, Josefine braves the wind and cool sea spray.",
+      outro: "Her Captain Scarf flutters cheerfully in the breeze as Josefine celebrates the victory!",
+      promptPrefix: "Cozy and brave in her Captain Scarf:",
+      praise: "Stylish and brave in the Captain Scarf!",
+      titleLine: "Ahoy! With my Captain Scarf, Koko and I brave any wind!"
+    },
+    j_gold_boots: {
+      intro: "In her stylish Captain Boots, Josefine keeps a steady footing even on rocking planks and slick stones!",
+      outro: "Striding proudly in her Captain Boots, Josefine marches right up to the treasure chest!",
+      promptPrefix: "Steady footing in her Captain Boots:",
+      praise: "Sure steps in the Captain Boots!",
+      titleLine: "Ahoy! In my Captain Boots, I\u2019m ready for any island!"
+    },
+    // --- Koko the Parrot's Cosmetics ---
+    p_mini_hat: {
+      intro: "Koko adjusts his cheeky Mini Pirate Hat and squawks happily: \u201CAll hands to the numbers!\u201D",
+      outro: "Koko salutes proudly beneath his Mini Pirate Hat and flies a little victory loop!",
+      promptPrefix: "Koko salutes under his Mini Pirate Hat:",
+      praise: "Koko tips his Mini Pirate Hat!",
+      titleLine: "Ahoy! Koko\u2019s wearing his Mini Pirate Hat \u2014 let\u2019s hunt for treasure!"
+    },
+    p_crown: {
+      intro: "Wearing his sparkling Golden Crown, Koko struts along the rail like a tiny king cheering everyone on!",
+      outro: "Koko bows majestically in his Golden Crown \u2014 a true Parrot King!",
+      promptPrefix: "Koko gleams in his Golden Crown:",
+      praise: "King Koko cheers with his crown!",
+      titleLine: "Ahoy! King Koko in his Golden Crown and I are hunting for treasure!"
+    },
+    p_shell_crown: {
+      intro: "Koko\u2019s shimmering Seashell Crown glitters in the sunlight and wins admiring looks from every sea creature.",
+      outro: "The pearl in Koko\u2019s Seashell Crown sparkles as if it were part of the ocean treasure itself!",
+      promptPrefix: "Koko\u2019s Seashell Crown shimmers brightly:",
+      praise: "Koko\u2019s Seashell Crown sparkles with pride!",
+      titleLine: "Ahoy! With Koko\u2019s Seashell Crown, we\u2019re true friends of the sea!"
+    },
+    p_scarf: {
+      intro: "Koko\u2019s Polka-Dot Scarf flutters merrily in the breeze while the little parrot eagerly scouts ahead.",
+      outro: "With his colorful scarf streaming behind him, Koko spins a joyful loop-the-loop above the mast!",
+      promptPrefix: "Koko\u2019s colorful scarf flutters in the wind:",
+      praise: "Koko flaps happily in his scarf!",
+      titleLine: "Ahoy! Koko\u2019s got his Polka-Dot Scarf on \u2014 let\u2019s find the treasure!"
+    },
+    p_flower_lei: {
+      intro: "Koko\u2019s fragrant Flower Garland spreads instant cheer and attracts curious island friends!",
+      outro: "A few bright petals whirl off Koko\u2019s Flower Garland like real confetti through the air!",
+      promptPrefix: "Koko\u2019s Flower Garland smells of the tropics:",
+      praise: "Koko dances with his Flower Garland!",
+      titleLine: "Ahoy! Koko brings tropical luck aboard with his Flower Garland!"
+    },
+    p_eyepatch: {
+      intro: "Koko winks daringly from under his Mini Eyepatch \u2014 a real little sea dog!",
+      outro: "Wearing his cool Mini Eyepatch, Koko squawks triumphantly: \u201CSquawk! Treasure secured!\u201D",
+      promptPrefix: "Koko winks with his eyepatch:",
+      praise: "Pirate Koko nods in approval!",
+      titleLine: "Ahoy! Sea dog Koko with his eyepatch and I are ready to sail!"
+    },
+    p_coral_glasses: {
+      intro: "Even in the brightest ocean spray, Koko keeps a crystal-clear view thanks to his golden sunglasses!",
+      outro: "Koko adjusts his cool sunglasses and grins like a true adventure pro!",
+      promptPrefix: "Koko keeps watch in his cool sunglasses:",
+      praise: "Cool solve! Koko nods in his shades!",
+      titleLine: "Ahoy! With Koko\u2019s cool sunglasses, we never miss a coin!"
+    },
+    p_gold_wings: {
+      intro: "Koko\u2019s gold-and-turquoise Shimmer Wings sparkle high above the ship, showing Josefine the best route!",
+      outro: "High in the sky, Koko\u2019s Shimmer Wings trace a glittering arc over the island!",
+      promptPrefix: "Koko\u2019s Shimmer Wings glitter high above:",
+      praise: "Koko\u2019s Shimmer Wings spray sparkles!",
+      titleLine: "Ahoy! Koko\u2019s Shimmer Wings light our way to the treasure!"
+    },
+    p_rainbow_feathers: {
+      intro: "With his magnificent Rainbow Feathers, Koko paints a bright trail across the sky and delights everyone!",
+      outro: "All the animals applaud as Koko proudly spreads his colorful Rainbow Feathers!",
+      promptPrefix: "Koko\u2019s Rainbow Feathers shine brightly:",
+      praise: "Koko proudly fans his Rainbow Feathers!",
+      titleLine: "Ahoy! With Koko\u2019s Rainbow Feathers, every voyage is a party!"
+    },
+    p_star_tail: {
+      intro: "Like a tiny golden comet, Koko\u2019s Starry Tail streams ahead of the bow and lights the way!",
+      outro: "Koko\u2019s Starry Tail leaves a sparkling glitter trail across the entire harbor!",
+      promptPrefix: "Koko\u2019s Starry Tail sparkles ahead:",
+      praise: "Koko\u2019s Starry Tail sparks with joy!",
+      titleLine: "Ahoy! Koko\u2019s Starry Tail lights us through every adventure!"
+    },
+    // --- Ship Upgrades ---
+    ship_2: {
+      intro: "Powered up with crisp apples from the full Supply Crate on deck, the crew dives into the adventure!",
+      outro: "To celebrate the win, Josefine and Koko share a crisp apple from the Supply Crate!",
+      promptPrefix: "Fueled up from the Supply Crate:",
+      praise: "Supply-crate power on deck!",
+      titleLine: "Ahoy! Our ship is stocked and ready \u2014 will you help Koko and me?"
+    },
+    ship_3: {
+      intro: "With the sturdy Wooden Oars, the ship glides effortlessly even through narrow channels and calm bays!",
+      outro: "With strong strokes of the Wooden Oars, the ship lands smoothly right on the beach!",
+      promptPrefix: "The strong Wooden Oars pull smoothly:",
+      praise: "Full power on the Wooden Oars!",
+      titleLine: "Ahoy! With our Wooden Oars, we can reach every secret cove!"
+    },
+    ship_4: {
+      intro: "The colorful Turbo Sailcloth billows full in the wind and sends the ship flying across the waves!",
+      outro: "With its Turbo Sailcloth snapping proudly, Josefine\u2019s ship zooms across the finish like lightning!",
+      promptPrefix: "The Turbo Sailcloth picks up great speed:",
+      praise: "The Turbo Sailcloth zooms ahead!",
+      titleLine: "Ahoy! With our Turbo Sailcloth, we fly across the waves!"
+    },
+    ship_5: {
+      intro: "On the quarterdeck glows the ship\u2019s Gold Compass, keeping the vessel locked on the fastest course.",
+      outro: "The ship\u2019s Gold Compass didn\u2019t hesitate once \u2014 a pinpoint landing right on target!",
+      promptPrefix: "The ship\u2019s Gold Compass holds true:",
+      praise: "Exact course with the Gold Compass!",
+      titleLine: "Ahoy! Our Gold Compass knows the way to every treasure!"
+    },
+    ship_6: {
+      intro: "The reinforced mahogany planks along the hull shrug off every wild wave and sharp reef!",
+      outro: "Not a single scratch! The sturdy ship planks carried the crew safely through it all.",
+      promptPrefix: "The sturdy ship planks brave the waves:",
+      praise: "Strong as our ship planks!",
+      titleLine: "Ahoy! With our sturdy planks, no wave can stop us!"
+    },
+    ship_7: {
+      intro: "The Old Sea Chart lies unrolled at the stern, revealing every secret shortcut to Josefine!",
+      outro: "Josefine proudly marks another golden X on the Old Sea Chart at the stern!",
+      promptPrefix: "A peek at the Old Sea Chart helps:",
+      praise: "Just like on the Old Sea Chart!",
+      titleLine: "Ahoy! With our Old Sea Chart, we discover hidden islands!"
+    },
+    ship_8: {
+      intro: "High up in the new crow\u2019s nest with the Brass Spyglass, the crew keeps every rock and ship in sight!",
+      outro: "From the tall crow\u2019s nest, Koko calls down happily: \u201CLand and treasure ahead, Captain!\u201D",
+      promptPrefix: "Spotted from the high crow\u2019s nest:",
+      praise: "Great view from the crow\u2019s nest!",
+      titleLine: "Ahoy! From our new crow\u2019s nest, we can already see Treasure Isle!"
+    },
+    ship_9: {
+      intro: "The warm glowing Storm Lanterns at bow and stern bathe even dark clouds and cliffs in golden light!",
+      outro: "In the cozy glow of the Storm Lanterns, the captured gold shines twice as bright!",
+      promptPrefix: "In the warm glow of the Storm Lanterns:",
+      praise: "Bright as our Storm Lanterns!",
+      titleLine: "Ahoy! With our Storm Lanterns, the ship shines across the sea!"
+    },
+    ship_10: {
+      intro: "With golden bow trim and the heavy Iron Anchor, the proud flagship glides majestically through the current!",
+      outro: "With a mighty splash, the heavy Iron Anchor drops \u2014 a fitting triumph for the proudest ship on the seas!",
+      promptPrefix: "Golden bow trim slicing through the waves:",
+      praise: "Rock-solid as your Iron Anchor!",
+      titleLine: "Ahoy! Our proud flagship is complete \u2014 let\u2019s set sail for adventure!"
+    }
+  };
 
   // src/storyGear.ts
   var GEAR_STORIES = {
@@ -8210,12 +12971,25 @@
     10: ["finale", "treasure", "wind"],
     11: ["finale", "treasure", "night", "captain"]
   };
+  function localizeGearEntry(entry) {
+    if (!isEnglish()) return entry;
+    const tr = GEAR_STORIES_EN[entry.key];
+    if (!tr) return entry;
+    return {
+      ...entry,
+      intro: tr.intro,
+      outro: tr.outro,
+      promptPrefix: tr.promptPrefix,
+      praise: tr.praise,
+      titleLine: tr.titleLine
+    };
+  }
   function getActiveGearEntries(equippedCosmetics, purchasedCargo) {
     const entries = [];
     if (equippedCosmetics) {
       for (const id of Object.values(equippedCosmetics)) {
         if (id && GEAR_STORIES[id]) {
-          entries.push(GEAR_STORIES[id]);
+          entries.push(localizeGearEntry(GEAR_STORIES[id]));
         }
       }
     }
@@ -8224,7 +12998,7 @@
       for (const cargoId of sortedCargo) {
         const key = `ship_${cargoId}`;
         if (GEAR_STORIES[key]) {
-          entries.push(GEAR_STORIES[key]);
+          entries.push(localizeGearEntry(GEAR_STORIES[key]));
         }
       }
     }
@@ -8244,9 +13018,9 @@
       if (preferCategory && e.category === preferCategory) {
         score += 8;
       }
-      for (let t = 0; t < tags.length; t++) {
-        if (e.tags.includes(tags[t])) {
-          score += 10 - t * 2;
+      for (let tIdx = 0; tIdx < tags.length; tIdx++) {
+        if (e.tags.includes(tags[tIdx])) {
+          score += 10 - tIdx * 2;
         }
       }
       if ((i + levelId) % entries.length === 0) {
@@ -8320,7 +13094,7 @@ ${formatPirateText(picked.outro)}`;
     let cleanPrompt = formattedBase;
     if (mode === "lock") {
       cleanPrompt = formattedBase.replace(
-        /^(Zahlenschloss-Code:|Riegel knacken!|Geheimzahl gefragt:)\s*/u,
+        /^(Zahlenschloss-Code:|Riegel knacken!|Geheimzahl gefragt:|Lock code:|Crack the bolt!|Secret number:)\s*/u,
         ""
       );
     }
@@ -8340,14 +13114,19 @@ ${formatPirateText(picked.outro)}`;
   function getGearTitleGreeting(equippedCosmetics, purchasedCargo) {
     const entries = getActiveGearEntries(equippedCosmetics, purchasedCargo);
     if (entries.length === 0) {
-      return formatPirateText("Ahoi! Ich bin Kapit\xE4nin Josefine!\nHilfst du Koko und mir bei der Schatzsuche?");
+      return formatPirateText(
+        t(
+          "Ahoi! Ich bin Kapit\xE4nin Josefine!\nHilfst du Koko und mir bei der Schatzsuche?",
+          "Ahoy! I\u2019m Captain Josefine!\nWill you help Koko and me hunt for treasure?"
+        )
+      );
     }
     const best = entries.find((e) => e.category !== "ship") ?? entries[0];
     return formatPirateText(best.titleLine);
   }
 
   // src/scenes/MapScene.ts
-  var MapScene = class extends import_phaser5.default.Scene {
+  var MapScene = class extends import_phaser6.default.Scene {
     bg;
     pathGfx;
     titlePill;
@@ -8358,6 +13137,9 @@ ${formatPirateText(picked.outro)}`;
     shopSceneBtn;
     certificatesBtn;
     profileBtn;
+    pikoFlightsBtn;
+    treasureVaultBtn;
+    pendingVaultTab = null;
     coinBadge;
     audioControls;
     nodes = [];
@@ -8509,6 +13291,7 @@ ${formatPirateText(picked.outro)}`;
       this.selectedBonusDifficulty = "easy";
       this.bonusTierCards = [];
       this.pendingBonusModalLevelId = data?.openBonusForLevel ?? null;
+      this.pendingVaultTab = data?.openVaultTab ?? null;
       this.bottleOpen = false;
       this.bottleAnswered = false;
       this.bottleVisible = false;
@@ -8528,7 +13311,7 @@ ${formatPirateText(picked.outro)}`;
       this.bg = this.add.image(0, 0, "treasure_map").setOrigin(0.5).setDepth(0);
       this.pathGfx = this.add.graphics().setDepth(2);
       this.titlePill = this.add.graphics().setDepth(15);
-      this.titleText = this.add.text(0, 0, "SCHATZKARTE", {
+      this.titleText = this.add.text(0, 0, t("SCHATZKARTE", "TREASURE MAP"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "30px",
         color: "#fef08a",
@@ -8547,7 +13330,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         78,
         44,
-        "Start",
+        t("Start", "Home"),
         () => {
           if (this.isAnyModalOpen()) return;
           this.transitionStarted = true;
@@ -8568,7 +13351,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         94,
         44,
-        "Logbuch",
+        t("Logbuch", "Logbook"),
         () => {
           if (this.isAnyModalOpen()) {
             return;
@@ -8590,7 +13373,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         82,
         44,
-        "Laden",
+        t("Laden", "Shop"),
         () => {
           if (this.isAnyModalOpen()) return;
           this.transitionStarted = true;
@@ -8611,7 +13394,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         104,
         44,
-        "Urkunden",
+        t("Urkunden", "Awards"),
         () => {
           if (this.isAnyModalOpen()) return;
           openCertificatesModal({
@@ -8634,13 +13417,60 @@ ${formatPirateText(picked.outro)}`;
           onChanged: () => this.refreshFromProfile()
         });
       });
+      this.pikoFlightsBtn = createPirateButton(
+        this,
+        0,
+        0,
+        138,
+        44,
+        t("Piko-Fl\xFCge", "Piko Flights"),
+        () => {
+          if (this.isAnyModalOpen()) return;
+          this.openPikoVaultModal("missions");
+        },
+        {
+          fillColor: 1096065,
+          highlightColor: 7268279,
+          borderColor: 413243,
+          textColor: "#ffffff",
+          fontSize: 18,
+          depth: 25
+        }
+      );
+      this.treasureVaultBtn = createPirateButton(
+        this,
+        0,
+        0,
+        146,
+        44,
+        this.getVaultButtonLabel(),
+        () => {
+          if (this.isAnyModalOpen()) return;
+          this.openPikoVaultModal("vault");
+        },
+        {
+          fillColor: 16096779,
+          highlightColor: 16707722,
+          borderColor: 7877903,
+          textColor: "#451a03",
+          fontSize: 17,
+          depth: 25
+        }
+      );
       this.coinBadge = createCoinBadge(this, 0, 0, 25);
       this.audioControls = createAudioControls(this, 0, 0, 25, {
         onTtsToggle: (enabled) => {
           if (enabled && this.logOpen) {
             ttsManager.speak(`${this.logChapterTitle.text}. ${this.logBodyText.text}`);
           } else if (enabled && this.bottleOpen && this.bottleEncounter?.kind === "riddle" && !this.bottleAnswered) {
-            ttsManager.speak(formatEquationForSpeech(this.bottleEncounter.a, this.bottleEncounter.b));
+            ttsManager.speak(
+              formatEquationForSpeech(
+                this.bottleEncounter.a,
+                this.bottleEncounter.b,
+                void 0,
+                this.bottleEncounter.operation
+              )
+            );
           }
         }
       });
@@ -8676,6 +13506,8 @@ ${formatPirateText(picked.outro)}`;
         gameState.snapshot.bottleModalOpen = false;
         closeProfileModal();
         closeCertificatesModal();
+        closeTreasureVault();
+        closeInfoModal();
         ttsManager.stop();
       });
       this.applyLayout(this.scale.width, this.scale.height);
@@ -8685,18 +13517,76 @@ ${formatPirateText(picked.outro)}`;
         const targetId = this.pendingBonusModalLevelId;
         this.pendingBonusModalLevelId = null;
         this.openBonusSetupModal(targetId);
+      } else if (this.pendingVaultTab !== null) {
+        const tab = this.pendingVaultTab;
+        this.pendingVaultTab = null;
+        this.openPikoVaultModal(tab);
       }
     }
+    getVaultButtonLabel() {
+      const found = gameState.getFoundTreasuresCount();
+      return t(`Sch\xE4tze (${found}/8)`, `Vault (${found}/8)`);
+    }
+    openPikoVaultModal(tab) {
+      openTreasureVault({
+        initialTab: tab,
+        onStartMission: (missionId) => {
+          this.transitionStarted = true;
+          this.scene.start("DivisionPlayScene", { missionId });
+        },
+        onCoinsChanged: () => {
+          this.coinBadge.setCoins(gameState.save.totalCoins);
+          this.treasureVaultBtn.setLabel(this.getVaultButtonLabel());
+          this.refreshMapState();
+        },
+        onClickSfx: () => audioManager.playSfx(this, "sfx_click", 0.6),
+        onPurchaseSfx: () => audioManager.playSfx(this, "sfx_purchase", 0.8),
+        onErrorSfx: () => audioManager.playSfx(this, "sfx_wrong", 0.5)
+      });
+    }
     isAnyModalOpen() {
-      return this.transitionStarted || this.shopOpen || this.logOpen || this.modeOpen || this.bonusSetupOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen();
+      return this.transitionStarted || this.shopOpen || this.logOpen || this.modeOpen || this.bonusSetupOpen || this.bottleOpen || isProfileModalOpen() || isCertificatesModalOpen() || isTreasureVaultOpen();
     }
     refreshFromProfile() {
+      this.titleText.setText(t("SCHATZKARTE", "TREASURE MAP"));
+      this.backBtn.setLabel(t("Start", "Home"));
+      this.logbookBtn.setLabel(t("Logbuch", "Logbook"));
+      this.shopSceneBtn.setLabel(t("Laden", "Shop"));
+      this.certificatesBtn.setLabel(t("Urkunden", "Awards"));
+      this.profileBtn.setLabel(t("Profil", "Profile"));
+      this.pikoFlightsBtn.setLabel(t("Piko-Fl\xFCge", "Piko Flights"));
+      this.treasureVaultBtn.setLabel(this.getVaultButtonLabel());
+      this.bottleTagText.setText(t("Flaschenpost!", "Bottle Mail!"));
+      this.bottleHeaderText.setText(t("GEHEIME FLASCHENPOST", "SECRET BOTTLE MAIL"));
+      this.shopTitle.setText(t("SCHIFFSLADUNG KAUFEN", "BUY SHIP CARGO"));
+      this.shopCloseBtn.setLabel(t("Zur\xFCck", "Back"));
+      this.logCloseBtn.setLabel(t("Schlie\xDFen", "Close"));
+      this.modeChoiceTitle.setText(t("Schatzf\xE4sser", "Treasure Barrels"));
+      this.modeChoiceDesc.setText(
+        t("W\xE4hle das richtige Fass aus 4 Zahlen.", "Pick the right barrel from 4 numbers.")
+      );
+      this.modeChoiceBtn.setLabel(t("Auswahl spielen", "Play Choice"));
+      this.modeLockBadgeText.setText(t("NEU \xB7 EINGABE", "NEW \xB7 TYPE IN"));
+      this.modeLockTitle.setText(t("Zahlenschloss", "Number Lock"));
+      this.modeLockDesc.setText(
+        t("Tippe die L\xF6sung selbst \xFCber die Tasten ein!", "Type the answer yourself on the keypad!")
+      );
+      this.modeLockBtn.setLabel(t("Schloss knacken", "Crack Lock"));
+      this.modeCannonBtn.setLabel(t("Kanone laden!", "Load Cannon!"));
+      this.modeBonusBtn.setLabel(t("Bonus-Insel!", "Bonus Island!"));
+      this.modeCloseBtn.setLabel(t("Zur\xFCck", "Back"));
+      this.bonusSetupSubtitle.setText(
+        t("W\xE4hle Schwierigkeit & M\xFCnz-Einsatz:", "Choose difficulty & coin wager:")
+      );
+      this.bonusSetupBackBtn.setLabel(t("Zur\xFCck", "Back"));
+      this.logSpeakBtn.refresh();
+      this.bottleSpeakBtn.refresh();
       this.refreshMapState();
       this.audioControls.refresh();
       this.applyLayout(this.scale.width, this.scale.height);
     }
     createNodes() {
-      for (const level of LEVELS) {
+      for (const level of getLevels()) {
         const container = this.add.container(0, 0).setDepth(10);
         const halo = this.add.graphics();
         const textureKey = level.id >= 10 ? "treasure_island" : "map_island";
@@ -8764,7 +13654,7 @@ ${formatPirateText(picked.outro)}`;
         hitZone.on("pointerup", () => {
           if (this.isAnyModalOpen()) return;
           audioManager.unlockAndStartMusic(this);
-          this.onNodeClicked(level);
+          this.onNodeClicked(getLevelById(level.id));
         });
         const bonusContainer = this.add.container(0, 0).setDepth(13);
         const bonusGlow = this.add.graphics();
@@ -8833,7 +13723,12 @@ ${formatPirateText(picked.outro)}`;
           repeat: 3
         });
       }
-      this.showToast(`Schaffe zuerst Level ${level.id - 1} und kaufe die Schiffsladung!`);
+      this.showToast(
+        t(
+          `Schaffe zuerst Level ${level.id - 1} und kaufe die Schiffsladung!`,
+          `Complete Level ${level.id - 1} first and buy the ship cargo!`
+        )
+      );
     }
     createHarborBar() {
       this.harborContainer = this.add.container(0, 0).setDepth(24);
@@ -8860,7 +13755,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         154,
         42,
-        "Kaufen",
+        t("Kaufen", "Buy"),
         () => this.onHarborAction(),
         {
           fillColor: 2278750,
@@ -8893,7 +13788,12 @@ ${formatPirateText(picked.outro)}`;
       if (!cargo) return;
       if (gameState.save.totalCoins < cargo.price) {
         const missing = cargo.price - gameState.save.totalCoins;
-        this.showToast(`Es fehlen noch ${missing} Goldm\xFCnzen f\xFCr ${cargo.name}!`);
+        this.showToast(
+          t(
+            `Es fehlen noch ${missing} Goldm\xFCnzen f\xFCr ${cargo.name}!`,
+            `You still need ${missing} gold coins for ${cargo.name}!`
+          )
+        );
         return;
       }
       if (gameState.purchaseCargo(nextLevelId)) {
@@ -8924,8 +13824,13 @@ ${formatPirateText(picked.outro)}`;
           count: 12,
           radius: 64
         });
-        const nextLvl = LEVELS.find((l) => l.id === nextLevelId);
-        this.showToast(`${cargo.name} gekauft! Jetzt am Schiff sichtbar \u2013 Level ${nextLevelId} (${nextLvl?.islandName ?? ""}) ist frei!`);
+        const nextLvl = getLevelById(nextLevelId);
+        this.showToast(
+          t(
+            `${cargo.name} gekauft! Jetzt am Schiff sichtbar \u2013 Level ${nextLevelId} (${nextLvl.islandName}) ist frei!`,
+            `${cargo.name} bought! Mounted on your ship \u2014 Level ${nextLevelId} (${nextLvl.islandName}) is unlocked!`
+          )
+        );
       }
     }
     createModeModal() {
@@ -8949,13 +13854,13 @@ ${formatPirateText(picked.outro)}`;
       }).setOrigin(0.5);
       this.modeChoiceCardBg = this.add.graphics();
       this.modeChoiceIcon = this.add.image(0, 0, "wooden_barrel").setOrigin(0.5);
-      this.modeChoiceTitle = this.add.text(0, 0, "Schatzf\xE4sser", {
+      this.modeChoiceTitle = this.add.text(0, 0, t("Schatzf\xE4sser", "Treasure Barrels"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "21px",
         color: "#451a03",
         align: "center"
       }).setOrigin(0.5);
-      this.modeChoiceDesc = this.add.text(0, 0, "W\xE4hle das richtige Fass aus 4 Zahlen.", {
+      this.modeChoiceDesc = this.add.text(0, 0, t("W\xE4hle das richtige Fass aus 4 Zahlen.", "Pick the right barrel from 4 numbers."), {
         fontFamily: FONT_BODY,
         fontSize: "13.5px",
         color: "#78350f",
@@ -8974,7 +13879,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         166,
         44,
-        "Auswahl spielen",
+        t("Auswahl spielen", "Play Choice"),
         () => this.launchMode("choice"),
         {
           fillColor: 2278750,
@@ -8990,18 +13895,18 @@ ${formatPirateText(picked.outro)}`;
       this.modeLockCardBg = this.add.graphics();
       this.modeLockIcon = this.add.image(0, 0, "lock_icon").setOrigin(0.5);
       this.modeLockBadgeBg = this.add.graphics();
-      this.modeLockBadgeText = this.add.text(0, 0, "NEU \xB7 EINGABE", {
+      this.modeLockBadgeText = this.add.text(0, 0, t("NEU \xB7 EINGABE", "NEW \xB7 TYPE IN"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "12px",
         color: "#ffffff"
       }).setOrigin(0.5);
-      this.modeLockTitle = this.add.text(0, 0, "Zahlenschloss", {
+      this.modeLockTitle = this.add.text(0, 0, t("Zahlenschloss", "Number Lock"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "21px",
         color: "#451a03",
         align: "center"
       }).setOrigin(0.5);
-      this.modeLockDesc = this.add.text(0, 0, "Tippe die L\xF6sung selbst \xFCber die Tasten ein!", {
+      this.modeLockDesc = this.add.text(0, 0, t("Tippe die L\xF6sung selbst \xFCber die Tasten ein!", "Type the answer yourself on the keypad!"), {
         fontFamily: FONT_BODY,
         fontSize: "13.5px",
         color: "#78350f",
@@ -9020,7 +13925,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         166,
         44,
-        "Schloss knacken",
+        t("Schloss knacken", "Crack Lock"),
         () => this.launchMode("lock"),
         {
           fillColor: 165063,
@@ -9052,7 +13957,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         142,
         40,
-        "Kanone laden!",
+        t("Kanone laden!", "Load Cannon!"),
         () => this.launchMode("cannon"),
         {
           fillColor: 16096779,
@@ -9084,7 +13989,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         142,
         40,
-        "Bonus-Insel!",
+        t("Bonus-Insel!", "Bonus Island!"),
         () => this.launchMode("bonus"),
         {
           fillColor: 9647082,
@@ -9103,7 +14008,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         146,
         44,
-        "Zur\xFCck",
+        t("Zur\xFCck", "Back"),
         () => this.closeModeModal(),
         {
           fillColor: 16096779,
@@ -9178,27 +14083,46 @@ ${formatPirateText(picked.outro)}`;
       g.strokeCircle(-4, 9, 5.5);
     }
     openModeModal(levelId) {
-      const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
+      const level = getLevelById(levelId);
       this.modeTargetLevelId = level.id;
       this.modeOpen = true;
-      this.modeHeaderText.setText(`Insel ${level.id} \xB7 ${level.islandName}`);
+      this.modeHeaderText.setText(
+        t(`Insel ${level.id} \xB7 ${level.islandName}`, `Island ${level.id} \xB7 ${level.islandName}`)
+      );
       this.modeSubtitleText.setText(
-        `${level.title} (${level.subtitle}) \u2013 W\xE4hle deinen Spielmodus:`
+        t(
+          `${level.title} (${level.subtitle}) \u2013 W\xE4hle deinen Spielmodus:`,
+          `${level.title} (${level.subtitle}) \u2013 Choose your game mode:`
+        )
       );
       const starsTotal = gameState.save.stars[level.id] ?? 0;
       this.modeChoiceStars.setText(
-        starsTotal > 0 ? `Geschafft: ${"\u2605".repeat(starsTotal)}${"\u2606".repeat(3 - starsTotal)}` : "Noch ungespielt"
+        starsTotal > 0 ? t(
+          `Geschafft: ${"\u2605".repeat(starsTotal)}${"\u2606".repeat(3 - starsTotal)}`,
+          `Cleared: ${"\u2605".repeat(starsTotal)}${"\u2606".repeat(3 - starsTotal)}`
+        ) : t("Noch ungespielt", "Not played yet")
       );
       const lockStars = gameState.save.lockStars[level.id] ?? 0;
       this.modeLockStars.setText(
-        lockStars > 0 ? `Geknackt: ${"\u2605".repeat(lockStars)}${"\u2606".repeat(3 - lockStars)}` : "Neues Schloss-R\xE4tsel!"
+        lockStars > 0 ? t(
+          `Geknackt: ${"\u2605".repeat(lockStars)}${"\u2606".repeat(3 - lockStars)}`,
+          `Cracked: ${"\u2605".repeat(lockStars)}${"\u2606".repeat(3 - lockStars)}`
+        ) : t("Neues Schloss-R\xE4tsel!", "New lock puzzle!")
       );
       const cannonStory = getCannonStoryForLevel(level.id);
       const cannonStars = gameState.save.cannonStars[level.id] ?? 0;
-      const cannonStarStr = cannonStars > 0 ? ` ${"\u2605".repeat(cannonStars)}${"\u2606".repeat(3 - cannonStars)}` : " \xB7 NEU!";
-      this.modeCannonTitle.setText(`Kanonen-Fahrt (${cannonStory.weatherLabel})${cannonStarStr}`);
+      const cannonStarStr = cannonStars > 0 ? ` ${"\u2605".repeat(cannonStars)}${"\u2606".repeat(3 - cannonStars)}` : t(" \xB7 NEU!", " \xB7 NEW!");
+      this.modeCannonTitle.setText(
+        t(
+          `Kanonen-Fahrt (${cannonStory.weatherLabel})${cannonStarStr}`,
+          `Cannon Voyage (${cannonStory.weatherLabel})${cannonStarStr}`
+        )
+      );
       this.modeCannonDesc.setText(
-        "Nacht- & Sturm-Geschichte: Schie\xDFe mit der Schiffskanone auf die richtige Boje!"
+        t(
+          "Nacht- & Sturm-Geschichte: Schie\xDFe mit der Schiffskanone auf die richtige Boje!",
+          "Night & storm story: Fire the ship\u2019s cannon at the right glowing buoy!"
+        )
       );
       this.drawCannonEmblem(this.modeCannonIcon);
       const bonusStory = getBonusStoryForLevel(level.id);
@@ -9206,10 +14130,19 @@ ${formatPirateText(picked.outro)}`;
       const bonusDone = gameState.isBonusCompleted(level.id);
       const bestTime = gameState.getBonusBestTime(level.id);
       this.modeBonusTitle.setText(
-        `\u2605 Bonus-Insel: ${bonusStory.bonusIslandName}${bonusDone ? " \u2713" : ""}`
+        t(
+          `\u2605 Bonus-Insel: ${bonusStory.bonusIslandName}${bonusDone ? " \u2713" : ""}`,
+          `\u2605 Bonus Island: ${bonusStory.bonusIslandName}${bonusDone ? " \u2713" : ""}`
+        )
       );
       this.modeBonusDesc.setText(
-        bonusDone && bestTime !== void 0 ? `Bestzeit: ${bestTime}s \xB7 4 Stufen & M\xFCnz-Einsatz (bis 4\xD7 Gewinn!)` : `Zeit-Jagd mit M\xFCnz-Einsatz (bis 4\xD7) \xB7 Schatz: ${reward?.name ?? "Sonderpreis"}!`
+        bonusDone && bestTime !== void 0 ? t(
+          `Bestzeit: ${bestTime}s \xB7 4 Stufen & M\xFCnz-Einsatz (bis 4\xD7 Gewinn!)`,
+          `Best time: ${bestTime}s \xB7 4 tiers & coin wager (up to 4\xD7 win!)`
+        ) : t(
+          `Zeit-Jagd mit M\xFCnz-Einsatz (bis 4\xD7) \xB7 Schatz: ${reward?.name ?? "Sonderpreis"}!`,
+          `Timed chase with coin wager (up to 4\xD7) \xB7 Prize: ${reward?.name ?? "Special Prize"}!`
+        )
       );
       if (reward) {
         drawCosmeticIcon(this.modeBonusIcon, reward.id, 38);
@@ -9246,7 +14179,7 @@ ${formatPirateText(picked.outro)}`;
         strokeThickness: 5,
         align: "center"
       }).setOrigin(0.5);
-      this.bonusSetupSubtitle = this.add.text(0, 0, "W\xE4hle Schwierigkeit & M\xFCnz-Einsatz:", {
+      this.bonusSetupSubtitle = this.add.text(0, 0, t("W\xE4hle Schwierigkeit & M\xFCnz-Einsatz:", "Choose difficulty & coin wager:"), {
         fontFamily: FONT_BODY,
         fontSize: "14.5px",
         color: "#451a03",
@@ -9261,7 +14194,7 @@ ${formatPirateText(picked.outro)}`;
         color: "#fef08a"
       }).setOrigin(0, 0.5);
       this.bonusTierCards = [];
-      for (const cfg of BONUS_DIFFICULTIES) {
+      for (const cfg of getBonusDifficulties()) {
         const bg = this.add.graphics();
         const badgeBg = this.add.graphics();
         const badgeText = this.add.text(0, 0, cfg.badgeText, {
@@ -9315,7 +14248,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         224,
         46,
-        "Bonus-Jagd starten!",
+        t("Bonus-Jagd starten!", "Start Bonus Chase!"),
         () => this.confirmBonusSetupStart(),
         {
           fillColor: 9647082,
@@ -9332,7 +14265,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         138,
         46,
-        "Zur\xFCck",
+        t("Zur\xFCck", "Back"),
         () => {
           const lvlId = this.bonusSetupLevelId;
           this.closeBonusSetupModal();
@@ -9367,13 +14300,19 @@ ${formatPirateText(picked.outro)}`;
       ]);
     }
     openBonusSetupModal(levelId) {
-      const level = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
+      const level = getLevelById(levelId);
       const bonusStory = getBonusStoryForLevel(level.id);
       this.bonusSetupLevelId = level.id;
       this.bonusSetupOpen = true;
       this.selectedBonusDifficulty = "easy";
-      this.bonusSetupHeader.setText(`\u2605 Bonus-Insel: ${bonusStory.bonusIslandName}`);
-      this.bonusSetupGoldText.setText(`Dein Gold: ${gameState.save.totalCoins}`);
+      this.bonusSetupHeader.setText(
+        t(`\u2605 Bonus-Insel: ${bonusStory.bonusIslandName}`, `\u2605 Bonus Island: ${bonusStory.bonusIslandName}`)
+      );
+      this.bonusSetupSubtitle.setText(
+        t("W\xE4hle Schwierigkeit & M\xFCnz-Einsatz:", "Choose difficulty & coin wager:")
+      );
+      this.bonusSetupBackBtn.setLabel(t("Zur\xFCck", "Back"));
+      this.bonusSetupGoldText.setText(t(`Dein Gold: ${gameState.save.totalCoins}`, `Your Gold: ${gameState.save.totalCoins}`));
       this.refreshBonusSetupState();
       this.bonusSetupContainer.setVisible(true);
       this.layoutBonusSetupModal(this.scale.width, this.scale.height);
@@ -9388,7 +14327,12 @@ ${formatPirateText(picked.outro)}`;
       if (gameState.save.totalCoins < cfg.wager) {
         const missing = cfg.wager - gameState.save.totalCoins;
         audioManager.playSfx(this, "sfx_wrong", 0.48);
-        this.showToast(`F\xFCr \u201E${cfg.label}\u201C fehlen noch ${missing} Goldm\xFCnzen!`);
+        this.showToast(
+          t(
+            `F\xFCr \u201E${cfg.label}\u201C fehlen noch ${missing} Goldm\xFCnzen!`,
+            `You need ${missing} more gold coins for \u201C${cfg.label}\u201D!`
+          )
+        );
         return;
       }
       audioManager.playSfx(this, "sfx_click", 0.65);
@@ -9398,50 +14342,67 @@ ${formatPirateText(picked.outro)}`;
     }
     refreshBonusSetupState() {
       const coins = gameState.save.totalCoins;
-      this.bonusSetupGoldText.setText(`Dein Gold: ${coins}`);
+      this.bonusSetupGoldText.setText(t(`Dein Gold: ${coins}`, `Your Gold: ${coins}`));
       const selected = getBonusDifficulty(this.selectedBonusDifficulty);
       if (coins < selected.wager) {
         this.selectedBonusDifficulty = "easy";
       }
       const active = getBonusDifficulty(this.selectedBonusDifficulty);
       for (const card of this.bonusTierCards) {
-        const cfg = card.config;
+        const cfg = getBonusDifficulty(card.config.id);
+        card.config = cfg;
         const canAfford = coins >= cfg.wager;
         const isSelected = cfg.id === active.id;
         card.titleText.setText(isSelected ? `\u2713 ${cfg.label}` : cfg.label);
         card.titleText.setColor(canAfford ? "#451a03" : "#64748b");
         if (cfg.wager === 0) {
-          card.wagerText.setText("0 M\xFCnzen Einsatz \xB7 Sicher");
+          card.wagerText.setText(t("0 M\xFCnzen Einsatz \xB7 Sicher", "0 Coin Wager \xB7 Safe"));
           card.wagerText.setColor("#15803d");
-          card.detailText.setText(`\u23F3 ${cfg.timeLimitSec}s \xB7 +${cfg.bonusTimePerCorrect}s Zeitbonus`);
+          card.detailText.setText(
+            t(`\u23F3 ${cfg.timeLimitSec}s \xB7 +${cfg.bonusTimePerCorrect}s Zeitbonus`, `\u23F3 ${cfg.timeLimitSec}s \xB7 +${cfg.bonusTimePerCorrect}s time bonus`)
+          );
           card.detailText.setColor("#166534");
         } else if (canAfford) {
-          card.wagerText.setText(`Einsatz: ${cfg.wager} \u2192 +${cfg.payout} Gold`);
+          card.wagerText.setText(
+            t(`Einsatz: ${cfg.wager} \u2192 +${cfg.payout} Gold`, `Wager: ${cfg.wager} \u2192 +${cfg.payout} Gold`)
+          );
           card.wagerText.setColor("#78350f");
-          const bonusNote = cfg.bonusTimePerCorrect > 0 ? `+${cfg.bonusTimePerCorrect}s Zeitbonus` : "Kein Zeitbonus!";
+          const bonusNote = cfg.bonusTimePerCorrect > 0 ? t(`+${cfg.bonusTimePerCorrect}s Zeitbonus`, `+${cfg.bonusTimePerCorrect}s time bonus`) : t("Kein Zeitbonus!", "No time bonus!");
           card.detailText.setText(`\u23F3 ${cfg.timeLimitSec}s \xB7 ${bonusNote}`);
           card.detailText.setColor("#451a03");
         } else {
           const missing = cfg.wager - coins;
-          card.wagerText.setText(`Einsatz: ${cfg.wager} \u2192 +${cfg.payout} Gold`);
+          card.wagerText.setText(
+            t(`Einsatz: ${cfg.wager} \u2192 +${cfg.payout} Gold`, `Wager: ${cfg.wager} \u2192 +${cfg.payout} Gold`)
+          );
           card.wagerText.setColor("#64748b");
-          card.detailText.setText(`\u23F3 ${cfg.timeLimitSec}s \xB7 Noch ${missing} Gold n\xF6tig`);
+          card.detailText.setText(
+            t(`\u23F3 ${cfg.timeLimitSec}s \xB7 Noch ${missing} Gold n\xF6tig`, `\u23F3 ${cfg.timeLimitSec}s \xB7 Need ${missing} more Gold`)
+          );
           card.detailText.setColor("#94a3b8");
         }
         card.badgeText.setText(cfg.badgeText);
       }
       if (active.wager === 0) {
         this.bonusSetupSummaryText.setText(
-          "Kein Risiko: 0 M\xFCnzen Einsatz \xB7 Normaler Gewinn + Exklusiv-Schatz!"
+          t(
+            "Kein Risiko: 0 M\xFCnzen Einsatz \xB7 Normaler Gewinn + Exklusiv-Schatz!",
+            "No risk: 0 coin wager \xB7 Normal reward + Exclusive Treasure!"
+          )
         );
         this.bonusSetupSummaryText.setColor("#15803d");
-        this.bonusSetupStartBtn.setLabel("Kostenlos starten!");
+        this.bonusSetupStartBtn.setLabel(t("Kostenlos starten!", "Start for Free!"));
       } else {
         this.bonusSetupSummaryText.setText(
-          `Einsatz: ${active.wager} M\xFCnzen \xB7 Sieg: +${active.payout} Gold (${active.multiplier}\xD7)! Zeit vorbei = Einsatz weg.`
+          t(
+            `Einsatz: ${active.wager} M\xFCnzen \xB7 Sieg: +${active.payout} Gold (${active.multiplier}\xD7)! Zeit vorbei = Einsatz weg.`,
+            `Wager: ${active.wager} coins \xB7 Win: +${active.payout} Gold (${active.multiplier}\xD7)! Time up = wager lost.`
+          )
         );
         this.bonusSetupSummaryText.setColor("#6b21a8");
-        this.bonusSetupStartBtn.setLabel(`Mit ${active.wager} Gold starten!`);
+        this.bonusSetupStartBtn.setLabel(
+          t(`Mit ${active.wager} Gold starten!`, `Start with ${active.wager} Gold!`)
+        );
       }
     }
     confirmBonusSetupStart() {
@@ -9450,7 +14411,12 @@ ${formatPirateText(picked.outro)}`;
       if (cfg.wager > 0) {
         if (!gameState.deductCoins(cfg.wager)) {
           audioManager.playSfx(this, "sfx_wrong", 0.55);
-          this.showToast(`Du hast nicht genug Gold f\xFCr ${cfg.wager} M\xFCnzen Einsatz!`);
+          this.showToast(
+            t(
+              `Du hast nicht genug Gold f\xFCr ${cfg.wager} M\xFCnzen Einsatz!`,
+              `You don\u2019t have enough gold for a ${cfg.wager}-coin wager!`
+            )
+          );
           this.refreshBonusSetupState();
           this.layoutBonusSetupModal(this.scale.width, this.scale.height);
           return;
@@ -9466,7 +14432,7 @@ ${formatPirateText(picked.outro)}`;
       this.shopContainer = this.add.container(0, 0).setDepth(50).setVisible(false);
       this.shopScrim = this.add.graphics();
       this.shopPanel = this.add.graphics();
-      this.shopTitle = this.add.text(0, 0, "SCHIFFSLADUNG KAUFEN", {
+      this.shopTitle = this.add.text(0, 0, t("SCHIFFSLADUNG KAUFEN", "BUY SHIP CARGO"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "26px",
         color: "#fef08a",
@@ -9502,7 +14468,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         194,
         50,
-        "Kaufen",
+        t("Kaufen", "Buy"),
         () => {
           const cargo = getCargoForLevel(this.shopTargetLevelId);
           if (!cargo) return;
@@ -9529,7 +14495,7 @@ ${formatPirateText(picked.outro)}`;
         0,
         150,
         50,
-        "Zur\xFCck",
+        t("Zur\xFCck", "Back"),
         () => this.closeShopModal(),
         {
           fillColor: 16096779,
@@ -9558,26 +14524,41 @@ ${formatPirateText(picked.outro)}`;
       if (!cargo) return;
       this.shopTargetLevelId = nextLevelId;
       this.shopOpen = true;
+      this.shopTitle.setText(t("SCHIFFSLADUNG KAUFEN", "BUY SHIP CARGO"));
+      this.shopCloseBtn.setLabel(t("Zur\xFCck", "Back"));
       this.shopShipPreview.refreshUpgrades();
-      const nextLvl = LEVELS.find((l) => l.id === nextLevelId);
+      const nextLvl = getLevelById(nextLevelId);
       this.shopIcon.setFrame(cargo.iconFrame);
-      this.shopItemName.setText(`${cargo.name} (${cargo.price} M\xFCnzen)`);
+      this.shopItemName.setText(t(`${cargo.name} (${cargo.price} M\xFCnzen)`, `${cargo.name} (${cargo.price} Coins)`));
       this.shopItemDesc.setText(
-        `F\xFCr die Weiterfahrt zu Level ${nextLevelId} (${nextLvl?.islandName ?? ""}):
+        t(
+          `F\xFCr die Weiterfahrt zu Level ${nextLevelId} (${nextLvl.islandName}):
 ${cargo.description}
-(Wird sichtbar am Schiff angebracht!)`
+(Wird sichtbar am Schiff angebracht!)`,
+          `For sailing on to Level ${nextLevelId} (${nextLvl.islandName}):
+${cargo.description}
+(Will be mounted right on your ship!)`
+        )
       );
       if (gameState.save.totalCoins >= cargo.price) {
-        this.shopStatusText.setText(`Dein Gold: ${gameState.save.totalCoins} M\xFCnzen \xB7 Bereit zum Kauf!`);
+        this.shopStatusText.setText(
+          t(
+            `Dein Gold: ${gameState.save.totalCoins} M\xFCnzen \xB7 Bereit zum Kauf!`,
+            `Your Gold: ${gameState.save.totalCoins} coins \xB7 Ready to buy!`
+          )
+        );
         this.shopStatusText.setColor("#15803d");
-        this.shopConfirmBtn.setLabel(`Kaufen (${cargo.price})`);
+        this.shopConfirmBtn.setLabel(t(`Kaufen (${cargo.price})`, `Buy (${cargo.price})`));
       } else {
         const missing = cargo.price - gameState.save.totalCoins;
         this.shopStatusText.setText(
-          `Dein Gold: ${gameState.save.totalCoins} \xB7 Es fehlen noch ${missing} M\xFCnzen!`
+          t(
+            `Dein Gold: ${gameState.save.totalCoins} \xB7 Es fehlen noch ${missing} M\xFCnzen!`,
+            `Your Gold: ${gameState.save.totalCoins} \xB7 You need ${missing} more coins!`
+          )
         );
         this.shopStatusText.setColor("#c2410c");
-        this.shopConfirmBtn.setLabel("Gold sammeln");
+        this.shopConfirmBtn.setLabel(t("Gold sammeln", "Earn Gold"));
       }
       this.shopContainer.setVisible(true);
       this.layoutShopModal(this.scale.width, this.scale.height);
@@ -9590,7 +14571,7 @@ ${cargo.description}
       this.logContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
       this.logScrim = this.add.graphics();
       this.logPanel = this.add.graphics();
-      this.logHeader = this.add.text(0, 0, `${getPiratePossessive().toUpperCase()} LOGBUCH`, {
+      this.logHeader = this.add.text(0, 0, `${getPiratePossessive().toUpperCase()} ${t("LOGBUCH", "LOGBOOK")}`, {
         fontFamily: FONT_DISPLAY,
         fontSize: "26px",
         color: "#fef08a",
@@ -9607,7 +14588,7 @@ ${cargo.description}
         0,
         154,
         32,
-        "Kanonen-Geschichte",
+        t("Kanonen-Geschichte", "Cannon Story"),
         () => {
           ttsManager.stop();
           this.logTab = this.logTab === "main" ? "cannon" : this.logTab === "cannon" ? "bonus" : "main";
@@ -9711,7 +14692,7 @@ ${cargo.description}
         0,
         164,
         46,
-        "Schlie\xDFen",
+        t("Schlie\xDFen", "Close"),
         () => {
           ttsManager.stop();
           this.logOpen = false;
@@ -9745,7 +14726,8 @@ ${cargo.description}
       this.logOpen = true;
       this.logTab = "main";
       this.logPageIdx = Math.max(0, gameState.save.unlockedLevel - 1);
-      this.logHeader.setText(`${getPiratePossessive().toUpperCase()} LOGBUCH`);
+      this.logHeader.setText(`${getPiratePossessive().toUpperCase()} ${t("LOGBUCH", "LOGBOOK")}`);
+      this.logCloseBtn.setLabel(t("Schlie\xDFen", "Close"));
       this.logJosefine.refreshEquipment();
       this.renderLogbookPage();
       this.logContainer.setVisible(true);
@@ -9764,7 +14746,7 @@ ${cargo.description}
       const cannonDone = gameState.isCannonCompleted(levelId);
       const bonusDone = gameState.isBonusCompleted(levelId);
       this.logModeBtn.setLabel(
-        this.logTab === "main" ? "Kanonen-Geschichte" : this.logTab === "cannon" ? "Bonus-Geschichte" : "Haupt-Kapitel"
+        this.logTab === "main" ? t("Kanonen-Geschichte", "Cannon Story") : this.logTab === "cannon" ? t("Bonus-Geschichte", "Bonus Story") : t("Haupt-Kapitel", "Main Chapter")
       );
       if (this.logTab === "cannon") {
         this.logChapterTitle.setText(cannonStory.title);
@@ -9779,7 +14761,7 @@ ${cargo.description}
 
 ${cannonStory.outroText}` : introEnriched;
         this.logBodyText.setText(body);
-        this.logPageText.setText(`Kanonen-Fahrt ${levelId} / ${maxLevel}`);
+        this.logPageText.setText(t(`Kanonen-Fahrt ${levelId} / ${maxLevel}`, `Cannon Voyage ${levelId} / ${maxLevel}`));
       } else if (this.logTab === "bonus") {
         this.logChapterTitle.setText(bonusStory.title);
         const introEnriched = buildGearEnrichedIntro(
@@ -9793,7 +14775,7 @@ ${cannonStory.outroText}` : introEnriched;
 
 ${bonusStory.outroText}` : introEnriched;
         this.logBodyText.setText(body);
-        this.logPageText.setText(`Bonus-Insel ${levelId} / ${maxLevel}`);
+        this.logPageText.setText(t(`Bonus-Insel ${levelId} / ${maxLevel}`, `Bonus Island ${levelId} / ${maxLevel}`));
       } else {
         this.logChapterTitle.setText(story.chapterTitle);
         const introEnriched = buildGearEnrichedIntro(
@@ -9807,7 +14789,7 @@ ${bonusStory.outroText}` : introEnriched;
 
 ${story.outroText}` : introEnriched;
         this.logBodyText.setText(body);
-        this.logPageText.setText(`Kapitel ${levelId} / ${maxLevel}`);
+        this.logPageText.setText(t(`Kapitel ${levelId} / ${maxLevel}`, `Chapter ${levelId} / ${maxLevel}`));
       }
       this.logPrevBtn.container.setAlpha(this.logPageIdx > 0 ? 1 : 0.4);
       this.logNextBtn.container.setAlpha(this.logPageIdx < maxLevel - 1 ? 1 : 0.4);
@@ -9818,12 +14800,18 @@ ${story.outroText}` : introEnriched;
       const activeProfile = getActiveProfile();
       const isVeryNarrow = this.scale.width < 560;
       this.subtitleText.setText(
-        isVeryNarrow ? `Kapit\xE4n: ${activeProfile.name}` : `Kapit\xE4n: ${activeProfile.name} \xB7 Tippe auf eine Insel!`
+        isVeryNarrow ? t(`Kapit\xE4n: ${activeProfile.name}`, `Captain: ${activeProfile.name}`) : t(
+          `Kapit\xE4n: ${activeProfile.name} \xB7 Tippe auf eine Insel!`,
+          `Captain: ${activeProfile.name} \xB7 Tap an island!`
+        )
       );
       this.coinBadge.setCoins(gameState.save.totalCoins);
       this.harborJosefine.refreshEquipment();
+      this.bottleTagText?.setText(t("Flaschenpost!", "Bottle Mail!"));
       for (const node of this.nodes) {
-        const level = node.level;
+        const level = getLevelById(node.level.id);
+        node.level = level;
+        node.labelText.setText(level.title);
         const unlocked = level.id <= unlockedMax;
         const isAwaitingCargo = req?.nextLevelId === level.id;
         const isCurrent = unlocked ? level.id === unlockedMax && !req : isAwaitingCargo;
@@ -9922,20 +14910,35 @@ ${story.outroText}` : introEnriched;
         this.harborJosefine.setVisible(false);
         this.harborIcon.setFrame(req.cargo.iconFrame);
         this.harborTargetLevel = req.nextLevelId;
-        const nextLvl = LEVELS.find((l) => l.id === req.nextLevelId);
-        this.harborTitleText.setText(`N\xE4chste Ladung: ${req.cargo.name} (${req.cargo.price} M\xFCnzen)`);
+        const nextLvl = getLevelById(req.nextLevelId);
+        this.harborTitleText.setText(
+          t(
+            `N\xE4chste Ladung: ${req.cargo.name} (${req.cargo.price} M\xFCnzen)`,
+            `Next Cargo: ${req.cargo.name} (${req.cargo.price} Coins)`
+          )
+        );
         if (req.canAfford) {
           this.harborActionMode = "buy";
-          this.harborDescText.setText(`Genug Gold! Schalte ${nextLvl?.islandName ?? "das n\xE4chste Level"} frei.`);
+          this.harborDescText.setText(
+            t(
+              `Genug Gold! Schalte ${nextLvl.islandName} frei.`,
+              `Enough gold! Unlock ${nextLvl.islandName}.`
+            )
+          );
           this.harborDescText.setColor("#bbf7d0");
-          this.harborActionBtn.setLabel("Kaufen!");
+          this.harborActionBtn.setLabel(t("Kaufen!", "Buy!"));
           this.harborActionBtn.container.setVisible(true);
         } else {
           this.harborActionMode = "earn";
           this.harborTargetLevel = gameState.save.unlockedLevel;
-          this.harborDescText.setText(`Noch ${req.missingCoins} M\xFCnzen n\xF6tig! Spiele ein Level noch mal.`);
+          this.harborDescText.setText(
+            t(
+              `Noch ${req.missingCoins} M\xFCnzen n\xF6tig! Spiele ein Level noch mal.`,
+              `Need ${req.missingCoins} more coins! Replay a level to earn gold.`
+            )
+          );
           this.harborDescText.setColor("#fde68a");
-          this.harborActionBtn.setLabel("Gold holen");
+          this.harborActionBtn.setLabel(t("Gold holen", "Earn Gold"));
           this.harborActionBtn.container.setVisible(true);
         }
       } else if (unlockedMax === 11 && gameState.isLevelCompleted(11)) {
@@ -9943,22 +14946,39 @@ ${story.outroText}` : introEnriched;
         this.harborJosefine.setVisible(true);
         this.harborActionMode = "sail";
         this.harborTargetLevel = 11;
-        this.harborTitleText.setText("Kronenschatz gefunden \u2013 alle 11 Kapitel geschafft!");
-        this.harborDescText.setText("Spiele Level noch mal f\xFCr Gold und schau im Laden vorbei!");
+        this.harborTitleText.setText(
+          t(
+            "Kronenschatz gefunden \u2013 alle 11 Kapitel geschafft!",
+            "Crown Treasure found \u2014 all 11 chapters completed!"
+          )
+        );
+        this.harborDescText.setText(
+          t(
+            "Spiele Level noch mal f\xFCr Gold und schau im Laden vorbei!",
+            "Replay levels for more gold and visit the Shop!"
+          )
+        );
         this.harborDescText.setColor("#fef3c7");
-        this.harborActionBtn.setLabel("Finale");
+        this.harborActionBtn.setLabel(t("Finale", "Finale"));
         this.harborActionBtn.container.setVisible(true);
       } else {
         const story = getStoryForLevel(unlockedMax);
-        const lvl = LEVELS.find((l) => l.id === unlockedMax);
+        const lvl = getLevelById(unlockedMax);
         this.harborIcon.setVisible(false);
         this.harborJosefine.setVisible(true);
         this.harborActionMode = "sail";
         this.harborTargetLevel = unlockedMax;
         this.harborTitleText.setText(story.chapterTitle);
-        this.harborDescText.setText(`Tippe auf Insel ${unlockedMax} (${lvl?.title ?? ""}) f\xFCr F\xE4sser, Schloss & Kanone!`);
+        this.harborDescText.setText(
+          t(
+            `Tippe auf Insel ${unlockedMax} (${lvl.title}) f\xFCr F\xE4sser, Schloss & Kanone!`,
+            `Tap Island ${unlockedMax} (${lvl.title}) for Barrels, Lock & Cannon!`
+          )
+        );
         this.harborDescText.setColor("#fef3c7");
-        this.harborActionBtn.setLabel(unlockedMax === 11 ? "Zum Finale!" : "Segeln!");
+        this.harborActionBtn.setLabel(
+          unlockedMax === 11 ? t("Zum Finale!", "To Finale!") : t("Segeln!", "Set Sail!")
+        );
         this.harborActionBtn.container.setVisible(true);
       }
     }
@@ -10001,7 +15021,10 @@ ${story.outroText}` : introEnriched;
       const isPortrait = w < h * 0.98;
       const activeProfile = getActiveProfile();
       this.subtitleText.setText(
-        w < 560 ? `Kapit\xE4n: ${activeProfile.name}` : `Kapit\xE4n: ${activeProfile.name} \xB7 Tippe auf eine Insel!`
+        w < 560 ? t(`Kapit\xE4n: ${activeProfile.name}`, `Captain: ${activeProfile.name}`) : t(
+          `Kapit\xE4n: ${activeProfile.name} \xB7 Tippe auf eine Insel!`,
+          `Captain: ${activeProfile.name} \xB7 Tap an island!`
+        )
       );
       const bgScale = Math.max(w / 2048, h / 1024);
       this.bg.setPosition(w / 2, h / 2).setScale(bgScale);
@@ -10044,7 +15067,7 @@ ${story.outroText}` : introEnriched;
         const freeSpace = Math.max(180, w - leftUsed - rightUsed - 16);
         pillW = Math.min(freeSpace, isShort ? 280 : 320);
         pillH = isShort ? 48 : 54;
-        pillCenterX = import_phaser5.default.Math.Clamp(
+        pillCenterX = import_phaser6.default.Math.Clamp(
           centerX,
           leftUsed + pillW / 2 + 8,
           w - rightUsed - pillW / 2 - 8
@@ -10060,10 +15083,37 @@ ${story.outroText}` : introEnriched;
       this.subtitleText.setPosition(pillCenterX, headerY + (isShort ? 11 : 14));
       this.subtitleText.setFontSize(isShort ? "10.5px" : isNarrow ? "11.5px" : "12.5px");
       this.subtitleText.setWordWrapWidth(pillW - 18);
-      const harborH = isShort ? 58 : isPortrait ? 80 : 68;
-      const harborW = Math.min(safeW, isPortrait ? 460 : 740);
+      const harborH = isShort ? 58 : isPortrait ? 76 : 68;
       const harborY = h - padBottom - harborH / 2;
-      this.harborContainer.setPosition(centerX, harborY);
+      const stackPikoAboveHarbor = isPortrait || safeW < 700;
+      let harborW;
+      let harborCenterX = centerX;
+      let bottomObstructionTop = harborY - harborH / 2;
+      if (stackPikoAboveHarbor) {
+        harborW = Math.min(safeW, 460);
+        const pikoScale = Math.min(0.96, (safeW - 12) / 294);
+        const pikoRowY = harborY - harborH / 2 - 22 * pikoScale - 8;
+        this.pikoFlightsBtn.setScale(pikoScale).setPosition(centerX - 75 * pikoScale, pikoRowY);
+        this.treasureVaultBtn.setScale(pikoScale).setPosition(centerX + 75 * pikoScale, pikoRowY);
+        bottomObstructionTop = pikoRowY - 22 * pikoScale;
+      } else {
+        const pikoScale = isShort ? 0.8 : Math.min(1, safeW / 980);
+        const pikoW = 138 * pikoScale;
+        const vaultW = 146 * pikoScale;
+        const buttonsGap = 8;
+        const sideGap = 10;
+        const buttonsBlockW = pikoW + buttonsGap + vaultW;
+        harborW = Math.min(Math.max(360, safeW - buttonsBlockW - sideGap), 580);
+        const totalRowW = harborW + sideGap + buttonsBlockW;
+        const rowLeft = centerX - totalRowW / 2;
+        harborCenterX = rowLeft + harborW / 2;
+        const pikoBtnX = rowLeft + harborW + sideGap + pikoW / 2;
+        const vaultBtnX = pikoBtnX + pikoW / 2 + buttonsGap + vaultW / 2;
+        this.pikoFlightsBtn.setScale(pikoScale).setPosition(pikoBtnX, harborY);
+        this.treasureVaultBtn.setScale(pikoScale).setPosition(vaultBtnX, harborY);
+      }
+      this.treasureVaultBtn.setLabel(this.getVaultButtonLabel());
+      this.harborContainer.setPosition(harborCenterX, harborY);
       this.harborBg.clear();
       this.harborBg.fillStyle(4528643, 0.92);
       this.harborBg.fillRoundedRect(-harborW / 2, -harborH / 2, harborW, harborH, 18);
@@ -10073,15 +15123,15 @@ ${story.outroText}` : introEnriched;
       const iconX = -harborW / 2 + iconSize * 0.6 + 8;
       this.harborIcon.setPosition(iconX, 0).setDisplaySize(iconSize, iconSize);
       this.harborJosefine.setPosition(iconX, 0).setDisplaySize(iconSize, iconSize);
-      const btnScale = isShort ? 0.8 : isPortrait ? 0.78 : 0.96;
+      const btnScale = isShort ? 0.78 : isPortrait ? 0.78 : Math.min(0.92, harborW / 540);
       this.harborActionBtn.setScale(btnScale);
       this.harborActionBtn.setPosition(harborW / 2 - 80 * btnScale - 8, 0);
       const textLeft = iconX + iconSize * 0.55 + 8;
       const textRight = harborW / 2 - 160 * btnScale - 14;
       const availTextW = Math.max(120, textRight - textLeft);
-      this.harborTitleText.setFontSize(isPortrait || isShort ? "13px" : "16px");
+      this.harborTitleText.setFontSize(isPortrait || isShort ? "13px" : "15.5px");
       this.harborTitleText.setWordWrapWidth(availTextW);
-      this.harborDescText.setFontSize(isPortrait || isShort ? "11.5px" : "14px");
+      this.harborDescText.setFontSize(isPortrait || isShort ? "11.5px" : "13.5px");
       this.harborDescText.setWordWrapWidth(availTextW);
       const gapY = 3;
       const totalTextH = this.harborTitleText.height + gapY + this.harborDescText.height;
@@ -10091,9 +15141,9 @@ ${story.outroText}` : introEnriched;
         textLeft,
         topTextY + this.harborTitleText.height + gapY + this.harborDescText.height / 2
       );
-      this.toastContainer.setPosition(centerX, harborY - harborH / 2 - 28);
+      this.toastContainer.setPosition(centerX, bottomObstructionTop - 28);
       const topBound = headerY + pillH / 2 + (isPortrait ? 34 : isShort ? 30 : 46);
-      const bottomBound = harborY - harborH / 2 - (isPortrait ? 48 : isShort ? 44 : 58);
+      const bottomBound = bottomObstructionTop - (isPortrait ? 44 : isShort ? 44 : 58);
       const leftBound = padLeft + (isPortrait ? 52 : 66);
       const rightBound = w - padRight - (isPortrait ? 52 : 66);
       const positions = [];
@@ -10133,12 +15183,12 @@ ${story.outroText}` : introEnriched;
         const unlockedSegment = i + 2 <= gameState.save.unlockedLevel;
         const color = unlockedSegment ? 16707722 : 7877903;
         const alpha = unlockedSegment ? 0.95 : 0.5;
-        const dist = import_phaser5.default.Math.Distance.Between(a.x, a.y, b.x, b.y);
+        const dist = import_phaser6.default.Math.Distance.Between(a.x, a.y, b.x, b.y);
         const steps = Math.max(4, Math.floor(dist / 22));
         for (let s = 1; s < steps; s++) {
-          const t = s / steps;
-          const px = import_phaser5.default.Math.Linear(a.x, b.x, t);
-          const py = import_phaser5.default.Math.Linear(a.y, b.y, t);
+          const t2 = s / steps;
+          const px = import_phaser6.default.Math.Linear(a.x, b.x, t2);
+          const py = import_phaser6.default.Math.Linear(a.y, b.y, t2);
           this.pathGfx.fillStyle(4528643, alpha * 0.65);
           this.pathGfx.fillCircle(px, py + 2, 5.5);
           this.pathGfx.fillStyle(color, alpha);
@@ -10170,9 +15220,9 @@ ${story.outroText}` : introEnriched;
         const bonusY = pos.y + bonusOffY;
         const bonusUnlocked = gameState.isBonusUnlocked(node.level.id);
         const bonusDone = gameState.isBonusCompleted(node.level.id);
-        for (let t = 0.35; t <= 0.75; t += 0.2) {
-          const tx = import_phaser5.default.Math.Linear(pos.x, bonusX, t);
-          const ty = import_phaser5.default.Math.Linear(pos.y - 4, bonusY, t);
+        for (let t2 = 0.35; t2 <= 0.75; t2 += 0.2) {
+          const tx = import_phaser6.default.Math.Linear(pos.x, bonusX, t2);
+          const ty = import_phaser6.default.Math.Linear(pos.y - 4, bonusY, t2);
           this.pathGfx.fillStyle(bonusUnlocked ? 16707722 : 9741240, bonusUnlocked ? 0.9 : 0.45);
           this.pathGfx.fillCircle(tx, ty, 2.5);
         }
@@ -10715,7 +15765,7 @@ ${story.outroText}` : introEnriched;
         });
       }
       this.bottleTagBg = this.add.graphics();
-      this.bottleTagText = this.add.text(0, 38, "Flaschenpost!", {
+      this.bottleTagText = this.add.text(0, 38, t("Flaschenpost!", "Bottle Mail!"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "12px",
         color: "#fef08a",
@@ -10812,8 +15862,8 @@ ${story.outroText}` : introEnriched;
         let minDist = Infinity;
         for (let i = 0; i < islandPositions.length; i++) {
           const p = islandPositions[i];
-          const dMain = import_phaser5.default.Math.Distance.Between(pt.x, pt.y, p.x, p.y + 10);
-          const dBonus = import_phaser5.default.Math.Distance.Between(
+          const dMain = import_phaser6.default.Math.Distance.Between(pt.x, pt.y, p.x, p.y + 10);
+          const dBonus = import_phaser6.default.Math.Distance.Between(
             pt.x,
             pt.y,
             p.x + islandDisp * 0.56,
@@ -10931,7 +15981,7 @@ ${story.outroText}` : introEnriched;
       this.bottleModalContainer = this.add.container(0, 0).setDepth(55).setVisible(false);
       this.bottleScrim = this.add.graphics();
       this.bottlePanel = this.add.graphics();
-      this.bottleHeaderText = this.add.text(0, 0, "GEHEIME FLASCHENPOST", {
+      this.bottleHeaderText = this.add.text(0, 0, t("GEHEIME FLASCHENPOST", "SECRET BOTTLE MAIL"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "23px",
         color: "#fef08a",
@@ -10954,7 +16004,12 @@ ${story.outroText}` : introEnriched;
         if (!this.bottleEncounter) return;
         if (this.bottleEncounter.kind === "riddle" && !this.bottleAnswered) {
           ttsManager.speakOrStop(
-            `${this.bottleBodyText.text} ${formatEquationForSpeech(this.bottleEncounter.a, this.bottleEncounter.b)}`
+            `${this.bottleBodyText.text} ${formatEquationForSpeech(
+              this.bottleEncounter.a,
+              this.bottleEncounter.b,
+              void 0,
+              this.bottleEncounter.operation
+            )}`
           );
         } else {
           ttsManager.speakOrStop(`${this.bottleSubtitleText.text}. ${this.bottleBodyText.text}`);
@@ -11011,7 +16066,7 @@ ${story.outroText}` : introEnriched;
         0,
         230,
         50,
-        "Schatz einsammeln!",
+        t("Schatz einsammeln!", "Collect Treasure!"),
         () => this.handleBottleAction(),
         {
           fillColor: 2278750,
@@ -11045,13 +16100,15 @@ ${story.outroText}` : introEnriched;
       this.bottleOpen = true;
       this.bottleAnswered = false;
       gameState.snapshot.bottleModalOpen = true;
+      this.bottleHeaderText.setText(t("GEHEIME FLASCHENPOST", "SECRET BOTTLE MAIL"));
       this.bottleJosefine.refreshEquipment();
       this.bottleSubtitleText.setText(encounter.title);
       this.bottleArtSprite.setTexture("message_bottle");
       if (encounter.kind === "riddle") {
+        const opSymbol = getOperationSymbol(encounter.operation);
         this.bottleBodyText.setText(encounter.introText);
         this.bottleEqBg.setVisible(true);
-        this.bottleEqText.setVisible(true).setText(`${encounter.a} \xD7 ${encounter.b} = ?`).setColor("#451a03");
+        this.bottleEqText.setVisible(true).setText(`${encounter.a} ${opSymbol} ${encounter.b} = ?`).setColor("#451a03");
         this.bottleAnswerValues = [...encounter.choices];
         this.bottleAnswerBtns.forEach((btn, i) => {
           btn.setLabel(String(encounter.choices[i]));
@@ -11062,7 +16119,9 @@ ${story.outroText}` : introEnriched;
         this.bottleRewardText.setVisible(false);
         this.bottleActionBtn.container.setVisible(false);
         if (ttsManager.isEnabled()) {
-          ttsManager.speak(formatEquationForSpeech(encounter.a, encounter.b));
+          ttsManager.speak(
+            formatEquationForSpeech(encounter.a, encounter.b, void 0, encounter.operation)
+          );
         }
       } else {
         this.bottleBodyText.setText(encounter.storyText);
@@ -11071,8 +16130,8 @@ ${story.outroText}` : introEnriched;
         this.bottleAnswerBtns.forEach((btn) => btn.container.setVisible(false));
         this.bottleRewardBg.setVisible(true);
         this.bottleRewardCoin.setVisible(true);
-        this.bottleRewardText.setVisible(true).setText(`+${encounter.rewardCoins} Goldm\xFCnzen!`).setColor("#15803d");
-        this.bottleActionBtn.setLabel("Schatz einsammeln!");
+        this.bottleRewardText.setVisible(true).setText(t(`+${encounter.rewardCoins} Goldm\xFCnzen!`, `+${encounter.rewardCoins} Gold Coins!`)).setColor("#15803d");
+        this.bottleActionBtn.setLabel(t("Schatz einsammeln!", "Collect Treasure!"));
         this.bottleActionBtn.container.setVisible(true);
       }
       this.bottleModalContainer.setVisible(true);
@@ -11084,13 +16143,14 @@ ${story.outroText}` : introEnriched;
       this.bottleAnswered = true;
       ttsManager.stop();
       const chosen = this.bottleAnswerValues[choiceIndex];
-      const { a, b, answer, rewardCoins, consolationCoins } = this.bottleEncounter;
+      const { a, b, operation, answer, rewardCoins, consolationCoins } = this.bottleEncounter;
+      const opSymbol = getOperationSymbol(operation);
       const isCorrect = chosen === answer;
       this.bottleAnswerBtns.forEach((btn) => btn.container.setVisible(false));
       this.bottleRewardBg.setVisible(true);
       this.bottleRewardCoin.setVisible(true);
       this.bottleRewardText.setVisible(true);
-      this.bottleActionBtn.setLabel("Weiter segeln!");
+      this.bottleActionBtn.setLabel(t("Weiter segeln!", "Sail On!"));
       this.bottleActionBtn.container.setVisible(true);
       const awarded = isCorrect ? rewardCoins : consolationCoins;
       gameState.addBonusCoins(awarded);
@@ -11114,13 +16174,16 @@ ${story.outroText}` : introEnriched;
           ease: "Sine.easeOut"
         });
         this.bottleArtSprite.setTexture("gold_coin");
-        this.bottleEqText.setText(`${a} \xD7 ${b} = ${answer} \u2713`).setColor("#15803d");
+        this.bottleEqText.setText(`${a} ${opSymbol} ${b} = ${answer} \u2713`).setColor("#15803d");
         this.bottleBodyText.setText(
           formatPirateText(
-            "Juhu, Josefine! Goldrichtig gerechnet! Koko flattert begeistert vor Freude!"
+            t(
+              "Juhu, Josefine! Goldrichtig gerechnet! Koko flattert begeistert vor Freude!",
+              "Hooray, Josefine! Spot-on math! Koko flutters excitedly with joy!"
+            )
           )
         );
-        this.bottleRewardText.setText(`+${awarded} Goldm\xFCnzen erhalten!`).setColor("#15803d");
+        this.bottleRewardText.setText(t(`+${awarded} Goldm\xFCnzen erhalten!`, `+${awarded} Gold Coins earned!`)).setColor("#15803d");
         spawnBottleOpenCelebration(this, this.bottleArtSprite.x, this.bottleArtSprite.y, {
           depth: 62,
           variant: "reward",
@@ -11131,13 +16194,16 @@ ${story.outroText}` : introEnriched;
         this.time.delayedCall(220, () => {
           if (this.sys && this.sys.isActive()) audioManager.playSfx(this, "sfx_coin", 0.52);
         });
-        this.bottleEqText.setText(`${a} \xD7 ${b} = ${answer}`).setColor("#b45309");
+        this.bottleEqText.setText(`${a} ${opSymbol} ${b} = ${answer}`).setColor("#b45309");
         this.bottleBodyText.setText(
           formatPirateText(
-            `Fast geschafft, Josefine! ${a} \xD7 ${b} ist ${answer}. Koko findet trotzdem ${awarded} Goldm\xFCnzen im Flaschenhals f\xFCr deinen Mut!`
+            t(
+              `Fast geschafft, Josefine! ${a} ${opSymbol} ${b} ist ${answer}. Koko findet trotzdem ${awarded} Goldm\xFCnzen im Flaschenhals f\xFCr deinen Mut!`,
+              `Almost there, Josefine! ${a} ${opSymbol} ${b} is ${answer}. Koko still finds ${awarded} gold coins tucked inside the bottle for your courage!`
+            )
           )
         );
-        this.bottleRewardText.setText(`+${awarded} Trost-Goldm\xFCnzen!`).setColor("#b45309");
+        this.bottleRewardText.setText(t(`+${awarded} Trost-Goldm\xFCnzen!`, `+${awarded} Bonus Gold Coins!`)).setColor("#b45309");
       }
       this.layoutBottleModal(this.scale.width, this.scale.height);
     }
@@ -11161,7 +16227,12 @@ ${story.outroText}` : introEnriched;
         this.closeBottleModal();
         this.refreshMapState();
         this.applyLayout(this.scale.width, this.scale.height);
-        this.showToast(`+${awarded} Goldm\xFCnzen aus der Flaschenpost!`);
+        this.showToast(
+          t(
+            `+${awarded} Goldm\xFCnzen aus der Flaschenpost!`,
+            `+${awarded} Gold Coins from the Bottle Mail!`
+          )
+        );
         return;
       }
       this.closeBottleModal();
@@ -11283,10 +16354,10 @@ ${story.outroText}` : introEnriched;
   };
 
   // src/scenes/PlayScene.ts
-  var import_phaser7 = __toESM(require_phaser(), 1);
+  var import_phaser8 = __toESM(require_phaser(), 1);
 
   // src/weather.ts
-  var import_phaser6 = __toESM(require_phaser(), 1);
+  var import_phaser7 = __toESM(require_phaser(), 1);
   var WEATHER_PROFILES = {
     sunny: {
       bgTint: [255, 255, 255],
@@ -11352,15 +16423,15 @@ ${story.outroText}` : introEnriched;
   function getWeatherLabel(weather) {
     switch (weather) {
       case "sunny":
-        return "Sonnenschein";
+        return t("Sonnenschein", "Sunny");
       case "sunset":
-        return "Sonnenuntergang";
+        return t("Sonnenuntergang", "Sunset");
       case "mist":
-        return "Leichter Nebel";
+        return t("Leichter Nebel", "Light Mist");
       case "storm":
-        return "Sturmregen";
+        return t("Sturmregen", "Stormy Rain");
       case "night":
-        return "Sternennacht";
+        return t("Sternennacht", "Starry Night");
     }
   }
   function getWeatherBadgeColors(weather) {
@@ -11556,7 +16627,7 @@ ${story.outroText}` : introEnriched;
         this.lightningCooldown -= dt;
         if (this.lightningCooldown <= 0) {
           this.lightningAlpha = 0.22;
-          this.lightningCooldown = import_phaser6.default.Math.FloatBetween(4.5, 8.5);
+          this.lightningCooldown = import_phaser7.default.Math.FloatBetween(4.5, 8.5);
         }
       }
       if (this.lightningAlpha > 0) {
@@ -11744,7 +16815,7 @@ ${story.outroText}` : introEnriched;
   };
 
   // src/scenes/PlayScene.ts
-  var PlayScene = class extends import_phaser7.default.Scene {
+  var PlayScene = class extends import_phaser8.default.Scene {
     level;
     playMode = "choice";
     questions = [];
@@ -11869,7 +16940,7 @@ ${story.outroText}` : introEnriched;
     }
     init(data) {
       const id = data?.levelId ?? gameState.activeLevelId ?? 1;
-      this.level = LEVELS.find((l) => l.id === id) ?? LEVELS[0];
+      this.level = getLevelById(id);
       this.playMode = data?.mode ?? gameState.playMode ?? "choice";
       gameState.activeLevelId = this.level.id;
       gameState.playMode = this.playMode;
@@ -11953,7 +17024,7 @@ ${story.outroText}` : introEnriched;
         0,
         102,
         44,
-        "Karte",
+        t("Karte", "Map"),
         () => this.scene.start("MapScene"),
         {
           fillColor: 14251782,
@@ -12049,13 +17120,21 @@ ${story.outroText}` : introEnriched;
       }).setOrigin(0.5).setDepth(12).setVisible(this.playMode === "lock");
       this.feedbackContainer = this.add.container(0, 0).setDepth(14);
       this.feedbackBg = this.add.graphics();
-      this.feedbackText = this.add.text(0, 0, `Auf geht\u2019s! Kurs: ${this.level.islandName}!`, {
-        fontFamily: FONT_BODY,
-        fontSize: "18px",
-        color: "#451a03",
-        fontStyle: "bold",
-        align: "center"
-      }).setOrigin(0.5);
+      this.feedbackText = this.add.text(
+        0,
+        0,
+        t(
+          `Auf geht\u2019s! Kurs: ${this.level.islandName}!`,
+          `Let\u2019s go! Course: ${this.level.islandName}!`
+        ),
+        {
+          fontFamily: FONT_BODY,
+          fontSize: "18px",
+          color: "#451a03",
+          fontStyle: "bold",
+          align: "center"
+        }
+      ).setOrigin(0.5);
       this.feedbackContainer.add([this.feedbackBg, this.feedbackText]);
       for (let i = 0; i < 4; i++) {
         const container = this.add.container(0, 0).setDepth(16).setVisible(this.playMode !== "lock");
@@ -12325,7 +17404,11 @@ ${story.outroText}` : introEnriched;
     submitLockAnswer() {
       if (this.typedAnswer.length === 0) {
         audioManager.playSfx(this, "sfx_wrong", 0.45);
-        this.setFeedback("Tippe zuerst eine Zahl \xFCber die Tasten ein!", 16772565, "#9a3412");
+        this.setFeedback(
+          t("Tippe zuerst eine Zahl \xFCber die Tasten ein!", "Tap a number on the keypad first!"),
+          16772565,
+          "#9a3412"
+        );
         this.tweens.add({
           targets: this.lockSlotText,
           x: this.lockSlotText.x + 6,
@@ -12361,17 +17444,26 @@ ${story.outroText}` : introEnriched;
           radius: 82
         });
         if (earned > 0) {
-          const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+          const praiseList = getPraiseMessages();
+          const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
           const gearRemark = getGearPraiseRemark(
             this.questionIndex,
             gameState.save.equippedCosmetics,
             gameState.save.purchasedCargo
           );
-          const lead = gearRemark ? `${praise} ${gearRemark}` : `${praise} Schloss geknackt!`;
-          this.setFeedback(`${lead} +${earned} Goldm\xFCnzen!`, 14482663, "#14532d");
+          const lead = gearRemark ? `${praise} ${gearRemark}` : t(`${praise} Schloss geknackt!`, `${praise} Lock cracked!`);
+          this.setFeedback(
+            t(`${lead} +${earned} Goldm\xFCnzen!`, `${lead} +${earned} Gold Coins!`),
+            14482663,
+            "#14532d"
+          );
           this.spawnCoinAndConfettiBurst(this.lockSlotText.x, this.lockSlotText.y, earned);
         } else {
-          this.setFeedback("Richtig! Schloss offen (leider +0 M\xFCnzen).", 16708551, "#92400e");
+          this.setFeedback(
+            t("Richtig! Schloss offen (leider +0 M\xFCnzen).", "Correct! Lock open (+0 coins this time)."),
+            16708551,
+            "#92400e"
+          );
           this.spawnConfettiOnly();
         }
         this.cheerJosefine();
@@ -12398,10 +17490,18 @@ ${story.outroText}` : introEnriched;
           repeat: 3
         });
         if (this.mistakesOnCurrent === 1) {
-          const encourage = ENCOURAGE_MESSAGES[Math.floor(Math.random() * ENCOURAGE_MESSAGES.length)];
+          const encourageList = getEncourageMessages();
+          const encourage = encourageList[Math.floor(Math.random() * encourageList.length)];
           this.setFeedback(encourage, 16772565, "#9a3412");
         } else {
-          this.setFeedback("Knapp daneben! Tippe einfach eine neue Zahl ein!", 16704226, "#991b1b");
+          this.setFeedback(
+            t(
+              "Knapp daneben! Tippe einfach eine neue Zahl ein!",
+              "So close! Just enter a new number!"
+            ),
+            16704226,
+            "#991b1b"
+          );
         }
       }
     }
@@ -12453,7 +17553,7 @@ ${story.outroText}` : introEnriched;
       );
       this.introGearKey = enrichedIntro.usedKey;
       const bodyText = enrichedIntro.text;
-      const btnLabel = this.playMode === "bonus" ? "Bonus-Jagd starten!" : this.playMode === "lock" ? "Schloss knacken!" : this.playMode === "cannon" ? "Kanone laden!" : "Segel setzen!";
+      const btnLabel = this.playMode === "bonus" ? t("Bonus-Jagd starten!", "Start Bonus Chase!") : this.playMode === "lock" ? t("Schloss knacken!", "Crack the Lock!") : this.playMode === "cannon" ? t("Kanone laden!", "Load the Cannon!") : t("Segel setzen!", "Set Sail!");
       this.introHeaderText = this.add.text(0, 0, headerTitle, {
         fontFamily: FONT_DISPLAY,
         fontSize: "25px",
@@ -12490,11 +17590,21 @@ ${story.outroText}` : introEnriched;
       if (this.playMode === "bonus" && bonusReward) {
         drawCosmeticIcon(this.introBonusRewardIcon, bonusReward.id, 40);
         const owned = gameState.isCosmeticOwned(bonusReward.id);
-        const timeBonusHint = this.bonusDifficulty.bonusTimePerCorrect > 0 ? ` (+${this.bonusDifficulty.bonusTimePerCorrect}s pro 1. Versuch)` : " (kein Zeitbonus!)";
-        const topLine = this.bonusWager > 0 ? `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s \xB7 Einsatz: ${this.bonusWager} \u2192 +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}\xD7)` : `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s${timeBonusHint}`;
+        const timeBonusHint = this.bonusDifficulty.bonusTimePerCorrect > 0 ? t(
+          ` (+${this.bonusDifficulty.bonusTimePerCorrect}s pro 1. Versuch)`,
+          ` (+${this.bonusDifficulty.bonusTimePerCorrect}s per 1st try)`
+        ) : t(" (kein Zeitbonus!)", " (no time bonus!)");
+        const topLine = this.bonusWager > 0 ? t(
+          `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s \xB7 Einsatz: ${this.bonusWager} \u2192 +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}\xD7)`,
+          `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s \xB7 Wager: ${this.bonusWager} \u2192 +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}\xD7)`
+        ) : `${this.bonusDifficulty.label} \xB7 \u23F3 ${this.bonusMaxTime}s${timeBonusHint}`;
         this.introBonusRewardText.setText(
-          `${topLine}
-\u2605 Schatz: ${bonusReward.name}${owned ? " (schon freigeschaltet \u2713)" : " (nur hier!)"}`
+          t(
+            `${topLine}
+\u2605 Schatz: ${bonusReward.name}${owned ? " (schon freigeschaltet \u2713)" : " (nur hier!)"}`,
+            `${topLine}
+\u2605 Prize: ${bonusReward.name}${owned ? " (already unlocked \u2713)" : " (exclusive!)"}`
+          )
         );
       }
       this.introSpeakBtn = createSpeakButton(this, 0, 0, 47, () => {
@@ -12595,7 +17705,22 @@ ${story.outroText}` : introEnriched;
       }
       const bonusStory = getBonusStoryForLevel(this.level.id);
       this.setFeedback(
-        this.playMode === "bonus" ? this.questionIndex === 0 ? `Bonus-Insel: ${bonusStory.bonusIslandName}! Tippe auf das richtige Fass!` : "Schnell und ruhig \u2013 welches Fass stimmt?" : this.playMode === "lock" ? this.questionIndex === 0 ? `Knacke das ${this.level.title}-Zahlenschloss!` : "Tippe die L\xF6sung auf den Zahlentasten ein!" : this.playMode === "cannon" ? this.questionIndex === 0 ? "Tippe auf die richtige Leuchtboje \u2013 Feuer frei!" : "Ziele mit der Kanone auf die richtige Zahl!" : this.questionIndex === 0 ? this.level.id === 11 ? `Hilf ${getPirateName()} beim Gro\xDFen Finale!` : this.level.id === 10 ? `Hilf ${getPirateName()} beim Schatz-Finale!` : `Hilf ${getPirateName()} bei der ${this.level.title}!` : "Welches Fass hat die richtige Zahl?",
+        this.playMode === "bonus" ? this.questionIndex === 0 ? t(
+          `Bonus-Insel: ${bonusStory.bonusIslandName}! Tippe auf das richtige Fass!`,
+          `Bonus Island: ${bonusStory.bonusIslandName}! Tap the right barrel!`
+        ) : t("Schnell und ruhig \u2013 welches Fass stimmt?", "Fast and steady \u2014 which barrel is right?") : this.playMode === "lock" ? this.questionIndex === 0 ? t(
+          `Knacke das ${this.level.title}-Zahlenschloss!`,
+          `Crack the ${this.level.title} Number Lock!`
+        ) : t("Tippe die L\xF6sung auf den Zahlentasten ein!", "Enter the answer on the number pad!") : this.playMode === "cannon" ? this.questionIndex === 0 ? t("Tippe auf die richtige Leuchtboje \u2013 Feuer frei!", "Tap the right glowing buoy \u2014 fire away!") : t("Ziele mit der Kanone auf die richtige Zahl!", "Aim the cannon at the right number!") : this.questionIndex === 0 ? this.level.id === 11 ? t(
+          `Hilf ${getPirateName()} beim Gro\xDFen Finale!`,
+          `Help ${getPirateName()} in the Grand Finale!`
+        ) : this.level.id === 10 ? t(
+          `Hilf ${getPirateName()} beim Schatz-Finale!`,
+          `Help ${getPirateName()} in the Treasure Finale!`
+        ) : t(
+          `Hilf ${getPirateName()} bei der ${this.level.title}!`,
+          `Help ${getPirateName()} with the ${this.level.title}!`
+        ) : t("Welches Fass hat die richtige Zahl?", "Which barrel has the right number?"),
         16776171,
         "#451a03"
       );
@@ -12613,11 +17738,11 @@ ${story.outroText}` : introEnriched;
       const ctrlY = Math.min(muzzle.y, targetY) - arcLift;
       const dots = 12;
       for (let i = 1; i < dots; i++) {
-        const t = i / dots;
-        const omt = 1 - t;
-        const px = omt * omt * muzzle.x + 2 * omt * t * midX + t * t * targetX;
-        const py = omt * omt * muzzle.y + 2 * omt * t * ctrlY + t * t * targetY;
-        this.aimArcGfx.fillStyle(16707722, 0.72 * (1 - t * 0.35));
+        const t2 = i / dots;
+        const omt = 1 - t2;
+        const px = omt * omt * muzzle.x + 2 * omt * t2 * midX + t2 * t2 * targetX;
+        const py = omt * omt * muzzle.y + 2 * omt * t2 * ctrlY + t2 * t2 * targetY;
+        this.aimArcGfx.fillStyle(16707722, 0.72 * (1 - t2 * 0.35));
         this.aimArcGfx.fillCircle(px, py, 3.2);
       }
       this.aimArcGfx.lineStyle(2.5, 16707722, 0.85);
@@ -12660,16 +17785,16 @@ ${story.outroText}` : introEnriched;
         duration: 340,
         ease: "Sine.easeInOut",
         onUpdate: () => {
-          const t = flightObj.t;
-          const omt = 1 - t;
-          const px = omt * omt * muzzle.x + 2 * omt * t * midX + t * t * targetX;
-          const py = omt * omt * muzzle.y + 2 * omt * t * ctrlY + t * t * targetY;
+          const t2 = flightObj.t;
+          const omt = 1 - t2;
+          const px = omt * omt * muzzle.x + 2 * omt * t2 * midX + t2 * t2 * targetX;
+          const py = omt * omt * muzzle.y + 2 * omt * t2 * ctrlY + t2 * t2 * targetY;
           ball.setPosition(px, py);
-          const s = 0.85 + Math.sin(t * Math.PI) * 0.34;
+          const s = 0.85 + Math.sin(t2 * Math.PI) * 0.34;
           ball.setScale(s);
           trailStep++;
           if (trailStep % 2 === 0) {
-            const spark = this.add.circle(px, py, import_phaser7.default.Math.FloatBetween(3.5, 6), trailStep % 4 === 0 ? 16707722 : 16347926, 0.9).setDepth(18);
+            const spark = this.add.circle(px, py, import_phaser8.default.Math.FloatBetween(3.5, 6), trailStep % 4 === 0 ? 16707722 : 16347926, 0.9).setDepth(18);
             this.tweens.add({
               targets: spark,
               alpha: 0,
@@ -12702,11 +17827,11 @@ ${story.outroText}` : introEnriched;
         }
       });
       for (let i = 0; i < 5; i++) {
-        const puff = this.add.circle(x + import_phaser7.default.Math.Between(-6, 8), y + import_phaser7.default.Math.Between(-6, 6), import_phaser7.default.Math.Between(8, 14), 14870768, 0.68).setDepth(19);
+        const puff = this.add.circle(x + import_phaser8.default.Math.Between(-6, 8), y + import_phaser8.default.Math.Between(-6, 6), import_phaser8.default.Math.Between(8, 14), 14870768, 0.68).setDepth(19);
         this.tweens.add({
           targets: puff,
-          x: puff.x + import_phaser7.default.Math.Between(14, 38),
-          y: puff.y - import_phaser7.default.Math.Between(10, 28),
+          x: puff.x + import_phaser8.default.Math.Between(14, 38),
+          y: puff.y - import_phaser8.default.Math.Between(10, 28),
           scaleX: 1.9,
           scaleY: 1.9,
           alpha: 0,
@@ -12729,9 +17854,9 @@ ${story.outroText}` : introEnriched;
       const count = isHit ? 14 : 9;
       for (let i = 0; i < count; i++) {
         const col = isHit ? i % 2 === 0 ? 16707722 : i % 3 === 0 ? 16347926 : 3718648 : i % 2 === 0 ? 14742270 : 8246268;
-        const drop = this.add.circle(x, y, import_phaser7.default.Math.FloatBetween(3.5, isHit ? 7 : 5.5), col, 0.95).setDepth(20);
-        const ang = import_phaser7.default.Math.FloatBetween(-Math.PI * 0.92, -Math.PI * 0.08);
-        const dist = import_phaser7.default.Math.Between(isHit ? 48 : 30, isHit ? 105 : 64);
+        const drop = this.add.circle(x, y, import_phaser8.default.Math.FloatBetween(3.5, isHit ? 7 : 5.5), col, 0.95).setDepth(20);
+        const ang = import_phaser8.default.Math.FloatBetween(-Math.PI * 0.92, -Math.PI * 0.08);
+        const dist = import_phaser8.default.Math.Between(isHit ? 48 : 30, isHit ? 105 : 64);
         this.tweens.add({
           targets: drop,
           x: x + Math.cos(ang) * dist,
@@ -12776,17 +17901,29 @@ ${story.outroText}` : introEnriched;
           ease: "Back.easeOut"
         });
         if (earned > 0) {
-          const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+          const praiseList = getPraiseMessages();
+          const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
           const gearRemark = getGearPraiseRemark(
             this.questionIndex,
             gameState.save.equippedCosmetics,
             gameState.save.purchasedCargo
           );
-          const lead = gearRemark ? `Volltreffer! ${gearRemark}` : `${praise} Direkter Treffer!`;
-          this.setFeedback(`${lead} +${earned} Goldm\xFCnzen!`, 14482663, "#14532d");
+          const lead = gearRemark ? t(`Volltreffer! ${gearRemark}`, `Direct hit! ${gearRemark}`) : t(`${praise} Direkter Treffer!`, `${praise} Direct hit!`);
+          this.setFeedback(
+            t(`${lead} +${earned} Goldm\xFCnzen!`, `${lead} +${earned} Gold Coins!`),
+            14482663,
+            "#14532d"
+          );
           this.spawnCoinAndConfettiBurst(tx, ty, earned);
         } else {
-          this.setFeedback("Treffer! Leider +0 M\xFCnzen (zu viele Fehlsch\xFCsse).", 16708551, "#92400e");
+          this.setFeedback(
+            t(
+              "Treffer! Leider +0 M\xFCnzen (zu viele Fehlsch\xFCsse).",
+              "Hit! +0 coins this time (too many misses)."
+            ),
+            16708551,
+            "#92400e"
+          );
           this.spawnConfettiOnly();
         }
         this.cheerJosefine();
@@ -12818,9 +17955,23 @@ ${story.outroText}` : introEnriched;
           duration: 220
         });
         if (this.mistakesOnCurrent === 1) {
-          this.setFeedback("Platsch! Knapp daneben \u2013 noch +2 M\xFCnzen m\xF6glich!", 16772565, "#9a3412");
+          this.setFeedback(
+            t(
+              "Platsch! Knapp daneben \u2013 noch +2 M\xFCnzen m\xF6glich!",
+              "Splash! Close shot \u2014 +2 coins still possible!"
+            ),
+            16772565,
+            "#9a3412"
+          );
         } else {
-          this.setFeedback("Platsch! Probier einfach die n\xE4chste Leuchtboje!", 16704226, "#991b1b");
+          this.setFeedback(
+            t(
+              "Platsch! Probier einfach die n\xE4chste Leuchtboje!",
+              "Splash! Try the next glowing buoy!"
+            ),
+            16704226,
+            "#991b1b"
+          );
         }
         this.inputLocked = false;
       }
@@ -12868,19 +18019,27 @@ ${story.outroText}` : introEnriched;
           yoyo: true
         });
         if (earned > 0) {
-          const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+          const praiseList = getPraiseMessages();
+          const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
           const gearRemark = getGearPraiseRemark(
             this.questionIndex,
             gameState.save.equippedCosmetics,
             gameState.save.purchasedCargo
           );
-          const timeSuffix = timeBonusSec > 0 ? ` \xB7 +${timeBonusSec}s Zeit!` : "";
+          const timeSuffix = timeBonusSec > 0 ? t(` \xB7 +${timeBonusSec}s Zeit!`, ` \xB7 +${timeBonusSec}s time!`) : "";
           const lead = gearRemark ? `${praise} ${gearRemark}` : praise;
-          const coinSuffix = holdUntilVictory ? `+${earned} im Schatz!` : `+${earned} Goldm\xFCnzen!`;
+          const coinSuffix = holdUntilVictory ? t(`+${earned} im Schatz!`, `+${earned} in treasure!`) : t(`+${earned} Goldm\xFCnzen!`, `+${earned} Gold Coins!`);
           this.setFeedback(`${lead} ${coinSuffix}${timeSuffix}`, 14482663, "#14532d");
           this.spawnCoinAndConfettiBurst(barrel.container.x, barrel.container.y, earned);
         } else {
-          this.setFeedback("Richtig! Leider +0 M\xFCnzen (zu viele Fehler).", 16708551, "#92400e");
+          this.setFeedback(
+            t(
+              "Richtig! Leider +0 M\xFCnzen (zu viele Fehler).",
+              "Correct! +0 coins this time (too many tries)."
+            ),
+            16708551,
+            "#92400e"
+          );
           this.spawnConfettiOnly();
         }
         this.cheerJosefine();
@@ -12911,10 +18070,18 @@ ${story.outroText}` : introEnriched;
           duration: 200
         });
         if (this.mistakesOnCurrent === 1) {
-          const encourage = ENCOURAGE_MESSAGES[Math.floor(Math.random() * ENCOURAGE_MESSAGES.length)];
+          const encourageList = getEncourageMessages();
+          const encourage = encourageList[Math.floor(Math.random() * encourageList.length)];
           this.setFeedback(encourage, 16772565, "#9a3412");
         } else {
-          this.setFeedback("Oh nein! Diesmal leider +0 M\xFCnzen \u2013 probier weiter!", 16704226, "#991b1b");
+          this.setFeedback(
+            t(
+              "Oh nein! Diesmal leider +0 M\xFCnzen \u2013 probier weiter!",
+              "Oh no! +0 coins this time \u2014 keep trying!"
+            ),
+            16704226,
+            "#991b1b"
+          );
         }
       }
     }
@@ -12933,7 +18100,7 @@ ${story.outroText}` : introEnriched;
     }
     advanceShip(step) {
       this.currentProgress = step / this.questions.length;
-      const targetX = import_phaser7.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress);
+      const targetX = import_phaser8.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress);
       this.tweens.add({
         targets: this.ship.container,
         x: targetX,
@@ -12945,9 +18112,9 @@ ${story.outroText}` : introEnriched;
     spawnConfettiOnly() {
       const colors = [16498468, 3718648, 4906624, 16020150, 16486972];
       for (let i = 0; i < 12; i++) {
-        const p = this.add.circle(this.ship.x + 25, this.ship.y - 25, import_phaser7.default.Math.Between(4, 7), colors[i % colors.length]).setDepth(20);
-        const angle = import_phaser7.default.Math.FloatBetween(-Math.PI * 0.9, -Math.PI * 0.1);
-        const dist = import_phaser7.default.Math.Between(45, 110);
+        const p = this.add.circle(this.ship.x + 25, this.ship.y - 25, import_phaser8.default.Math.Between(4, 7), colors[i % colors.length]).setDepth(20);
+        const angle = import_phaser8.default.Math.FloatBetween(-Math.PI * 0.9, -Math.PI * 0.1);
+        const dist = import_phaser8.default.Math.Between(45, 110);
         this.tweens.add({
           targets: p,
           x: p.x + Math.cos(angle) * dist,
@@ -13000,7 +18167,7 @@ ${story.outroText}` : introEnriched;
       );
       const ratio = (completedOverride ?? this.questionIndex) / this.questions.length;
       this.progressText.setText(
-        completedOverride !== void 0 && completedOverride >= this.questions.length ? "Insel erreicht!" : `Aufgabe ${shownQ} / ${this.questions.length}`
+        completedOverride !== void 0 && completedOverride >= this.questions.length ? t("Insel erreicht!", "Island reached!") : t(`Aufgabe ${shownQ} / ${this.questions.length}`, `Task ${shownQ} / ${this.questions.length}`)
       );
       const w = this.scale.width;
       const h = this.scale.height;
@@ -13041,12 +18208,15 @@ ${story.outroText}` : introEnriched;
       const bx = centerX;
       const by = padTop + (isNarrow ? 94 : 48);
       this.timerContainer.setPosition(bx, by);
-      const ratio = import_phaser7.default.Math.Clamp(this.bonusTimeLeft / Math.max(1, this.bonusMaxTime), 0, 1);
+      const ratio = import_phaser8.default.Math.Clamp(this.bonusTimeLeft / Math.max(1, this.bonusMaxTime), 0, 1);
       const secs = Math.max(0, Math.ceil(this.bonusTimeLeft));
       const mins = Math.floor(secs / 60);
       const rem = secs % 60;
       const timeStr = mins > 0 ? `${mins}:${rem.toString().padStart(2, "0")}` : `${secs}s`;
-      const wagerTag = this.bonusWager > 0 ? ` \xB7 Einsatz ${this.bonusWager} (${this.bonusDifficulty.multiplier}\xD7)` : "";
+      const wagerTag = this.bonusWager > 0 ? t(
+        ` \xB7 Einsatz ${this.bonusWager} (${this.bonusDifficulty.multiplier}\xD7)`,
+        ` \xB7 Wager ${this.bonusWager} (${this.bonusDifficulty.multiplier}\xD7)`
+      ) : "";
       this.timerText.setText(`\u23F3 ${timeStr}${wagerTag}`);
       this.timerText.setFontSize(isNarrow ? "12.5px" : "14px");
       const fillCol = ratio > 0.45 ? 2278750 : ratio > 0.2 ? 16096779 : 15680580;
@@ -13085,7 +18255,7 @@ ${story.outroText}` : introEnriched;
       this.timeUpContainer = this.add.container(0, 0).setDepth(50).setVisible(false);
       this.timeUpScrim = this.add.graphics();
       this.timeUpPanel = this.add.graphics();
-      this.timeUpTitle = this.add.text(0, 0, "Sanduhr abgelaufen!", {
+      this.timeUpTitle = this.add.text(0, 0, t("Sanduhr abgelaufen!", "Hourglass Empty!"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "26px",
         color: "#fef08a",
@@ -13111,7 +18281,7 @@ ${story.outroText}` : introEnriched;
         0,
         200,
         50,
-        "Noch mal versuchen",
+        t("Noch mal versuchen", "Try Again"),
         () => this.scene.start("MapScene", { openBonusForLevel: this.level.id }),
         {
           fillColor: 9647082,
@@ -13128,7 +18298,7 @@ ${story.outroText}` : introEnriched;
         0,
         146,
         50,
-        "Zur Karte",
+        t("Zur Karte", "To Map"),
         () => this.scene.start("MapScene"),
         {
           fillColor: 16096779,
@@ -13159,19 +18329,30 @@ ${story.outroText}` : introEnriched;
       audioManager.playSfx(this, "sfx_wrong", 0.55);
       const bonusStory = getBonusStoryForLevel(this.level.id);
       if (this.bonusWager > 0) {
-        this.timeUpTitle.setText("Zeit abgelaufen!");
+        this.timeUpTitle.setText(t("Zeit abgelaufen!", "Time\u2019s Up!"));
         this.timeUpBodyText.setText(
-          `Schade auf \u201E${bonusStory.bonusIslandName}\u201C (${this.bonusDifficulty.label})!
+          t(
+            `Schade auf \u201E${bonusStory.bonusIslandName}\u201C (${this.bonusDifficulty.label})!
 Du hast ${this.questionIndex} von ${this.questions.length} Aufgaben gel\xF6st.
 Dein Einsatz von ${this.bonusWager} Goldm\xFCnzen ist leider verloren.
-Gold \xFCbrig: ${gameState.save.totalCoins} \xB7 W\xE4hle einfach einen neuen Einsatz!`
+Gold \xFCbrig: ${gameState.save.totalCoins} \xB7 W\xE4hle einfach einen neuen Einsatz!`,
+            `Tough luck on \u201C${bonusStory.bonusIslandName}\u201D (${this.bonusDifficulty.label})!
+You solved ${this.questionIndex} of ${this.questions.length} tasks.
+Your wager of ${this.bonusWager} gold coins was lost.
+Gold left: ${gameState.save.totalCoins} \xB7 Just pick a new wager!`
+          )
         );
       } else {
-        this.timeUpTitle.setText("Sanduhr abgelaufen!");
+        this.timeUpTitle.setText(t("Sanduhr abgelaufen!", "Hourglass Empty!"));
         this.timeUpBodyText.setText(
-          `Fast geschafft auf \u201E${bonusStory.bonusIslandName}\u201C!
+          t(
+            `Fast geschafft auf \u201E${bonusStory.bonusIslandName}\u201C!
 Du hast schon ${this.questionIndex} von ${this.questions.length} Aufgaben gel\xF6st und ${this.levelCoinsEarned} M\xFCnzen behalten.
-Probiere die Bonus-Insel gleich noch einmal!`
+Probiere die Bonus-Insel gleich noch einmal!`,
+            `Almost made it on \u201C${bonusStory.bonusIslandName}\u201D!
+You already solved ${this.questionIndex} of ${this.questions.length} tasks and kept ${this.levelCoinsEarned} coins.
+Try the Bonus Island again right away!`
+          )
         );
       }
       this.timeUpContainer.setVisible(true);
@@ -13181,7 +18362,7 @@ Probiere die Bonus-Insel gleich noch einmal!`
       this.victoryContainer = this.add.container(0, 0).setDepth(50).setVisible(false);
       this.victoryScrim = this.add.graphics();
       this.victoryPanel = this.add.graphics();
-      this.victoryTitle = this.add.text(0, 0, "Insel erreicht!", {
+      this.victoryTitle = this.add.text(0, 0, t("Insel erreicht!", "Island Reached!"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "30px",
         color: "#fef08a",
@@ -13223,7 +18404,7 @@ Probiere die Bonus-Insel gleich noch einmal!`
         0,
         194,
         48,
-        "Weiter",
+        t("Weiter", "Next"),
         () => this.handlePrimaryVictoryAction(),
         {
           fillColor: 2278750,
@@ -13240,7 +18421,7 @@ Probiere die Bonus-Insel gleich noch einmal!`
         0,
         138,
         48,
-        "Karte",
+        t("Karte", "Map"),
         () => this.scene.start("MapScene"),
         {
           fillColor: 16096779,
@@ -13257,7 +18438,7 @@ Probiere die Bonus-Insel gleich noch einmal!`
         0,
         128,
         48,
-        "Laden",
+        t("Laden", "Shop"),
         () => {
           const reward = this.playMode === "bonus" ? getExclusiveCosmeticForBonusLevel(this.level.id) : void 0;
           this.scene.start("ShopScene", {
@@ -13343,7 +18524,7 @@ Probiere die Bonus-Insel gleich noch einmal!`
         const bonusStory = getBonusStoryForLevel(this.level.id);
         const elapsed = Math.max(1, Math.round(this.bonusElapsedSec));
         this.victoryTitle.setText(
-          this.level.id === 11 ? "\u2605 Kronen-Lagune gemeistert! \u2605" : wagerPayout > 0 ? "\u2605 Wette gewonnen! \u2605" : "Bonus-Insel geschafft!"
+          this.level.id === 11 ? t("\u2605 Kronen-Lagune gemeistert! \u2605", "\u2605 Crown Lagoon Mastered! \u2605") : wagerPayout > 0 ? t("\u2605 Wette gewonnen! \u2605", "\u2605 Wager Won! \u2605") : t("Bonus-Insel geschafft!", "Bonus Island Cleared!")
         );
         this.victoryOutroText.setText(
           buildGearEnrichedOutro(
@@ -13357,18 +18538,24 @@ Probiere die Bonus-Insel gleich noch einmal!`
         );
         if (wagerPayout > 0) {
           this.victoryStatsText.setText(
-            `${this.bonusDifficulty.label} (${elapsed}s) \xB7 Einsatz-Gewinn: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}\xD7) + ${this.levelCoinsEarned} Bonus \xB7 Gold: ${gameState.save.totalCoins}`
+            t(
+              `${this.bonusDifficulty.label} (${elapsed}s) \xB7 Einsatz-Gewinn: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}\xD7) + ${this.levelCoinsEarned} Bonus \xB7 Gold: ${gameState.save.totalCoins}`,
+              `${this.bonusDifficulty.label} (${elapsed}s) \xB7 Wager Win: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}\xD7) + ${this.levelCoinsEarned} Bonus \xB7 Gold: ${gameState.save.totalCoins}`
+            )
           );
         } else {
           this.victoryStatsText.setText(
-            `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 Zeit: ${elapsed}s \xB7 +${this.levelCoinsEarned} M\xFCnzen`
+            t(
+              `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 Zeit: ${elapsed}s \xB7 +${this.levelCoinsEarned} M\xFCnzen`,
+              `${this.firstTryCorrect}/${this.questions.length} on 1st try \xB7 Time: ${elapsed}s \xB7 +${this.levelCoinsEarned} Coins`
+            )
           );
         }
       } else {
         const story = getStoryForLevel(this.level.id);
         const cannonStory = getCannonStoryForLevel(this.level.id);
         this.victoryTitle.setText(
-          this.level.id === 11 ? this.playMode === "cannon" ? "\u2605 Kronenschatz-Feuerwerk! \u2605" : "\u2605 Kronenschatz erobert! \u2605" : this.playMode === "cannon" ? this.level.id === 10 ? "Mitternachts-Schatz erobert!" : "Sturmfahrt gemeistert!" : this.level.id === 10 ? "Goldschatz erobert!" : this.playMode === "lock" ? "Zahlenschloss geknackt!" : "Insel erreicht!"
+          this.level.id === 11 ? this.playMode === "cannon" ? t("\u2605 Kronenschatz-Feuerwerk! \u2605", "\u2605 Crown Treasure Fireworks! \u2605") : t("\u2605 Kronenschatz erobert! \u2605", "\u2605 Crown Treasure Won! \u2605") : this.playMode === "cannon" ? this.level.id === 10 ? t("Mitternachts-Schatz erobert!", "Midnight Treasure Won!") : t("Sturmfahrt gemeistert!", "Storm Voyage Mastered!") : this.level.id === 10 ? t("Goldschatz erobert!", "Gold Treasure Won!") : this.playMode === "lock" ? t("Zahlenschloss geknackt!", "Number Lock Cracked!") : t("Insel erreicht!", "Island Reached!")
         );
         this.victoryOutroText.setText(
           buildGearEnrichedOutro(
@@ -13381,7 +18568,10 @@ Probiere die Bonus-Insel gleich noch einmal!`
           )
         );
         this.victoryStatsText.setText(
-          `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 +${this.levelCoinsEarned} M\xFCnzen (+${this.lastBonusCoins} Bonus) \xB7 Gold: ${gameState.save.totalCoins}`
+          t(
+            `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 +${this.levelCoinsEarned} M\xFCnzen (+${this.lastBonusCoins} Bonus) \xB7 Gold: ${gameState.save.totalCoins}`,
+            `${this.firstTryCorrect}/${this.questions.length} on 1st try \xB7 +${this.levelCoinsEarned} Coins (+${this.lastBonusCoins} Bonus) \xB7 Gold: ${gameState.save.totalCoins}`
+          )
         );
       }
       this.refreshVictoryCargoBox();
@@ -13472,15 +18662,15 @@ Probiere die Bonus-Insel gleich noch einmal!`
       for (let i = 0; i < 36; i++) {
         this.time.delayedCall(i * 45, () => {
           if (!this.scene.isActive()) return;
-          const cx = import_phaser7.default.Math.Between(Math.round(w * 0.08), Math.round(w * 0.92));
+          const cx = import_phaser8.default.Math.Between(Math.round(w * 0.08), Math.round(w * 0.92));
           const col = palette[i % palette.length];
-          const piece = this.add.rectangle(cx, -12, import_phaser7.default.Math.Between(7, 12), import_phaser7.default.Math.Between(4, 8), col, 0.96).setDepth(57).setAngle(import_phaser7.default.Math.Between(0, 180));
+          const piece = this.add.rectangle(cx, -12, import_phaser8.default.Math.Between(7, 12), import_phaser8.default.Math.Between(4, 8), col, 0.96).setDepth(57).setAngle(import_phaser8.default.Math.Between(0, 180));
           this.tweens.add({
             targets: piece,
-            x: cx + import_phaser7.default.Math.Between(-60, 60),
+            x: cx + import_phaser8.default.Math.Between(-60, 60),
             y: h + 24,
-            angle: piece.angle + import_phaser7.default.Math.Between(180, 420),
-            duration: import_phaser7.default.Math.Between(1400, 2200),
+            angle: piece.angle + import_phaser8.default.Math.Between(180, 420),
+            duration: import_phaser8.default.Math.Between(1400, 2200),
             ease: "Sine.easeIn",
             onComplete: () => piece.destroy()
           });
@@ -13494,17 +18684,25 @@ Probiere die Bonus-Insel gleich noch einmal!`
         if (reward) {
           this.victoryRewardIcon.setVisible(true);
           drawCosmeticIcon(this.victoryRewardIcon, reward.id, 46);
-          const who = reward.target === "josefine" ? getPirateName() : "Papagei Koko";
+          const who = reward.target === "josefine" ? getPirateName() : t("Papagei Koko", "Parrot Koko");
           if (this.newlyUnlockedRewardId === reward.id) {
             this.victoryCargoText.setText(
-              `NEUER EXKLUSIV-SCHATZ: ${reward.name}!
-Sofort f\xFCr ${who} angelegt \u2013 schau im Laden vorbei!`
+              t(
+                `NEUER EXKLUSIV-SCHATZ: ${reward.name}!
+Sofort f\xFCr ${who} angelegt \u2013 schau im Laden vorbei!`,
+                `NEW EXCLUSIVE PRIZE: ${reward.name}!
+Equipped right away for ${who} \u2014 visit the Shop!`
+              )
             );
             this.victoryCargoText.setColor("#6b21a8");
           } else {
             this.victoryCargoText.setText(
-              `Exklusiv-Schatz: ${reward.name} (f\xFCr ${who}) \u2713
-Schon in deinem Kleiderschrank \u2013 schau im Laden vorbei!`
+              t(
+                `Exklusiv-Schatz: ${reward.name} (f\xFCr ${who}) \u2713
+Schon in deinem Kleiderschrank \u2013 schau im Laden vorbei!`,
+                `Exclusive Prize: ${reward.name} (for ${who}) \u2713
+Already in your wardrobe \u2014 visit the Shop!`
+              )
             );
             this.victoryCargoText.setColor("#15803d");
           }
@@ -13512,7 +18710,7 @@ Schon in deinem Kleiderschrank \u2013 schau im Laden vorbei!`
           this.victoryRewardIcon.setVisible(false);
         }
         this.victoryPrimaryAction = "replay";
-        this.primaryVictoryBtn.setLabel("Noch mal spielen");
+        this.primaryVictoryBtn.setLabel(t("Noch mal spielen", "Play Again"));
         return;
       }
       this.victoryRewardIcon.setVisible(false);
@@ -13522,34 +18720,44 @@ Schon in deinem Kleiderschrank \u2013 schau im Laden vorbei!`
       if (this.level.id === 11) {
         this.victoryCargoIcon.setVisible(false);
         this.victoryCargoText.setText(
-          `\u2605 ALLE 11 KAPITEL & 1er\u201310er GEMEISTERT! \u2605
-${getPirateName()} und Koko sind die Einmaleins-Legenden der sieben Meere!`
+          t(
+            `\u2605 ALLE 11 KAPITEL & 1er\u201310er GEMEISTERT! \u2605
+${getPirateName()} und Koko sind die Einmaleins-Legenden der sieben Meere!`,
+            `\u2605 ALL 11 CHAPTERS & 1\xD7\u201310\xD7 MASTERED! \u2605
+${getPirateName()} and Koko are the times-tables legends of the seven seas!`
+          )
         );
         this.victoryCargoText.setColor("#92400e");
         this.victoryPrimaryAction = "replay";
-        this.primaryVictoryBtn.setLabel("Noch mal spielen");
+        this.primaryVictoryBtn.setLabel(t("Noch mal spielen", "Play Again"));
         return;
       }
       if (this.level.id === 10) {
         this.victoryCargoIcon.setVisible(false);
         this.victoryCargoText.setText(
-          "\u2605 DAS GROSSE FINALE IST FREI! \u2605\nSegle zur Kronenschatz-Insel und meistere alle Reihen von 1er bis 10er!"
+          t(
+            "\u2605 DAS GROSSE FINALE IST FREI! \u2605\nSegle zur Kronenschatz-Insel und meistere alle Reihen von 1er bis 10er!",
+            "\u2605 THE GRAND FINALE IS UNLOCKED! \u2605\nSail to Crown Treasure Island and master every table from 1\xD7 to 10\xD7!"
+          )
         );
         this.victoryCargoText.setColor("#15803d");
         this.victoryPrimaryAction = "next";
-        this.primaryVictoryBtn.setLabel("Zum Gro\xDFen Finale!");
+        this.primaryVictoryBtn.setLabel(t("Zum Gro\xDFen Finale!", "To Grand Finale!"));
         return;
       }
       if (alreadyBought) {
-        const nextLvl = LEVELS.find((l) => l.id === nextId);
+        const nextLvl = getLevelById(nextId);
         this.victoryCargoIcon.setVisible(true);
         if (nextCargo) this.victoryCargoIcon.setFrame(nextCargo.iconFrame);
         this.victoryCargoText.setText(
-          `Ladung bereit! Kurs auf Level ${nextId} (${nextLvl?.islandName ?? ""}) \u2013 oder sammle Gold f\xFCr den Laden!`
+          t(
+            `Ladung bereit! Kurs auf Level ${nextId} (${nextLvl.islandName}) \u2013 oder sammle Gold f\xFCr den Laden!`,
+            `Cargo ready! Set course for Level ${nextId} (${nextLvl.islandName}) \u2014 or earn gold for the Shop!`
+          )
         );
         this.victoryCargoText.setColor("#15803d");
         this.victoryPrimaryAction = "next";
-        this.primaryVictoryBtn.setLabel("N\xE4chstes Level");
+        this.primaryVictoryBtn.setLabel(t("N\xE4chstes Level", "Next Level"));
         return;
       }
       if (nextCargo) {
@@ -13558,21 +18766,29 @@ ${getPirateName()} und Koko sind die Einmaleins-Legenden der sieben Meere!`
         const coins = gameState.save.totalCoins;
         if (coins >= nextCargo.price) {
           this.victoryCargoText.setText(
-            `N\xF6tige Ladung: ${nextCargo.name} (${nextCargo.price} M\xFCnzen)
-Du hast genug Gold \u2013 wird sichtbar am Schiff montiert!`
+            t(
+              `N\xF6tige Ladung: ${nextCargo.name} (${nextCargo.price} M\xFCnzen)
+Du hast genug Gold \u2013 wird sichtbar am Schiff montiert!`,
+              `Required Cargo: ${nextCargo.name} (${nextCargo.price} Coins)
+You have enough gold \u2014 it will mount right onto your ship!`
+            )
           );
           this.victoryCargoText.setColor("#15803d");
           this.victoryPrimaryAction = "buy";
-          this.primaryVictoryBtn.setLabel(`Kaufen (${nextCargo.price} Gold)`);
+          this.primaryVictoryBtn.setLabel(t(`Kaufen (${nextCargo.price} Gold)`, `Buy (${nextCargo.price} Gold)`));
         } else {
           const missing = nextCargo.price - coins;
           this.victoryCargoText.setText(
-            `N\xF6tig: ${nextCargo.name} (${nextCargo.price} M\xFCnzen)
-Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
+            t(
+              `N\xF6tig: ${nextCargo.name} (${nextCargo.price} M\xFCnzen)
+Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`,
+              `Needed: ${nextCargo.name} (${nextCargo.price} Coins)
+You need ${missing} more coins \u2014 play again!`
+            )
           );
           this.victoryCargoText.setColor("#c2410c");
           this.victoryPrimaryAction = "replay";
-          this.primaryVictoryBtn.setLabel("Noch mal spielen");
+          this.primaryVictoryBtn.setLabel(t("Noch mal spielen", "Play Again"));
         }
       }
     }
@@ -13584,7 +18800,10 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
           this.coinBadge.setCoins(gameState.save.totalCoins);
           this.ship.refreshUpgrades();
           this.victoryStatsText.setText(
-            `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 Gold \xFCbrig: ${gameState.save.totalCoins}`
+            t(
+              `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch \xB7 Gold \xFCbrig: ${gameState.save.totalCoins}`,
+              `${this.firstTryCorrect}/${this.questions.length} on 1st try \xB7 Gold left: ${gameState.save.totalCoins}`
+            )
           );
           this.refreshVictoryCargoBox();
           this.layoutVictoryOverlay(this.scale.width, this.scale.height);
@@ -13686,14 +18905,14 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         this.weatherPillText.setVisible(false);
         this.levelPillText.setPosition(centerX, hudY);
         this.levelPillText.setText(
-          this.playMode === "bonus" ? `\u2605 Bonus ${this.level.id}` : this.playMode === "cannon" ? `Lv ${this.level.id} \xB7 Kanone ${wBadge.icon}` : `Lv ${this.level.id}: ${this.level.title}`
+          this.playMode === "bonus" ? `\u2605 Bonus ${this.level.id}` : this.playMode === "cannon" ? t(`Lv ${this.level.id} \xB7 Kanone ${wBadge.icon}`, `Lv ${this.level.id} \xB7 Cannon ${wBadge.icon}`) : `Lv ${this.level.id}: ${this.level.title}`
         );
         this.levelPillText.setFontSize("15px");
         this.levelPillText.setVisible(safeW >= 440);
       } else {
         const progBarW = Math.min(230, safeW * 0.23);
         const maxLpW = Math.max(132, Math.floor(centerX - progBarW / 2 - (padLeft + 114) - 10));
-        const lpLabel = this.playMode === "bonus" ? maxLpW < 210 ? `\u2605 Bonus ${this.level.id}` : `\u2605 Bonus ${this.level.id} \xB7 ${this.bonusDifficulty.label}` : this.playMode === "lock" ? `Lv ${this.level.id} \xB7 Schloss` : this.playMode === "cannon" ? `Lv ${this.level.id} \xB7 Kanone` : `Lv ${this.level.id} \xB7 ${this.level.title}`;
+        const lpLabel = this.playMode === "bonus" ? maxLpW < 210 ? `\u2605 Bonus ${this.level.id}` : `\u2605 Bonus ${this.level.id} \xB7 ${this.bonusDifficulty.label}` : this.playMode === "lock" ? t(`Lv ${this.level.id} \xB7 Schloss`, `Lv ${this.level.id} \xB7 Lock`) : this.playMode === "cannon" ? t(`Lv ${this.level.id} \xB7 Kanone`, `Lv ${this.level.id} \xB7 Cannon`) : `Lv ${this.level.id} \xB7 ${this.level.title}`;
         this.levelPillText.setVisible(true);
         this.levelPillText.setText(lpLabel);
         let lpFont = this.playMode === "bonus" && lpLabel.length > 22 ? 14 : 16;
@@ -13813,13 +19032,13 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.shipDisplaySize = shipSize;
       this.island.setPosition(islandX, voyageY - islandSize * 0.08).setDisplaySize(islandSize, islandSize);
       this.ship.setPosition(
-        import_phaser7.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress),
+        import_phaser8.default.Math.Linear(this.shipStartX, this.shipEndX, this.currentProgress),
         this.shipBaseY
       ).setDisplaySize(shipSize, shipSize);
       this.trackGfx.clear();
       const steps = isPortrait ? 12 : 16;
       for (let s = 1; s < steps; s++) {
-        const px = import_phaser7.default.Math.Linear(this.shipStartX, islandX - 18, s / steps);
+        const px = import_phaser8.default.Math.Linear(this.shipStartX, islandX - 18, s / steps);
         this.trackGfx.fillStyle(947344, 0.55);
         this.trackGfx.fillCircle(px, voyageY + shipSize * 0.34 + 2, 5);
         this.trackGfx.fillStyle(16777215, 0.92);
@@ -14194,8 +19413,8 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   };
 
   // src/scenes/ShopScene.ts
-  var import_phaser8 = __toESM(require_phaser(), 1);
-  var ShopScene = class extends import_phaser8.default.Scene {
+  var import_phaser9 = __toESM(require_phaser(), 1);
+  var ShopScene = class extends import_phaser9.default.Scene {
     returnTo = "MapScene";
     activeTab = "josefine";
     pageIndex = 0;
@@ -14249,7 +19468,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         0,
         116,
         44,
-        "Zur\xFCck",
+        t("Zur\xFCck", "Back"),
         () => {
           if (this.transitionStarted) return;
           this.transitionStarted = true;
@@ -14265,7 +19484,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         }
       );
       this.titlePill = this.add.graphics().setDepth(25);
-      this.titleText = this.add.text(0, 0, "PIRATEN-LADEN", {
+      this.titleText = this.add.text(0, 0, t("PIRATEN-LADEN", "PIRATE SHOP"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "28px",
         color: "#fef08a",
@@ -14275,7 +19494,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.coinBadge = createCoinBadge(this, 0, 0, 30);
       this.audioControls = createAudioControls(this, 0, 0, 30);
       this.previewPanel = this.add.graphics().setDepth(10);
-      this.previewLabel = this.add.text(0, 0, `Kapit\xE4nin ${getPirateName()} & Koko`, {
+      this.previewLabel = this.add.text(0, 0, t(`Kapit\xE4nin ${getPirateName()} & Koko`, `Captain ${getPirateName()} & Koko`), {
         fontFamily: FONT_DISPLAY,
         fontSize: "20px",
         color: "#451a03",
@@ -14294,13 +19513,18 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         depth: 13
       });
       this.previewShip = new ShipVisual(this, 0, 0, { animated: true, depth: 13 });
-      this.replayHintText = this.add.text(0, 0, "Tipp: Spiele Level noch mal f\xFCr extra Gold!", {
-        fontFamily: FONT_BODY,
-        fontSize: "13px",
-        color: "#15803d",
-        fontStyle: "bold",
-        align: "center"
-      }).setOrigin(0.5).setDepth(12);
+      this.replayHintText = this.add.text(
+        0,
+        0,
+        t("Tipp: Spiele Level noch mal f\xFCr extra Gold!", "Tip: Replay levels to earn extra gold!"),
+        {
+          fontFamily: FONT_BODY,
+          fontSize: "13px",
+          color: "#15803d",
+          fontStyle: "bold",
+          align: "center"
+        }
+      ).setOrigin(0.5).setDepth(12);
       this.catalogPanel = this.add.graphics().setDepth(10);
       const makeTab = (tab, label, color, border, highlight) => createPirateButton(
         this,
@@ -14328,8 +19552,8 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       );
       this.tabBtns = {
         josefine: makeTab("josefine", getPirateName(), 14753096, 8917815, 16622767),
-        parrot: makeTab("parrot", "Papagei Koko", 1483594, 1332013, 8843180),
-        ship: makeTab("ship", "Schiff", 165063, 805486, 8246268)
+        parrot: makeTab("parrot", t("Papagei Koko", "Parrot Koko"), 1483594, 1332013, 8843180),
+        ship: makeTab("ship", t("Schiff", "Ship"), 165063, 805486, 8246268)
       };
       for (let i = 0; i < this.itemsPerPage; i++) {
         const container = this.add.container(0, 0).setDepth(18);
@@ -14464,16 +19688,17 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.waves.tilePositionX += delta * 0.04;
     }
     getItemsForTab() {
+      const items = getCosmeticItems();
       if (this.activeTab === "josefine") {
-        return COSMETIC_ITEMS.filter((c) => c.target === "josefine");
+        return items.filter((c) => c.target === "josefine");
       }
       if (this.activeTab === "parrot") {
-        return COSMETIC_ITEMS.filter((c) => c.target === "parrot");
+        return items.filter((c) => c.target === "parrot");
       }
       return [];
     }
     getTotalPages() {
-      const count = this.activeTab === "ship" ? CARGO_ITEMS.length : this.getItemsForTab().length;
+      const count = this.activeTab === "ship" ? getCargoItems().length : this.getItemsForTab().length;
       return Math.max(1, Math.ceil(count / this.itemsPerPage));
     }
     refreshShop() {
@@ -14484,28 +19709,39 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.previewJosefine.setVisible(!showShip);
       this.previewShip.setVisible(showShip);
       if (showShip) {
+        const cargoItems = getCargoItems();
         const ownedCount = gameState.save.purchasedCargo.length;
-        this.previewLabel.setText(`${getPiratePossessive()} Piratenschiff`);
-        this.previewSubLabel.setText(`${ownedCount} von ${CARGO_ITEMS.length} Verbesserungen an Bord`);
+        this.previewLabel.setText(
+          t(`${getPiratePossessive()} Piratenschiff`, `${getPiratePossessive()} Pirate Ship`)
+        );
+        this.previewSubLabel.setText(
+          t(
+            `${ownedCount} von ${cargoItems.length} Verbesserungen an Bord`,
+            `${ownedCount} of ${cargoItems.length} upgrades on board`
+          )
+        );
       } else if (this.activeTab === "parrot") {
-        this.previewLabel.setText("Papagei Koko");
+        this.previewLabel.setText(t("Papagei Koko", "Parrot Koko"));
         const eqCount = Object.keys(gameState.save.equippedCosmetics).filter((k) => k.startsWith("p_")).length;
         this.previewSubLabel.setText(
-          eqCount === 1 ? "1 Accessoire angelegt" : eqCount > 1 ? `${eqCount} Accessoires angelegt` : "W\xE4hle schicke Piraten-Dinge f\xFCr Koko!"
+          eqCount === 1 ? t("1 Accessoire angelegt", "1 accessory equipped") : eqCount > 1 ? t(`${eqCount} Accessoires angelegt`, `${eqCount} accessories equipped`) : t("W\xE4hle schicke Piraten-Dinge f\xFCr Koko!", "Pick cool pirate gear for Koko!")
         );
       } else {
-        this.previewLabel.setText(`Kapit\xE4nin ${getPirateName()}`);
+        this.previewLabel.setText(t(`Kapit\xE4nin ${getPirateName()}`, `Captain ${getPirateName()}`));
         const eqCount = Object.keys(gameState.save.equippedCosmetics).filter((k) => k.startsWith("j_")).length;
         this.previewSubLabel.setText(
-          eqCount === 1 ? "1 Ausr\xFCstung angelegt" : eqCount > 1 ? `${eqCount} Ausr\xFCstungen angelegt` : `Mach ${getPirateName()} bereit f\xFCr die Schatzsuche!`
+          eqCount === 1 ? t("1 Ausr\xFCstung angelegt", "1 item equipped") : eqCount > 1 ? t(`${eqCount} Ausr\xFCstungen angelegt`, `${eqCount} items equipped`) : t(
+            `Mach ${getPirateName()} bereit f\xFCr die Schatzsuche!`,
+            `Get ${getPirateName()} ready for the treasure hunt!`
+          )
         );
       }
-      Object.keys(this.tabBtns).forEach((t) => {
-        this.tabBtns[t].container.setAlpha(t === this.activeTab ? 1 : 0.72);
+      Object.keys(this.tabBtns).forEach((tab) => {
+        this.tabBtns[tab].container.setAlpha(tab === this.activeTab ? 1 : 0.72);
       });
       const totalPages = this.getTotalPages();
-      this.pageIndex = import_phaser8.default.Math.Clamp(this.pageIndex, 0, totalPages - 1);
-      this.pageText.setText(`Seite ${this.pageIndex + 1} / ${totalPages}`);
+      this.pageIndex = import_phaser9.default.Math.Clamp(this.pageIndex, 0, totalPages - 1);
+      this.pageText.setText(t(`Seite ${this.pageIndex + 1} / ${totalPages}`, `Page ${this.pageIndex + 1} / ${totalPages}`));
       this.prevPageBtn.container.setAlpha(this.pageIndex > 0 ? 1 : 0.45);
       this.nextPageBtn.container.setAlpha(this.pageIndex < totalPages - 1 ? 1 : 0.45);
     }
@@ -14733,7 +19969,8 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     layoutCards(catX, listTop, cardW, cardH, gapY) {
       const startIdx = this.pageIndex * this.itemsPerPage;
       if (this.activeTab === "ship") {
-        const slice2 = CARGO_ITEMS.slice(startIdx, startIdx + this.itemsPerPage);
+        const levels = getLevels();
+        const slice2 = getCargoItems().slice(startIdx, startIdx + this.itemsPerPage);
         this.cards.forEach((row, i) => {
           const cargo = slice2[i];
           if (!cargo) {
@@ -14746,18 +19983,18 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
           const owned = gameState.isCargoPurchased(cargo.id);
           const prevCompleted = gameState.isLevelCompleted(cargo.id - 1);
           const canBuyNow = !owned && prevCompleted && gameState.save.totalCoins >= cargo.price;
-          const lvl = LEVELS.find((l) => l.id === cargo.id);
+          const lvl = levels.find((l) => l.id === cargo.id);
           this.renderCardShell(row, catX, cy, cardW, cardH, owned ? 15531509 : 16708551, owned ? 1483594 : 14251782);
           row.cosmeticIcon.setVisible(false);
           row.cargoIcon.setVisible(true);
           row.cargoIcon.setFrame(cargo.iconFrame);
           const iconSize = Math.min(48, cardH - 12);
           row.cargoIcon.setDisplaySize(iconSize, iconSize);
-          row.nameText.setText(`${cargo.name} (Kap. ${cargo.id})`);
+          row.nameText.setText(t(`${cargo.name} (Kap. ${cargo.id})`, `${cargo.name} (Ch. ${cargo.id})`));
           row.descText.setText(cargo.description);
           this.alignCardTexts(row);
           if (owned) {
-            this.setCardAction(row, cardW, "An Bord \u2713", 1483594, 1332013, void 0);
+            this.setCardAction(row, cardW, t("An Bord \u2713", "On Board \u2713"), 1483594, 1332013, void 0);
           } else if (prevCompleted) {
             const btnFill = canBuyNow ? 2278750 : 16096779;
             const btnBorder = canBuyNow ? 1332013 : 7877903;
@@ -14766,18 +20003,40 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
                 this.refreshShop();
                 this.applyLayout(this.scale.width, this.scale.height);
                 this.playPurchaseCelebration(row, cargo.name, true);
-                this.showToast(`${cargo.name} gekauft und sichtbar am Schiff montiert!`);
+                this.showToast(
+                  t(
+                    `${cargo.name} gekauft und sichtbar am Schiff montiert!`,
+                    `Bought ${cargo.name} and mounted it on your ship!`
+                  )
+                );
               } else {
                 const missing = cargo.price - gameState.save.totalCoins;
                 audioManager.playSfx(this, "sfx_wrong", 0.5);
-                this.showToast(`Es fehlen noch ${missing} M\xFCnzen! Spiele ein Level noch mal.`);
+                this.showToast(
+                  t(
+                    `Es fehlen noch ${missing} M\xFCnzen! Spiele ein Level noch mal.`,
+                    `You need ${missing} more coins! Replay a level to earn more.`
+                  )
+                );
               }
             });
           } else {
-            this.setCardAction(row, cardW, `Ab Kap. ${cargo.id - 1}`, 6583435, 3359061, () => {
-              audioManager.playSfx(this, "sfx_wrong", 0.5);
-              this.showToast(`Schaffe zuerst Kapitel ${cargo.id - 1} f\xFCr ${lvl?.islandName ?? "diese Ladung"}!`);
-            });
+            this.setCardAction(
+              row,
+              cardW,
+              t(`Ab Kap. ${cargo.id - 1}`, `From Ch. ${cargo.id - 1}`),
+              6583435,
+              3359061,
+              () => {
+                audioManager.playSfx(this, "sfx_wrong", 0.5);
+                this.showToast(
+                  t(
+                    `Schaffe zuerst Kapitel ${cargo.id - 1} f\xFCr ${lvl?.islandName ?? "diese Ladung"}!`,
+                    `Complete Chapter ${cargo.id - 1} first to unlock ${lvl?.islandName ?? "this cargo"}!`
+                  )
+                );
+              }
+            );
           }
         });
         return;
@@ -14807,33 +20066,38 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         row.descText.setText(formatPirateText(item.description));
         this.alignCardTexts(row);
         if (equipped) {
-          this.setCardAction(row, cardW, "Angelegt \u2713", 1483594, 1332013, () => {
+          this.setCardAction(row, cardW, t("Angelegt \u2713", "Equipped \u2713"), 1483594, 1332013, () => {
             gameState.toggleEquipCosmetic(item.id);
             audioManager.playSfx(this, "sfx_click", 0.65);
             this.refreshShop();
             this.applyLayout(this.scale.width, this.scale.height);
-            this.showToast(`${item.name} abgelegt.`);
+            this.showToast(t(`${item.name} abgelegt.`, `Unequipped ${item.name}.`));
           });
         } else if (owned) {
-          this.setCardAction(row, cardW, "Anlegen", 165063, 805486, () => {
+          this.setCardAction(row, cardW, t("Anlegen", "Equip"), 165063, 805486, () => {
             gameState.toggleEquipCosmetic(item.id);
             audioManager.playSfx(this, "sfx_click", 0.7);
             this.refreshShop();
             this.applyLayout(this.scale.width, this.scale.height);
-            this.showToast(`${item.name} angelegt!`);
+            this.showToast(t(`${item.name} angelegt!`, `Equipped ${item.name}!`));
           });
         } else if (isBonusExclusive) {
           this.setCardAction(
             row,
             cardW,
-            `Bonus-Insel ${item.bonusLevelId}`,
+            t(`Bonus-Insel ${item.bonusLevelId}`, `Bonus Island ${item.bonusLevelId}`),
             8141549,
             4988309,
             () => {
               audioManager.playSfx(this, "sfx_click", 0.6);
-              const bStory = BONUS_STORIES.find((b) => b.levelId === item.bonusLevelId);
-              const bName = bStory ? bStory.bonusIslandName : `Bonus-Insel ${item.bonusLevelId}`;
-              this.showToast(`Exklusiv! Gewinne die Bonus-Insel \u201E${bName}\u201C (Insel ${item.bonusLevelId}).`);
+              const bStory = getBonusStories().find((b) => b.levelId === item.bonusLevelId);
+              const bName = bStory ? bStory.bonusIslandName : t(`Bonus-Insel ${item.bonusLevelId}`, `Bonus Island ${item.bonusLevelId}`);
+              this.showToast(
+                t(
+                  `Exklusiv! Gewinne die Bonus-Insel \u201E${bName}\u201C (Insel ${item.bonusLevelId}).`,
+                  `Exclusive! Win the Bonus Island \u201C${bName}\u201D (Island ${item.bonusLevelId}).`
+                )
+              );
             }
           );
         } else {
@@ -14849,11 +20113,21 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
                 this.refreshShop();
                 this.applyLayout(this.scale.width, this.scale.height);
                 this.playPurchaseCelebration(row, item.name, false);
-                this.showToast(`${item.name} gekauft und gleich angelegt!`);
+                this.showToast(
+                  t(
+                    `${item.name} gekauft und gleich angelegt!`,
+                    `Bought and equipped ${item.name}!`
+                  )
+                );
               } else {
                 const missing = item.price - gameState.save.totalCoins;
                 audioManager.playSfx(this, "sfx_wrong", 0.5);
-                this.showToast(`Es fehlen noch ${missing} Goldm\xFCnzen \u2013 spiele ein Level noch mal!`);
+                this.showToast(
+                  t(
+                    `Es fehlen noch ${missing} Goldm\xFCnzen \u2013 spiele ein Level noch mal!`,
+                    `You need ${missing} more gold coins \u2014 replay a level!`
+                  )
+                );
               }
             }
           );
@@ -14930,8 +20204,8 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   };
 
   // src/scenes/TitleScene.ts
-  var import_phaser9 = __toESM(require_phaser(), 1);
-  var TitleScene = class extends import_phaser9.default.Scene {
+  var import_phaser10 = __toESM(require_phaser(), 1);
+  var TitleScene = class extends import_phaser10.default.Scene {
     bg;
     waves;
     ship;
@@ -14949,6 +20223,9 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     startBtn;
     shopBtn;
     profileBtn;
+    langBtn;
+    infoBtn;
+    infoCompactBtn;
     audioControls;
     coinBadge;
     transitionStarted = false;
@@ -14971,20 +20248,28 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         depth: 6
       });
       this.titleBanner = this.add.image(0, 0, "wood_plank_banner").setDepth(10);
-      this.titleText = this.add.text(0, 0, "PIRATEN MALREIHE", {
+      this.titleText = this.add.text(0, 0, t("PIRATEN MALREIHE", "PIRATE TIMES TABLES"), {
         fontFamily: FONT_DISPLAY,
         fontSize: "44px",
         color: "#451a03",
         stroke: "#fef3c7",
         strokeThickness: 4
       }).setOrigin(0.5).setDepth(11);
-      this.subtitleText = this.add.text(0, 0, `${getPiratePossessive()} gro\xDFes Einmaleins-Abenteuer`, {
-        fontFamily: FONT_DISPLAY,
-        fontSize: "23px",
-        color: "#fef3c7",
-        stroke: "#451a03",
-        strokeThickness: 6
-      }).setOrigin(0.5).setDepth(11);
+      this.subtitleText = this.add.text(
+        0,
+        0,
+        t(
+          `${getPiratePossessive()} gro\xDFes Einmaleins-Abenteuer`,
+          `${getPiratePossessive()} Great Multiplication Adventure`
+        ),
+        {
+          fontFamily: FONT_DISPLAY,
+          fontSize: "23px",
+          color: "#fef3c7",
+          stroke: "#451a03",
+          strokeThickness: 6
+        }
+      ).setOrigin(0.5).setDepth(11);
       this.profilePillBg = this.add.graphics().setDepth(11);
       this.profilePillText = this.add.text(0, 0, "", {
         fontFamily: FONT_BODY,
@@ -15018,7 +20303,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         0,
         270,
         68,
-        "LOS GEHT\u2019S!",
+        t("LOS GEHT\u2019S!", "LET\u2019S SAIL!"),
         () => this.goToMap(),
         {
           fillColor: 2278750,
@@ -15035,7 +20320,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         0,
         102,
         44,
-        "Laden",
+        t("Laden", "Shop"),
         () => this.goToShop(),
         {
           fillColor: 14753096,
@@ -15047,11 +20332,23 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         }
       );
       this.profileBtn = createProfileButton(this, 0, 0, 25, () => {
-        if (this.transitionStarted) return;
+        if (this.transitionStarted || isInfoModalOpen()) return;
         openProfileModal({
           onChanged: () => this.refreshFromProfile()
         });
       });
+      this.langBtn = createLanguageToggleButton(this, 0, 0, 25, () => {
+        if (this.transitionStarted || isProfileModalOpen() || isInfoModalOpen()) return;
+        this.refreshFromProfile();
+      });
+      const handleOpenInfo = () => {
+        if (this.transitionStarted || isProfileModalOpen()) return;
+        openInfoModal({
+          onClickSfx: () => audioManager.playSfx(this, "sfx_click", 0.65)
+        });
+      };
+      this.infoBtn = createInfoButton(this, 0, 0, 25, handleOpenInfo, false);
+      this.infoCompactBtn = createInfoButton(this, 0, 0, 25, handleOpenInfo, true);
       this.coinBadge = createCoinBadge(this, 0, 0, 25);
       this.audioControls = createAudioControls(this, 0, 0, 25, {
         onTtsToggle: (enabled) => {
@@ -15061,10 +20358,10 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         }
       });
       this.input.keyboard?.on("keydown-ENTER", () => {
-        if (!isProfileModalOpen()) this.goToMap();
+        if (!isProfileModalOpen() && !isInfoModalOpen()) this.goToMap();
       });
       this.input.keyboard?.on("keydown-SPACE", () => {
-        if (!isProfileModalOpen()) this.goToMap();
+        if (!isProfileModalOpen() && !isInfoModalOpen()) this.goToMap();
       });
       const onResize = (size) => {
         this.applyLayout(size.width, size.height);
@@ -15073,6 +20370,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.events.once("shutdown", () => {
         this.scale.off("resize", onResize);
         closeProfileModal();
+        closeInfoModal();
         ttsManager.stop();
       });
       this.refreshFromProfile();
@@ -15088,24 +20386,37 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.ship.refreshUpgrades();
       this.josefine.refreshEquipment();
       this.audioControls.refresh();
-      this.subtitleText.setText(`${getPiratePossessive()} gro\xDFes Einmaleins-Abenteuer`);
+      this.langBtn.refresh();
+      this.titleText.setText(t("PIRATEN MALREIHE", "PIRATE TIMES TABLES"));
+      this.startBtn.setLabel(t("LOS GEHT\u2019S!", "LET\u2019S SAIL!"));
+      this.shopBtn.setLabel(t("Laden", "Shop"));
+      this.profileBtn.setLabel(t("Profil", "Profile"));
+      this.subtitleText.setText(
+        t(
+          `${getPiratePossessive()} gro\xDFes Einmaleins-Abenteuer`,
+          `${getPiratePossessive()} Great Multiplication Adventure`
+        )
+      );
       this.speechText.setText(
         getGearTitleGreeting(gameState.save.equippedCosmetics, gameState.save.purchasedCargo)
       );
       this.profilePillText.setText(
-        `Kapit\xE4n: ${profile.name} \xB7 Kapitel ${gameState.save.unlockedLevel}/11`
+        t(
+          `Kapit\xE4n: ${profile.name} \xB7 Kapitel ${gameState.save.unlockedLevel}/11`,
+          `Captain: ${profile.name} \xB7 Chapter ${gameState.save.unlockedLevel}/11`
+        )
       );
       this.applyLayout(this.scale.width, this.scale.height);
     }
     goToMap() {
-      if (this.transitionStarted || isProfileModalOpen()) return;
+      if (this.transitionStarted || isProfileModalOpen() || isInfoModalOpen()) return;
       this.transitionStarted = true;
       ttsManager.stop();
       audioManager.unlockAndStartMusic(this);
       this.scene.start("MapScene");
     }
     goToShop() {
-      if (this.transitionStarted || isProfileModalOpen()) return;
+      if (this.transitionStarted || isProfileModalOpen() || isInfoModalOpen()) return;
       this.transitionStarted = true;
       ttsManager.stop();
       audioManager.unlockAndStartMusic(this);
@@ -15125,11 +20436,12 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       this.bg.setPosition(w / 2, h / 2).setScale(bgScale);
       const horizonY = h / 2 + 151 * bgScale;
       const audioW = this.audioControls.width;
-      const neededHudW = 206 + 130 + audioW + 24;
-      const hudScale = Math.min(1, Math.max(0.62, safeW / neededHudW));
+      const neededHudW = 290 + 130 + audioW + 24;
+      const hudScale = Math.min(1, Math.max(0.56, safeW / neededHudW));
       const hudY = padTop + 22;
       this.shopBtn.setScale(hudScale).setPosition(padLeft + 51 * hudScale, hudY);
       this.profileBtn.setScale(hudScale).setPosition(padLeft + (51 + 106) * hudScale, hudY);
+      this.langBtn.setScale(hudScale).setPosition(padLeft + (51 + 106 + 94) * hudScale, hudY);
       this.audioControls.container.setScale(hudScale).setPosition(w - padRight - audioW / 2 * hudScale, hudY);
       this.coinBadge.container.setScale(hudScale).setPosition(w - padRight - (audioW + 71) * hudScale, hudY);
       const waveScale = Math.max(0.22, Math.min(0.36, h / 1950));
@@ -15167,11 +20479,14 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         const shipY = horizonY - shipH * 0.15;
         this.island.setPosition(padLeft + safeW * 0.75, islandY).setScale(islandScale);
         this.ship.setPosition(padLeft + safeW * 0.27, shipY).setScale(shipScale);
-        const btnScale = Math.min(1, safeW / 280);
+        const btnScale = Math.min(1, Math.max(0.76, (safeW - 104) / 270));
         const btnY = h - padBottom - 34 * btnScale;
         const btnTop = btnY - 34 * btnScale;
         this.startBtn.setPosition(centerX, btnY);
         this.startBtn.setScale(btnScale);
+        this.infoBtn.container.setVisible(false);
+        this.infoCompactBtn.container.setVisible(true);
+        this.infoCompactBtn.setScale(1).setPosition(w - padRight - 22, btnY);
         const seaBottom = Math.max(shipY + shipH * 0.48, islandY + islandH * 0.48);
         const availMid = Math.max(96, btnTop - seaBottom);
         const capScale = Math.min(Math.min(w, h) * 76e-5, (availMid + 16) / 410);
@@ -15203,8 +20518,13 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
           Math.max(pillY + bh / 2 + 10, h * 0.43)
         );
         const startScale = Math.min(1.05, Math.max(0.75, Math.min(w / 960, h / 520)));
-        this.startBtn.setPosition(centerX + safeW * 0.02, Math.min(h - padBottom - 34 * startScale, h * 0.85));
+        const startY = Math.min(h - padBottom - 34 * startScale, h * 0.85);
+        this.startBtn.setPosition(centerX + safeW * 0.02, startY);
         this.startBtn.setScale(startScale);
+        const infoScale = Math.min(1, Math.max(0.85, hudScale));
+        this.infoCompactBtn.container.setVisible(false);
+        this.infoBtn.container.setVisible(true);
+        this.infoBtn.setScale(infoScale).setPosition(w - padRight - 40 * infoScale, Math.min(h - padBottom - 22 * infoScale, startY));
       }
     }
     drawSpeechBubble(bw, bh) {
@@ -15230,7 +20550,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       origRun.call(this, ctx, go, el);
       const f = this.frame;
       const glTex = f?.source?.glTexture;
-      const hwRepeat = !go.isCropped && glTex?.wrapS === import_phaser10.default.Textures.WrapMode.REPEAT && glTex?.wrapT === import_phaser10.default.Textures.WrapMode.REPEAT && f?.u0 === 0 && f?.v0 === 1 && f?.u1 === 1 && f?.v1 === 0;
+      const hwRepeat = !go.isCropped && glTex?.wrapS === import_phaser11.default.Textures.WrapMode.REPEAT && glTex?.wrapT === import_phaser11.default.Textures.WrapMode.REPEAT && f?.u0 === 0 && f?.v0 === 1 && f?.u1 === 1 && f?.v1 === 0;
       if (submitter._renderOptions) {
         submitter._renderOptions.wrapFrame = !hwRepeat;
       }
@@ -15244,7 +20564,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     };
   }
   function patchPhaserTextResolution() {
-    const factoryProto = import_phaser10.default.GameObjects.GameObjectFactory.prototype;
+    const factoryProto = import_phaser11.default.GameObjects.GameObjectFactory.prototype;
     if (!factoryProto._hiDpiTextPatched) {
       factoryProto._hiDpiTextPatched = true;
       const origFactoryText = factoryProto.text;
@@ -15253,7 +20573,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
         return origFactoryText.call(this, x, y, text, mergedStyle);
       };
     }
-    const creatorProto = import_phaser10.default.GameObjects.GameObjectCreator.prototype;
+    const creatorProto = import_phaser11.default.GameObjects.GameObjectCreator.prototype;
     if (!creatorProto._hiDpiTextPatched) {
       creatorProto._hiDpiTextPatched = true;
       const origCreatorText = creatorProto.text;
@@ -15275,11 +20595,11 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   }
   function updateContainerTextResolutions(objects, targetRes) {
     for (const obj of objects) {
-      if (obj instanceof import_phaser10.default.GameObjects.Text) {
+      if (obj instanceof import_phaser11.default.GameObjects.Text) {
         if (obj.style.resolution !== targetRes) {
           obj.setResolution(targetRes);
         }
-      } else if (obj instanceof import_phaser10.default.GameObjects.Container) {
+      } else if (obj instanceof import_phaser11.default.GameObjects.Container) {
         updateContainerTextResolutions(obj.list, targetRes);
       }
     }
@@ -15294,7 +20614,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     }
   }
   function enableHiDpiRendering(game) {
-    if (game.renderer.type !== import_phaser10.default.WEBGL) return;
+    if (game.renderer.type !== import_phaser11.default.WEBGL) return;
     const renderer = game.renderer;
     if (renderer._hiDpiPatched) return;
     renderer._hiDpiPatched = true;
@@ -15343,7 +20663,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     };
     renderer.resize(game.scale.width, game.scale.height);
     syncSceneTextResolutions(game);
-    game.scale.on(import_phaser10.default.Scale.Events.RESIZE, (gameSize) => {
+    game.scale.on(import_phaser11.default.Scale.Events.RESIZE, (gameSize) => {
       const dpr = getRenderDpr();
       const expectedW = Math.max(1, Math.round(gameSize.width * dpr));
       const expectedH = Math.max(1, Math.round(gameSize.height * dpr));
@@ -15355,20 +20675,20 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
   }
   patchPhaserTextResolution();
   var config = {
-    type: import_phaser10.default.AUTO,
+    type: import_phaser11.default.AUTO,
     parent: "game-container",
     width: window.innerWidth || 1280,
     height: window.innerHeight || 720,
     backgroundColor: "#0e7490",
     scale: {
-      mode: import_phaser10.default.Scale.RESIZE,
-      autoCenter: import_phaser10.default.Scale.CENTER_BOTH
+      mode: import_phaser11.default.Scale.RESIZE,
+      autoCenter: import_phaser11.default.Scale.CENTER_BOTH
     },
     render: {
       antialias: true,
       mipmapFilter: "LINEAR_MIPMAP_LINEAR"
     },
-    scene: [BootScene, TitleScene, MapScene, PlayScene, ShopScene],
+    scene: [BootScene, TitleScene, MapScene, PlayScene, DivisionPlayScene, ShopScene],
     callbacks: {
       postBoot: (game) => {
         enableTileSpriteHardwareRepeat(game);
@@ -15376,7 +20696,7 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       }
     }
   };
-  var phaserGame = new import_phaser10.default.Game(config);
+  var phaserGame = new import_phaser11.default.Game(config);
   window.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
   });
@@ -15389,10 +20709,10 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
     sim(seconds) {
       const steps = Math.max(1, Math.min(60, Math.round(seconds * 15)));
       const dt = seconds * 1e3 / steps;
-      let t = phaserGame.loop.time || performance.now();
+      let t2 = phaserGame.loop.time || performance.now();
       for (let i = 0; i < steps; i++) {
-        t += dt;
-        phaserGame.step(t, dt);
+        t2 += dt;
+        phaserGame.step(t2, dt);
       }
     },
     pause() {
@@ -15417,12 +20737,22 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       gameState.save.bonusCompletedLevels = Array.from(
         /* @__PURE__ */ new Set([...gameState.save.bonusCompletedLevels, 1, 2])
       ).sort((a, b) => a - b);
+      gameState.save.unlockedDivisionMissions = [1, 2, 3, 4, 5, 6, 7, 8];
+      gameState.save.completedDivisionMissions = Array.from(
+        /* @__PURE__ */ new Set([...gameState.save.completedDivisionMissions, 1, 2])
+      ).sort((a, b) => a - b);
+      gameState.save.divisionStars[1] = Math.max(gameState.save.divisionStars[1] ?? 0, 3);
+      gameState.save.divisionStars[2] = Math.max(gameState.save.divisionStars[2] ?? 0, 2);
       gameState.save.bottlesCollected = Math.max(gameState.save.bottlesCollected ?? 0, 2);
       gameState.save.totalCoins = Math.max(gameState.save.totalCoins, 600);
       gameState.syncSnapshotMeta();
       persistSaveData(gameState.save);
     },
     startPlay(levelId, mode, bonusDifficulty) {
+      if (mode === "division") {
+        this.startDivisionPlay?.(levelId);
+        return;
+      }
       gameState.activeLevelId = levelId;
       gameState.playMode = mode;
       phaserGame.scene.getScenes(true).forEach((s) => {
@@ -15432,10 +20762,49 @@ Es fehlen noch ${missing} M\xFCnzen \u2013 spiel noch mal!`
       });
       phaserGame.scene.start("PlayScene", { levelId, mode, bonusDifficulty });
     },
+    startDivisionPlay(missionId) {
+      gameState.playMode = "division";
+      phaserGame.scene.getScenes(true).forEach((s) => {
+        if (s.scene.key !== "DivisionPlayScene") {
+          s.scene.stop();
+        }
+      });
+      phaserGame.scene.start("DivisionPlayScene", { missionId });
+    },
+    openTreasureVault(tab = "missions") {
+      openTreasureVault({
+        initialTab: tab,
+        onStartMission: (missionId) => {
+          window.game?.startDivisionPlay?.(missionId);
+        },
+        onCoinsChanged: () => {
+          const mapScene = phaserGame.scene.getScene("MapScene");
+          if (mapScene && mapScene.sys.isActive()) {
+            mapScene.refreshFromProfile();
+          }
+        }
+      });
+    },
     spawnBottleNow() {
       const mapScene = phaserGame.scene.getScene("MapScene");
       if (mapScene && mapScene.sys.isActive()) {
         mapScene.trySpawnMessageBottle();
+      }
+    },
+    openInfoModal() {
+      openInfoModal();
+    },
+    setLanguage(lang) {
+      gameState.setAppLanguage(lang);
+      const activeScenes = phaserGame.scene.getScenes(true);
+      for (const s of activeScenes) {
+        if (s instanceof TitleScene) {
+          s.refreshFromProfile();
+        } else if (s instanceof MapScene) {
+          s.refreshFromProfile();
+        } else if (s instanceof ShopScene) {
+          s.scene.restart({ returnTo: "MapScene" });
+        }
       }
     }
   };

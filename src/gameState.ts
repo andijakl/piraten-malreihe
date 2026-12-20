@@ -1,11 +1,13 @@
 import { audioManager } from './audio';
 import { getCosmeticById } from './cosmetics';
+import { getLanguage, Language, setLanguage } from './i18n';
 import { notifyMissionCompletedForBottle } from './messageBottle';
 import { DEFAULT_PIRATE_NAME, getPirateName, setActivePirateName } from './pirateName';
 import {
   DEFAULT_SAVE,
   getActiveProfile,
   getAudioPrefs,
+  persistLanguagePref,
   persistSaveData,
   persistTtsPref,
 } from './platform';
@@ -26,6 +28,7 @@ class GameRuntimeState {
   public playMode: PlayMode = 'choice';
   public snapshot: GameStateSnapshot = {
     screen: 'title',
+    language: getLanguage(),
     score: 0,
     lives: 3,
     currentLevel: 1,
@@ -58,6 +61,9 @@ class GameRuntimeState {
 
   public applyLoadedSave(save: SaveData): void {
     this.save = save;
+    if (save.language === 'de' || save.language === 'en') {
+      setLanguage(save.language);
+    }
     setActivePirateName(this.save.pirateName);
     this.recomputeUnlockedLevel();
     audioManager.init(this.save);
@@ -70,8 +76,17 @@ class GameRuntimeState {
     this.syncSnapshotMeta();
   }
 
+  public setAppLanguage(lang: Language): Language {
+    const clean = setLanguage(lang);
+    this.save.language = clean;
+    persistLanguagePref(clean);
+    this.syncSnapshotMeta();
+    return clean;
+  }
+
   public syncSnapshotMeta(): void {
     setActivePirateName(this.save.pirateName);
+    this.snapshot.language = getLanguage();
     this.snapshot.score = this.save.totalCoins;
     this.snapshot.unlockedLevel = this.save.unlockedLevel;
     this.snapshot.musicMuted = audioManager.isMusicMuted();
@@ -87,9 +102,69 @@ class GameRuntimeState {
     this.snapshot.purchasedCargo = [...this.save.purchasedCargo];
     this.snapshot.bonusCompletedLevels = [...this.save.bonusCompletedLevels];
     this.snapshot.cannonCompletedLevels = [...this.save.cannonCompletedLevels];
+    this.snapshot.unlockedDivisionMissions = [...this.save.unlockedDivisionMissions];
+    this.snapshot.completedDivisionMissions = [...this.save.completedDivisionMissions];
     this.snapshot.equippedCosmetics = Object.values(this.save.equippedCosmetics).filter(
       (v): v is string => typeof v === 'string'
     );
+  }
+
+  public isDivisionMissionUnlocked(missionId: number): boolean {
+    return (
+      this.save.unlockedDivisionMissions.includes(missionId) ||
+      this.save.completedDivisionMissions.includes(missionId)
+    );
+  }
+
+  public isDivisionMissionCompleted(missionId: number): boolean {
+    return (
+      this.save.completedDivisionMissions.includes(missionId) ||
+      (this.save.divisionStars[missionId] ?? 0) > 0
+    );
+  }
+
+  public getDivisionStars(missionId: number): number {
+    return this.save.divisionStars[missionId] ?? 0;
+  }
+
+  public getFoundTreasuresCount(): number {
+    return this.save.completedDivisionMissions.length;
+  }
+
+  public unlockDivisionMission(missionId: number, cost: number): boolean {
+    if (this.isDivisionMissionUnlocked(missionId)) return true;
+    const cleanCost = Math.max(0, Math.floor(cost));
+    if (this.save.totalCoins < cleanCost) return false;
+    this.save.totalCoins -= cleanCost;
+    this.save.unlockedDivisionMissions.push(missionId);
+    this.save.unlockedDivisionMissions.sort((a, b) => a - b);
+    this.syncSnapshotMeta();
+    persistSaveData(this.save);
+    return true;
+  }
+
+  public markDivisionMissionCompleted(
+    missionId: number,
+    starsEarned: number
+  ): { newlyFoundTreasure: boolean } {
+    const newlyFoundTreasure = !this.save.completedDivisionMissions.includes(missionId);
+    if (!this.save.unlockedDivisionMissions.includes(missionId)) {
+      this.save.unlockedDivisionMissions.push(missionId);
+      this.save.unlockedDivisionMissions.sort((a, b) => a - b);
+    }
+    if (newlyFoundTreasure) {
+      this.save.completedDivisionMissions.push(missionId);
+      this.save.completedDivisionMissions.sort((a, b) => a - b);
+    }
+    const prevStars = this.save.divisionStars[missionId] ?? 0;
+    if (starsEarned > prevStars) {
+      this.save.divisionStars[missionId] = starsEarned;
+    }
+    this.stampEarnedDate(`division_${missionId}`);
+    notifyMissionCompletedForBottle();
+    this.syncSnapshotMeta();
+    persistSaveData(this.save);
+    return { newlyFoundTreasure };
   }
 
   public isLevelCompleted(levelId: number): boolean {

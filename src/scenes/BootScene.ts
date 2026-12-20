@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { audioManager } from '../audio';
 import { gameState } from '../gameState';
+import { t } from '../i18n';
 import { loadSaveData, registerAutoSave } from '../platform';
 import { FONT_DISPLAY } from '../uiHelpers';
 
@@ -24,7 +25,7 @@ export class BootScene extends Phaser.Scene {
     bg.fillRect(0, 0, width, height);
 
     const loadingText = this.add
-      .text(cx, cy - 36, 'Das Piratenschiff wird beladen...', {
+      .text(cx, cy - 36, t('Das Piratenschiff wird beladen...', 'Loading the pirate ship...'), {
         fontFamily: FONT_DISPLAY,
         fontSize: '28px',
         color: '#fef3c7',
@@ -51,7 +52,7 @@ export class BootScene extends Phaser.Scene {
     });
 
     this.load.on('complete', () => {
-      loadingText.setText('Leinen los!');
+      loadingText.setText(t('Leinen los!', 'Cast off!'));
       this.assetsReady = true;
       this.tryLaunch();
     });
@@ -95,7 +96,7 @@ export class BootScene extends Phaser.Scene {
       frameHeight: 256,
     });
 
-    // Core initial music tracks (remaining 10 pirate tracks stream in smoothly via AudioController)
+    // Core initial music tracks (remaining pirate & Piko tracks stream in smoothly via AudioController)
     this.load.audio('pirate_theme', 'assets/audio/pirate_theme.mp3');
     this.load.audio('pirate_harbor', 'assets/audio/pirate_harbor.mp3');
     this.load.audio('sfx_click', 'assets/audio/sfx_click.wav');

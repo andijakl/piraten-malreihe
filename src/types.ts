@@ -1,6 +1,8 @@
+export type Language = 'de' | 'en';
+
 export type ScreenState = 'title' | 'map' | 'shop' | 'playing' | 'victory' | 'gameover';
 
-export type PlayMode = 'choice' | 'lock' | 'bonus' | 'cannon';
+export type PlayMode = 'choice' | 'lock' | 'bonus' | 'cannon' | 'division';
 
 export type BonusDifficultyId = 'easy' | 'medium' | 'hard' | 'legend';
 
@@ -107,6 +109,10 @@ export interface SaveData {
   equippedCosmetics: Partial<Record<CosmeticSlot, string>>;
   bottlesCollected: number;
   earnedDates: Record<string, string>;
+  unlockedDivisionMissions: number[];
+  completedDivisionMissions: number[];
+  divisionStars: Record<number, number>;
+  language?: Language;
 }
 
 export interface PirateProfile {
@@ -123,10 +129,12 @@ export interface ProfilesBundle {
   musicMuted: boolean;
   sfxMuted: boolean;
   ttsEnabled: boolean;
+  language?: Language;
 }
 
 export interface GameStateSnapshot {
   screen: ScreenState;
+  language: Language;
   score: number;
   lives: number;
   currentLevel: number;
@@ -153,6 +161,10 @@ export interface GameStateSnapshot {
   bonusWager?: number;
   bonusCompletedLevels?: number[];
   cannonCompletedLevels?: number[];
+  unlockedDivisionMissions?: number[];
+  completedDivisionMissions?: number[];
+  divisionMissionId?: number;
+  treasureVaultOpen?: boolean;
   choices?: number[];
   equippedCosmetics?: string[];
   purchasedCargo?: number[];
@@ -160,6 +172,7 @@ export interface GameStateSnapshot {
   bottleModalOpen?: boolean;
   bottlePos?: { x: number; y: number } | null;
   certificatesModalOpen?: boolean;
+  infoModalOpen?: boolean;
   player: {
     x: number;
     y: number;
@@ -174,7 +187,11 @@ export interface GameHandle {
   resume(): void;
   unlockAll(): void;
   startPlay(levelId: number, mode: PlayMode, bonusDifficulty?: BonusDifficultyId): void;
+  startDivisionPlay?(missionId: number): void;
+  openTreasureVault?(tab?: 'missions' | 'vault'): void;
   spawnBottleNow?(): void;
+  openInfoModal?(): void;
+  setLanguage?(lang: Language): void;
 }
 
 declare global {

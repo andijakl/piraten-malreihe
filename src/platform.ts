@@ -1,5 +1,13 @@
 import { getCosmeticById } from './cosmetics';
 import {
+  detectBrowserLanguage,
+  getLanguage,
+  Language,
+  sanitizeLanguage,
+  setLanguage,
+  t,
+} from './i18n';
+import {
   DEFAULT_PIRATE_NAME,
   derivePirateNameFromNickname,
   sanitizePirateName,
@@ -9,6 +17,7 @@ import { CosmeticSlot, PirateProfile, ProfilesBundle, SaveData } from './types';
 const SAVE_KEY = 'piraten_malreihe_save_v1';
 const PROFILES_KEY = 'piraten_malreihe_profiles_v1';
 const AUDIO_KEY = 'piraten_malreihe_audio_v1';
+const LANG_KEY = 'piraten_malreihe_lang_v1';
 const DEFAULT_PROFILE_NAME = DEFAULT_PIRATE_NAME;
 const memoryFallback = new Map<string, string>();
 
@@ -48,6 +57,9 @@ export const DEFAULT_SAVE: SaveData = {
   equippedCosmetics: {},
   bottlesCollected: 0,
   earnedDates: {},
+  unlockedDivisionMissions: [],
+  completedDivisionMissions: [],
+  divisionStars: {},
 };
 
 let profilesBundle: ProfilesBundle = {
@@ -263,14 +275,49 @@ export function sanitizeSave(raw: unknown): SaveData {
     }
   }
 
+  const divisionStars: Record<number, number> = {};
+  if (obj.divisionStars && typeof obj.divisionStars === 'object') {
+    for (const [k, v] of Object.entries(obj.divisionStars as Record<string, unknown>)) {
+      const mid = Number(k);
+      const st = Number(v);
+      if (Number.isFinite(mid) && mid >= 1 && mid <= 8 && Number.isFinite(st) && st >= 1 && st <= 3) {
+        divisionStars[Math.floor(mid)] = Math.floor(st);
+      }
+    }
+  }
+
+  const completedDivisionSet = new Set<number>();
+  if (Array.isArray(obj.completedDivisionMissions)) {
+    for (const item of obj.completedDivisionMissions) {
+      const mid = Number(item);
+      if (Number.isFinite(mid) && mid >= 1 && mid <= 8) {
+        completedDivisionSet.add(Math.floor(mid));
+      }
+    }
+  }
+  for (const midStr of Object.keys(divisionStars)) {
+    completedDivisionSet.add(Number(midStr));
+  }
+
+  const unlockedDivisionSet = new Set<number>(completedDivisionSet);
+  if (Array.isArray(obj.unlockedDivisionMissions)) {
+    for (const item of obj.unlockedDivisionMissions) {
+      const mid = Number(item);
+      if (Number.isFinite(mid) && mid >= 1 && mid <= 8) {
+        unlockedDivisionSet.add(Math.floor(mid));
+      }
+    }
+  }
+
   const legacyMuted = Boolean(obj.muted);
   const musicMuted = typeof obj.musicMuted === 'boolean' ? obj.musicMuted : legacyMuted;
   const sfxMuted = typeof obj.sfxMuted === 'boolean' ? obj.sfxMuted : legacyMuted;
   const ttsEnabled = typeof obj.ttsEnabled === 'boolean' ? obj.ttsEnabled : false;
   const pirateName = sanitizePirateName(obj.pirateName);
+  const language = sanitizeLanguage(obj.language);
 
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     unlockedLevel,
     completedLevels: Array.from(completedSet).sort((a, b) => a - b),
     purchasedCargo: Array.from(cargoSet).sort((a, b) => a - b),
@@ -291,6 +338,10 @@ export function sanitizeSave(raw: unknown): SaveData {
     equippedCosmetics,
     bottlesCollected,
     earnedDates,
+    unlockedDivisionMissions: Array.from(unlockedDivisionSet).sort((a, b) => a - b),
+    completedDivisionMissions: Array.from(completedDivisionSet).sort((a, b) => a - b),
+    divisionStars,
+    language,
   };
 }
 
@@ -344,8 +395,20 @@ function writeBridgeAndLocal(key: string, value: unknown): void {
   }
 }
 
-function sanitizeBundle(raw: unknown, legacySave: SaveData | null, audioRaw: unknown): ProfilesBundle {
+function sanitizeBundle(
+  raw: unknown,
+  legacySave: SaveData | null,
+  audioRaw: unknown,
+  langRaw: unknown
+): ProfilesBundle {
   const audioObj = audioRaw && typeof audioRaw === 'object' ? (audioRaw as Record<string, unknown>) : null;
+  const savedLangKey = sanitizeLanguage(
+    typeof langRaw === 'string'
+      ? langRaw
+      : langRaw && typeof langRaw === 'object'
+        ? (langRaw as Record<string, unknown>).language
+        : undefined
+  );
 
   if (raw && typeof raw === 'object') {
     const obj = raw as Record<string, unknown>;
@@ -392,11 +455,17 @@ function sanitizeBundle(raw: unknown, legacySave: SaveData | null, audioRaw: unk
           : typeof obj.ttsEnabled === 'boolean'
             ? obj.ttsEnabled
             : active.save.ttsEnabled;
+      const resolvedLang: Language =
+        active.save.language ??
+        sanitizeLanguage(obj.language) ??
+        savedLangKey ??
+        detectBrowserLanguage();
 
       active.save.musicMuted = musicMuted;
       active.save.sfxMuted = sfxMuted;
       active.save.muted = musicMuted && sfxMuted;
       active.save.ttsEnabled = ttsEnabled;
+      active.save.language = resolvedLang;
 
       return {
         schemaVersion: 1,
@@ -405,6 +474,7 @@ function sanitizeBundle(raw: unknown, legacySave: SaveData | null, audioRaw: unk
         musicMuted,
         sfxMuted,
         ttsEnabled,
+        language: resolvedLang,
       };
     }
   }
@@ -413,10 +483,12 @@ function sanitizeBundle(raw: unknown, legacySave: SaveData | null, audioRaw: unk
   const musicMuted = typeof audioObj?.musicMuted === 'boolean' ? audioObj.musicMuted : baseSave.musicMuted;
   const sfxMuted = typeof audioObj?.sfxMuted === 'boolean' ? audioObj.sfxMuted : baseSave.sfxMuted;
   const ttsEnabled = typeof audioObj?.ttsEnabled === 'boolean' ? audioObj.ttsEnabled : baseSave.ttsEnabled;
+  const resolvedLang: Language = baseSave.language ?? savedLangKey ?? detectBrowserLanguage();
   baseSave.musicMuted = musicMuted;
   baseSave.sfxMuted = sfxMuted;
   baseSave.muted = musicMuted && sfxMuted;
   baseSave.ttsEnabled = ttsEnabled;
+  baseSave.language = resolvedLang;
 
   return {
     schemaVersion: 1,
@@ -432,15 +504,19 @@ function sanitizeBundle(raw: unknown, legacySave: SaveData | null, audioRaw: unk
     musicMuted,
     sfxMuted,
     ttsEnabled,
+    language: resolvedLang,
   };
 }
 
 function persistBundle(): void {
   const active = getActiveProfile();
+  const lang = active.save.language ?? profilesBundle.language ?? getLanguage();
   active.save.musicMuted = profilesBundle.musicMuted;
   active.save.sfxMuted = profilesBundle.sfxMuted;
   active.save.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
   active.save.ttsEnabled = profilesBundle.ttsEnabled;
+  active.save.language = lang;
+  profilesBundle.language = lang;
   writeBridgeAndLocal(PROFILES_KEY, profilesBundle);
   writeBridgeAndLocal(SAVE_KEY, active.save);
   writeBridgeAndLocal(AUDIO_KEY, {
@@ -448,19 +524,26 @@ function persistBundle(): void {
     sfxMuted: profilesBundle.sfxMuted,
     ttsEnabled: profilesBundle.ttsEnabled,
   });
+  writeBridgeAndLocal(LANG_KEY, { language: lang });
 }
 
 export async function loadSaveData(): Promise<SaveData> {
-  const [rawBundle, rawLegacy, rawAudio] = await Promise.all([
+  const [rawBundle, rawLegacy, rawAudio, rawLang] = await Promise.all([
     readBridgeOrLocal<unknown>(PROFILES_KEY),
     readBridgeOrLocal<unknown>(SAVE_KEY),
     readBridgeOrLocal<unknown>(AUDIO_KEY),
+    readBridgeOrLocal<unknown>(LANG_KEY),
   ]);
 
   const legacySave = rawLegacy ? sanitizeSave(rawLegacy) : null;
-  profilesBundle = sanitizeBundle(rawBundle, legacySave, rawAudio);
+  profilesBundle = sanitizeBundle(rawBundle, legacySave, rawAudio, rawLang);
+  const active = getActiveProfile();
+  const resolvedLang = active.save.language ?? profilesBundle.language ?? detectBrowserLanguage();
+  setLanguage(resolvedLang);
+  active.save.language = resolvedLang;
+  profilesBundle.language = resolvedLang;
   persistBundle();
-  return structuredClone(getActiveProfile().save);
+  return structuredClone(active.save);
 }
 
 export function persistSaveData(data: SaveData): void {
@@ -469,6 +552,7 @@ export function persistSaveData(data: SaveData): void {
   clean.sfxMuted = profilesBundle.sfxMuted;
   clean.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
   clean.ttsEnabled = profilesBundle.ttsEnabled;
+  clean.language = clean.language ?? profilesBundle.language ?? getLanguage();
 
   const active = getActiveProfile();
   active.save = clean;
@@ -484,6 +568,15 @@ export function persistAudioPrefs(musicMuted: boolean, sfxMuted: boolean): void 
 
 export function persistTtsPref(ttsEnabled: boolean): void {
   profilesBundle.ttsEnabled = Boolean(ttsEnabled);
+  persistBundle();
+}
+
+export function persistLanguagePref(lang: Language): void {
+  const clean: Language = lang === 'en' ? 'en' : 'de';
+  profilesBundle.language = clean;
+  const active = getActiveProfile();
+  active.save.language = clean;
+  active.updatedAt = Date.now();
   persistBundle();
 }
 
@@ -523,6 +616,7 @@ export function createProfile(nickname: string): PirateProfile {
   save.sfxMuted = profilesBundle.sfxMuted;
   save.muted = save.musicMuted && save.sfxMuted;
   save.ttsEnabled = profilesBundle.ttsEnabled;
+  save.language = getLanguage();
 
   const profile: PirateProfile = {
     id,
@@ -545,6 +639,10 @@ export function switchProfile(profileId: string): SaveData | null {
   target.save.sfxMuted = profilesBundle.sfxMuted;
   target.save.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
   target.save.ttsEnabled = profilesBundle.ttsEnabled;
+  const targetLang = target.save.language ?? profilesBundle.language ?? getLanguage();
+  target.save.language = targetLang;
+  profilesBundle.language = targetLang;
+  setLanguage(targetLang);
   persistBundle();
   return structuredClone(target.save);
 }
@@ -569,9 +667,11 @@ export function updateActivePirateName(pirateNameRaw: string): PirateProfile {
   if (
     lowerActive === 'kapitän josefine' ||
     lowerActive === 'kapitänin josefine' ||
+    lowerActive === 'captain josefine' ||
     lowerActive === prevLower ||
     lowerActive === `kapitän ${prevLower}` ||
-    lowerActive === `kapitänin ${prevLower}`
+    lowerActive === `kapitänin ${prevLower}` ||
+    lowerActive === `captain ${prevLower}`
   ) {
     active.name = nextPirateName;
   }
@@ -628,7 +728,13 @@ export function importProfileCode(
 ): { ok: true; profile: PirateProfile; save: SaveData } | { ok: false; error: string } {
   const trimmed = rawCode.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Bitte füge zuerst einen Speicher-Code ein.' };
+    return {
+      ok: false,
+      error: t(
+        'Bitte füge zuerst einen Speicher-Code ein.',
+        'Please paste a save code first.'
+      ),
+    };
   }
 
   const b64 = trimmed.startsWith('PIRAT1:') ? trimmed.slice(7).trim() : trimmed;
@@ -639,12 +745,21 @@ export function importProfileCode(
   } catch {
     return {
       ok: false,
-      error: 'Ungültiger Speicher-Code! Bitte prüfe, ob der ganze Code kopiert wurde.',
+      error: t(
+        'Ungültiger Speicher-Code! Bitte prüfe, ob der ganze Code kopiert wurde.',
+        'Invalid save code! Please make sure the entire code was copied.'
+      ),
     };
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Speicher-Code konnte nicht gelesen werden.' };
+    return {
+      ok: false,
+      error: t(
+        'Speicher-Code konnte nicht gelesen werden.',
+        'Could not read the save code.'
+      ),
+    };
   }
 
   const obj = parsed as Record<string, unknown>;
@@ -657,7 +772,13 @@ export function importProfileCode(
     'stars' in saveObj;
 
   if (!hasKnownFields) {
-    return { ok: false, error: 'Dieser Code gehört nicht zu Piraten Malreihe.' };
+    return {
+      ok: false,
+      error: t(
+        'Dieser Code gehört nicht zu Piraten Malreihe.',
+        'This code does not belong to Pirate Times Tables.'
+      ),
+    };
   }
 
   const importedName = sanitizeProfileName(obj.name ?? getActiveProfile().name);
@@ -673,6 +794,7 @@ export function importProfileCode(
   cleanSave.sfxMuted = profilesBundle.sfxMuted;
   cleanSave.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
   cleanSave.ttsEnabled = profilesBundle.ttsEnabled;
+  cleanSave.language = cleanSave.language ?? getLanguage();
 
   // If a profile with this exact nickname exists, update it; otherwise create a new profile
   const existing = profilesBundle.profiles.find(
@@ -712,15 +834,19 @@ export function registerAutoSave(getSave: () => SaveData): () => void {
     return storage.onAutoSave(
       () => {
         const clean = sanitizeSave(getSave());
+        const lang = clean.language ?? profilesBundle.language ?? getLanguage();
         clean.musicMuted = profilesBundle.musicMuted;
         clean.sfxMuted = profilesBundle.sfxMuted;
         clean.muted = profilesBundle.musicMuted && profilesBundle.sfxMuted;
         clean.ttsEnabled = profilesBundle.ttsEnabled;
+        clean.language = lang;
+        profilesBundle.language = lang;
         const active = getActiveProfile();
         active.save = clean;
         active.updatedAt = Date.now();
         writeLocalKey(PROFILES_KEY, profilesBundle);
         writeLocalKey(SAVE_KEY, clean);
+        writeLocalKey(LANG_KEY, { language: lang });
         return {
           [PROFILES_KEY]: profilesBundle,
           [SAVE_KEY]: clean,
@@ -729,6 +855,7 @@ export function registerAutoSave(getSave: () => SaveData): () => void {
             sfxMuted: profilesBundle.sfxMuted,
             ttsEnabled: profilesBundle.ttsEnabled,
           },
+          [LANG_KEY]: { language: lang },
         };
       },
       { intervalMs: 10000 }

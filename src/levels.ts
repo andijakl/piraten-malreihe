@@ -1,3 +1,4 @@
+import { isEnglish } from './i18n';
 import { BonusDifficultyConfig, BonusDifficultyId, LevelConfig, PlayMode, Question } from './types';
 
 export const MAX_LEVEL = 11;
@@ -16,6 +17,29 @@ export const LEVELS: LevelConfig[] = [
   { id: 11, factor: null, title: 'Großes Finale', subtitle: 'Alle Reihen (1er–10er)', islandName: 'Kronenschatz-Insel' },
 ];
 
+const LEVELS_EN: LevelConfig[] = [
+  { id: 1, factor: 10, title: '10× Table', subtitle: '1 × 10 to 10 × 10', islandName: 'Tenfold Bay' },
+  { id: 2, factor: 5, title: '5× Table', subtitle: '1 × 5 to 10 × 5', islandName: 'Five-Star Reef' },
+  { id: 3, factor: 2, title: '2× Table', subtitle: '1 × 2 to 10 × 2', islandName: 'Twin Lagoon' },
+  { id: 4, factor: 3, title: '3× Table', subtitle: '1 × 3 to 10 × 3', islandName: 'Triple Isle' },
+  { id: 5, factor: 4, title: '4× Table', subtitle: '1 × 4 to 10 × 4', islandName: 'Four-Wind Cape' },
+  { id: 6, factor: 6, title: '6× Table', subtitle: '1 × 6 to 10 × 6', islandName: 'Six-Gem Atoll' },
+  { id: 7, factor: 7, title: '7× Table', subtitle: '1 × 7 to 10 × 7', islandName: 'Seven-Palm Coast' },
+  { id: 8, factor: 8, title: '8× Table', subtitle: '1 × 8 to 10 × 8', islandName: 'Eight-Bell Harbor' },
+  { id: 9, factor: 9, title: '9× Table', subtitle: '1 × 9 to 10 × 9', islandName: 'Nine-Crag Rocks' },
+  { id: 10, factor: null, title: 'Treasure Finale', subtitle: 'Mixed Challenges', islandName: 'Gold Treasure Isle' },
+  { id: 11, factor: null, title: 'Grand Finale', subtitle: 'All Tables (1×–10×)', islandName: 'Crown Treasure Isle' },
+];
+
+export function getLevels(): LevelConfig[] {
+  return isEnglish() ? LEVELS_EN : LEVELS;
+}
+
+export function getLevelById(id: number): LevelConfig {
+  const list = getLevels();
+  return list.find((l) => l.id === id) ?? list[0];
+}
+
 export const PRAISE_MESSAGES: string[] = [
   'Super gemacht!',
   'Volltreffer!',
@@ -26,11 +50,35 @@ export const PRAISE_MESSAGES: string[] = [
   'Genau richtig!',
 ];
 
+const PRAISE_MESSAGES_EN: string[] = [
+  'Awesome job!',
+  'Direct hit!',
+  'Spot on, Captain!',
+  'Brilliantly solved!',
+  'Fantastic!',
+  'Great math!',
+  'Exactly right!',
+];
+
+export function getPraiseMessages(): string[] {
+  return isEnglish() ? PRAISE_MESSAGES_EN : PRAISE_MESSAGES;
+}
+
 export const ENCOURAGE_MESSAGES: string[] = [
   'Knapp daneben! Noch +2 Münzen möglich!',
   'Fast! Versuch es noch mal (+2 Münzen)!',
   'Hoppla! Schau noch mal hin (+2 Münzen)!',
 ];
+
+const ENCOURAGE_MESSAGES_EN: string[] = [
+  'So close! Still +2 coins possible!',
+  'Almost! Try again (+2 coins)!',
+  'Oops! Take another look (+2 coins)!',
+];
+
+export function getEncourageMessages(): string[] {
+  return isEnglish() ? ENCOURAGE_MESSAGES_EN : ENCOURAGE_MESSAGES;
+}
 
 export function getQuestionCoins(mode: PlayMode, mistakes: number): number {
   if (mistakes >= 2) return 0;
@@ -230,8 +278,26 @@ export const BONUS_DIFFICULTIES: BonusDifficultyConfig[] = [
   },
 ];
 
+const BONUS_DIFFICULTIES_EN_LABELS: Record<BonusDifficultyId, { label: string; badgeText: string }> = {
+  easy: { label: 'Easy', badgeText: 'Free' },
+  medium: { label: 'Medium', badgeText: '2× Win' },
+  hard: { label: 'Hard', badgeText: '3× Win' },
+  legend: { label: 'Pirate Legend', badgeText: '4× Win' },
+};
+
+function localizeBonusDifficulty(cfg: BonusDifficultyConfig): BonusDifficultyConfig {
+  if (!isEnglish()) return cfg;
+  const tr = BONUS_DIFFICULTIES_EN_LABELS[cfg.id];
+  return tr ? { ...cfg, label: tr.label, badgeText: tr.badgeText } : cfg;
+}
+
+export function getBonusDifficulties(): BonusDifficultyConfig[] {
+  return isEnglish() ? BONUS_DIFFICULTIES.map(localizeBonusDifficulty) : BONUS_DIFFICULTIES;
+}
+
 export function getBonusDifficulty(id?: BonusDifficultyId): BonusDifficultyConfig {
-  return BONUS_DIFFICULTIES.find((d) => d.id === id) ?? BONUS_DIFFICULTIES[0];
+  const found = BONUS_DIFFICULTIES.find((d) => d.id === id) ?? BONUS_DIFFICULTIES[0];
+  return localizeBonusDifficulty(found);
 }
 
 export function getBonusTimeLimit(level: LevelConfig, difficultyId?: BonusDifficultyId): number {

@@ -14,7 +14,9 @@ export type MusicTrackKey =
   | 'pirate_lagoon'
   | 'pirate_tavern'
   | 'pirate_compass'
-  | 'pirate_victory';
+  | 'pirate_victory'
+  | 'piko_flight'
+  | 'piko_ruins';
 
 export type MusicContext =
   | 'title'
@@ -24,6 +26,7 @@ export type MusicContext =
   | 'lock'
   | 'bonus'
   | 'cannon'
+  | 'piko'
   | 'victory';
 
 interface VolumeSound extends Phaser.Sound.BaseSound {
@@ -78,6 +81,8 @@ const TRACK_META: Record<MusicTrackKey, TrackMeta> = {
   pirate_tavern: { bpm: 107.7, beatsPerBar: 4 },
   pirate_compass: { bpm: 103.4, beatsPerBar: 4 },
   pirate_victory: { bpm: 117.5, beatsPerBar: 4 },
+  piko_flight: { bpm: 120.0, beatsPerBar: 4 },
+  piko_ruins: { bpm: 114.0, beatsPerBar: 4 },
 };
 
 const TRACK_URLS: Record<MusicTrackKey, string> = {
@@ -93,6 +98,8 @@ const TRACK_URLS: Record<MusicTrackKey, string> = {
   pirate_tavern: 'assets/audio/pirate_tavern.mp3',
   pirate_compass: 'assets/audio/pirate_compass.mp3',
   pirate_victory: 'assets/audio/pirate_victory.mp3',
+  piko_flight: 'assets/audio/piko_flight.mp3',
+  piko_ruins: 'assets/audio/piko_ruins.mp3',
 };
 
 const CONTEXT_PLAYLISTS: Record<MusicContext, MusicTrackKey[]> = {
@@ -103,6 +110,7 @@ const CONTEXT_PLAYLISTS: Record<MusicContext, MusicTrackKey[]> = {
   lock: ['pirate_compass', 'pirate_puzzle', 'pirate_voyage'],
   bonus: ['pirate_lagoon', 'pirate_bonus', 'pirate_shanty', 'pirate_victory'],
   cannon: ['pirate_storm', 'pirate_voyage', 'pirate_bonus'],
+  piko: ['piko_flight', 'piko_ruins'],
   victory: ['pirate_victory', 'pirate_shanty', 'pirate_theme'],
 };
 
@@ -149,6 +157,7 @@ class AudioController {
     lock: 0,
     bonus: 0,
     cannon: 0,
+    piko: 0,
     victory: 0,
   };
 

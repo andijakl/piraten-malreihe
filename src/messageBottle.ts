@@ -1,8 +1,12 @@
+import { getLanguage, isEnglish, Language } from './i18n';
 import { LEVELS } from './levels';
 import { formatPirateText } from './pirateName';
 
+export type BottleMathOperation = 'multiply' | 'divide';
+
 export interface BottleRiddleEncounter {
   kind: 'riddle';
+  operation: BottleMathOperation;
   title: string;
   introText: string;
   a: number;
@@ -22,6 +26,16 @@ export interface BottleTreasureEncounter {
 
 export type BottleEncounter = BottleRiddleEncounter | BottleTreasureEncounter;
 
+export function getOperationSymbol(
+  operation: BottleMathOperation,
+  lang: Language = getLanguage()
+): string {
+  if (operation === 'divide') {
+    return lang === 'en' ? '÷' : ':';
+  }
+  return '×';
+}
+
 const RIDDLE_INTROS: Array<{ title: string; text: string }> = [
   {
     title: 'Geheimes Zahlen-Rätsel!',
@@ -38,6 +52,63 @@ const RIDDLE_INTROS: Array<{ title: string; text: string }> = [
   {
     title: 'Rätsel der Meeres-Schildkröte!',
     text: 'Eine alte Glasflasche treibt vorbei! Auf dem gerollten Papier wartet eine knifflige Piraten-Frage auf Josefine und Koko:',
+  },
+];
+
+const RIDDLE_INTROS_EN: Array<{ title: string; text: string }> = [
+  {
+    title: 'Secret Number Riddle!',
+    text: 'Koko fishes a sparkling message in a bottle from the waves! Inside is a little pirate riddle for Josefine:',
+  },
+  {
+    title: 'Captain Goldbeard’s Note!',
+    text: 'Josefine carefully pulls out the cork. Inside is a gleaming math puzzle with a golden reward:',
+  },
+  {
+    title: 'Bottle Mail from the Reef!',
+    text: '“Squawk! A treasure message!” Koko cries excitedly. Solve the secret times-table riddle for extra gold coins:',
+  },
+  {
+    title: 'The Sea Turtle’s Riddle!',
+    text: 'An old glass bottle drifts past! Rolled up inside is a tricky pirate question waiting for Josefine and Koko:',
+  },
+];
+
+const DIVISION_RIDDLE_INTROS: Array<{ title: string; text: string }> = [
+  {
+    title: 'Piraten-Teilungs-Rätsel!',
+    text: 'Koko fischt eine glitzernde Flaschenpost aus den Wellen! Auf dem Pergament steht eine faire Schatz-Teilungs-Aufgabe für Josefine:',
+  },
+  {
+    title: 'Käpt’n Goldbarts Zettel!',
+    text: 'Josefine zieht vorsichtig den Korken heraus. Darin steckt eine knifflige Geteilt-Aufgabe mit Gold-Belohnung:',
+  },
+  {
+    title: 'Flaschenpost vom Riff!',
+    text: '„Krächz! Eine Schatz-Nachricht!“, ruft Koko aufgeregt. Löse das geheime Teilungs-Rätsel für extra Goldmünzen:',
+  },
+  {
+    title: 'Rätsel der Meeres-Schildkröte!',
+    text: 'Eine alte Glasflasche treibt vorbei! Auf dem gerollten Papier wartet eine spannende Teilungs-Frage auf Josefine und Koko:',
+  },
+];
+
+const DIVISION_RIDDLE_INTROS_EN: Array<{ title: string; text: string }> = [
+  {
+    title: 'Pirate Division Riddle!',
+    text: 'Koko fishes a sparkling message in a bottle from the waves! Inside is a fair treasure-sharing riddle for Josefine:',
+  },
+  {
+    title: 'Captain Goldbeard’s Note!',
+    text: 'Josefine carefully pulls out the cork. Inside is a tricky division puzzle with a golden reward:',
+  },
+  {
+    title: 'Bottle Mail from the Reef!',
+    text: '“Squawk! A treasure message!” Koko cries excitedly. Solve the secret division riddle for extra gold coins:',
+  },
+  {
+    title: 'The Sea Turtle’s Riddle!',
+    text: 'An old glass bottle drifts past! Rolled up inside is an exciting sharing question waiting for Josefine and Koko:',
   },
 ];
 
@@ -65,6 +136,33 @@ const TREASURE_FINDS: Array<{ title: string; text: string }> = [
   {
     title: 'Flaschenpost vom Leuchtturm!',
     text: 'Der freundliche Leuchtturmwärter schickt Josefine und Koko einen fröhlichen Gruß über die Wellen: „Für eure mutige Reise gibt es heute extra Rückenwind und eine Handvoll Goldmünzen!“',
+  },
+];
+
+const TREASURE_FINDS_EN: Array<{ title: string; text: string }> = [
+  {
+    title: 'Sunken Coin Pouch!',
+    text: 'A little velvet pouch was tied to the bottle’s red string! Koko deftly tugs it open and shiny gold coins roll across the deck — what a lucky find for Josefine!',
+  },
+  {
+    title: 'Note from an Old Captain!',
+    text: '“Ahoy, brave crew!” the parchment reads. “Whoever finds this bottle may keep my secret supply treasure!” Underneath gleam real pirate gold coins for Josefine and Koko!',
+  },
+  {
+    title: 'Koko’s Eagle Eyes!',
+    text: 'Koko flutters around in excitement: “Squawk! Gold! Gold!” Hidden doubloons sparkled at the bottom of the bottle in the sunlight. Josefine tucks the shiny find safely into the chest!',
+  },
+  {
+    title: 'A Thank-You from the Deep!',
+    text: 'The little sea turtle from Tenfold Bay sent Josefine a mysterious message in a bottle! Nestled among colorful shells are glittering gold coins as a thank-you.',
+  },
+  {
+    title: 'Shimmering Star Bottle!',
+    text: 'As Josefine pops the cork, the scent of ocean air and adventure drifts out. A tiny treasure map sparkles on the note — and tucked right inside the neck is a stack of gold coins!',
+  },
+  {
+    title: 'Bottle Mail from the Lighthouse!',
+    text: 'The friendly lighthouse keeper sends Josefine and Koko a cheerful greeting across the waves: “For your brave voyage, here is a fair tailwind and a handful of gold coins!”',
   },
 ];
 
@@ -136,6 +234,38 @@ function buildBottleChoices(a: number, b: number, answer: number): number[] {
   return shuffle([answer, ...Array.from(candidates).slice(0, 3)]);
 }
 
+function buildDivisionChoices(answer: number, divisor: number): number[] {
+  const candidates = new Set<number>();
+  const nearOffsets = [
+    answer - 1,
+    answer + 1,
+    answer - 2,
+    answer + 2,
+    answer + 3,
+    answer - 3,
+    divisor,
+    answer + 4,
+    answer - 4,
+  ];
+
+  for (const val of shuffle(nearOffsets)) {
+    if (val >= 1 && val !== answer && Number.isInteger(val)) {
+      candidates.add(val);
+    }
+    if (candidates.size >= 3) break;
+  }
+
+  let fallback = 1;
+  while (candidates.size < 3) {
+    if (fallback !== answer) {
+      candidates.add(fallback);
+    }
+    fallback += 1;
+  }
+
+  return shuffle([answer, ...Array.from(candidates).slice(0, 3)]);
+}
+
 function getUnlockedFactors(unlockedLevel: number): number[] {
   const maxUnlocked = Math.max(1, Math.floor(unlockedLevel));
   if (maxUnlocked >= 10) {
@@ -202,9 +332,12 @@ export function forceBottleReadyNow(now = Date.now()): void {
   nextEligibleAtMs = now;
 }
 
+const DIVISION_RIDDLE_CHANCE = 0.45;
+
 export function createBottleEncounter(
   unlockedLevel: number,
-  forcedKind?: 'riddle' | 'treasure'
+  forcedKind?: 'riddle' | 'treasure',
+  forcedOperation?: BottleMathOperation
 ): BottleEncounter {
   let kind: 'riddle' | 'treasure';
   if (forcedKind) {
@@ -227,19 +360,43 @@ export function createBottleEncounter(
   }
 
   if (kind === 'riddle') {
+    const operation: BottleMathOperation =
+      forcedOperation ?? (Math.random() < DIVISION_RIDDLE_CHANCE ? 'divide' : 'multiply');
     const factors = getUnlockedFactors(unlockedLevel);
-    const b = factors[Math.floor(Math.random() * factors.length)];
-    const a = 2 + Math.floor(Math.random() * 9); // 2..10
-    const answer = a * b;
-    const choices = buildBottleChoices(a, b, answer);
-    const introIdx = pickNonRepeatingIndex(RIDDLE_INTROS.length, lastRiddleIntroIdx);
+    const factor = factors[Math.floor(Math.random() * factors.length)];
+
+    let a: number;
+    let b: number;
+    let answer: number;
+    let choices: number[];
+    let intros: Array<{ title: string; text: string }>;
+
+    if (operation === 'divide') {
+      const multiplier = 1 + Math.floor(Math.random() * 10); // 1..10
+      const product = factor * multiplier;
+      const divideByFactor = Math.random() < 0.55;
+      a = product;
+      b = divideByFactor ? factor : multiplier;
+      answer = divideByFactor ? multiplier : factor;
+      choices = buildDivisionChoices(answer, b);
+      intros = isEnglish() ? DIVISION_RIDDLE_INTROS_EN : DIVISION_RIDDLE_INTROS;
+    } else {
+      a = 2 + Math.floor(Math.random() * 9); // 2..10
+      b = factor;
+      answer = a * b;
+      choices = buildBottleChoices(a, b, answer);
+      intros = isEnglish() ? RIDDLE_INTROS_EN : RIDDLE_INTROS;
+    }
+
+    const introIdx = pickNonRepeatingIndex(intros.length, lastRiddleIntroIdx);
     lastRiddleIntroIdx = introIdx;
-    const intro = RIDDLE_INTROS[introIdx];
+    const intro = intros[introIdx];
     const rewardOptions = [15, 20, 25];
     const rewardCoins = rewardOptions[Math.floor(Math.random() * rewardOptions.length)];
 
     return {
       kind: 'riddle',
+      operation,
       title: intro.title,
       introText: formatPirateText(intro.text),
       a,
@@ -251,9 +408,10 @@ export function createBottleEncounter(
     };
   }
 
-  const treasureIdx = pickNonRepeatingIndex(TREASURE_FINDS.length, lastTreasureIdx);
+  const finds = isEnglish() ? TREASURE_FINDS_EN : TREASURE_FINDS;
+  const treasureIdx = pickNonRepeatingIndex(finds.length, lastTreasureIdx);
   lastTreasureIdx = treasureIdx;
-  const find = TREASURE_FINDS[treasureIdx];
+  const find = finds[treasureIdx];
   const rewardOptions = [10, 12, 15, 18, 20];
   const rewardCoins = rewardOptions[Math.floor(Math.random() * rewardOptions.length)];
 

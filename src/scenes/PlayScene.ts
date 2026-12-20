@@ -4,17 +4,18 @@ import { generateCannonStoryPrompt, getCannonStoryForLevel } from '../cannonStor
 import { spawnTreasureChestCelebration } from '../celebrationEffects';
 import { drawCosmeticIcon, getExclusiveCosmeticForBonusLevel, JosefineVisual } from '../cosmetics';
 import { gameState } from '../gameState';
+import { t } from '../i18n';
 import {
   calculateStars,
-  ENCOURAGE_MESSAGES,
   generateQuestionsForBonusLevel,
   generateQuestionsForLevel,
   getBonusDifficulty,
   getBonusTimeLimit,
   getCompletionBonusCoins,
+  getEncourageMessages,
+  getLevelById,
+  getPraiseMessages,
   getQuestionCoins,
-  LEVELS,
-  PRAISE_MESSAGES,
 } from '../levels';
 import { getPirateName } from '../pirateName';
 import { persistSaveData } from '../platform';
@@ -234,7 +235,7 @@ export class PlayScene extends Phaser.Scene {
     wagerPaid?: number;
   }): void {
     const id = data?.levelId ?? gameState.activeLevelId ?? 1;
-    this.level = LEVELS.find((l) => l.id === id) ?? LEVELS[0];
+    this.level = getLevelById(id);
     this.playMode = data?.mode ?? gameState.playMode ?? 'choice';
     gameState.activeLevelId = this.level.id;
     gameState.playMode = this.playMode;
@@ -330,7 +331,7 @@ export class PlayScene extends Phaser.Scene {
       0,
       102,
       44,
-      'Karte',
+      t('Karte', 'Map'),
       () => this.scene.start('MapScene'),
       {
         fillColor: 0xd97706,
@@ -467,13 +468,21 @@ export class PlayScene extends Phaser.Scene {
     this.feedbackContainer = this.add.container(0, 0).setDepth(14);
     this.feedbackBg = this.add.graphics();
     this.feedbackText = this.add
-      .text(0, 0, `Auf geht’s! Kurs: ${this.level.islandName}!`, {
-        fontFamily: FONT_BODY,
-        fontSize: '18px',
-        color: '#451a03',
-        fontStyle: 'bold',
-        align: 'center',
-      })
+      .text(
+        0,
+        0,
+        t(
+          `Auf geht’s! Kurs: ${this.level.islandName}!`,
+          `Let’s go! Course: ${this.level.islandName}!`
+        ),
+        {
+          fontFamily: FONT_BODY,
+          fontSize: '18px',
+          color: '#451a03',
+          fontStyle: 'bold',
+          align: 'center',
+        }
+      )
       .setOrigin(0.5);
     this.feedbackContainer.add([this.feedbackBg, this.feedbackText]);
 
@@ -813,7 +822,11 @@ export class PlayScene extends Phaser.Scene {
   private submitLockAnswer(): void {
     if (this.typedAnswer.length === 0) {
       audioManager.playSfx(this, 'sfx_wrong', 0.45);
-      this.setFeedback('Tippe zuerst eine Zahl über die Tasten ein!', 0xffedd5, '#9a3412');
+      this.setFeedback(
+        t('Tippe zuerst eine Zahl über die Tasten ein!', 'Tap a number on the keypad first!'),
+        0xffedd5,
+        '#9a3412'
+      );
       this.tweens.add({
         targets: this.lockSlotText,
         x: this.lockSlotText.x + 6,
@@ -856,17 +869,28 @@ export class PlayScene extends Phaser.Scene {
       });
 
       if (earned > 0) {
-        const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+        const praiseList = getPraiseMessages();
+        const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
         const gearRemark = getGearPraiseRemark(
           this.questionIndex,
           gameState.save.equippedCosmetics,
           gameState.save.purchasedCargo
         );
-        const lead = gearRemark ? `${praise} ${gearRemark}` : `${praise} Schloss geknackt!`;
-        this.setFeedback(`${lead} +${earned} Goldmünzen!`, 0xdcfce7, '#14532d');
+        const lead = gearRemark
+          ? `${praise} ${gearRemark}`
+          : t(`${praise} Schloss geknackt!`, `${praise} Lock cracked!`);
+        this.setFeedback(
+          t(`${lead} +${earned} Goldmünzen!`, `${lead} +${earned} Gold Coins!`),
+          0xdcfce7,
+          '#14532d'
+        );
         this.spawnCoinAndConfettiBurst(this.lockSlotText.x, this.lockSlotText.y, earned);
       } else {
-        this.setFeedback('Richtig! Schloss offen (leider +0 Münzen).', 0xfef3c7, '#92400e');
+        this.setFeedback(
+          t('Richtig! Schloss offen (leider +0 Münzen).', 'Correct! Lock open (+0 coins this time).'),
+          0xfef3c7,
+          '#92400e'
+        );
         this.spawnConfettiOnly();
       }
 
@@ -897,10 +921,18 @@ export class PlayScene extends Phaser.Scene {
       });
 
       if (this.mistakesOnCurrent === 1) {
-        const encourage = ENCOURAGE_MESSAGES[Math.floor(Math.random() * ENCOURAGE_MESSAGES.length)];
+        const encourageList = getEncourageMessages();
+        const encourage = encourageList[Math.floor(Math.random() * encourageList.length)];
         this.setFeedback(encourage, 0xffedd5, '#9a3412');
       } else {
-        this.setFeedback('Knapp daneben! Tippe einfach eine neue Zahl ein!', 0xfee2e2, '#991b1b');
+        this.setFeedback(
+          t(
+            'Knapp daneben! Tippe einfach eine neue Zahl ein!',
+            'So close! Just enter a new number!'
+          ),
+          0xfee2e2,
+          '#991b1b'
+        );
       }
     }
   }
@@ -991,12 +1023,12 @@ export class PlayScene extends Phaser.Scene {
     const bodyText = enrichedIntro.text;
     const btnLabel =
       this.playMode === 'bonus'
-        ? 'Bonus-Jagd starten!'
+        ? t('Bonus-Jagd starten!', 'Start Bonus Chase!')
         : this.playMode === 'lock'
-          ? 'Schloss knacken!'
+          ? t('Schloss knacken!', 'Crack the Lock!')
           : this.playMode === 'cannon'
-            ? 'Kanone laden!'
-            : 'Segel setzen!';
+            ? t('Kanone laden!', 'Load the Cannon!')
+            : t('Segel setzen!', 'Set Sail!');
 
     this.introHeaderText = this.add
       .text(0, 0, headerTitle, {
@@ -1047,14 +1079,23 @@ export class PlayScene extends Phaser.Scene {
       const owned = gameState.isCosmeticOwned(bonusReward.id);
       const timeBonusHint =
         this.bonusDifficulty.bonusTimePerCorrect > 0
-          ? ` (+${this.bonusDifficulty.bonusTimePerCorrect}s pro 1. Versuch)`
-          : ' (kein Zeitbonus!)';
+          ? t(
+              ` (+${this.bonusDifficulty.bonusTimePerCorrect}s pro 1. Versuch)`,
+              ` (+${this.bonusDifficulty.bonusTimePerCorrect}s per 1st try)`
+            )
+          : t(' (kein Zeitbonus!)', ' (no time bonus!)');
       const topLine =
         this.bonusWager > 0
-          ? `${this.bonusDifficulty.label} · ⏳ ${this.bonusMaxTime}s · Einsatz: ${this.bonusWager} → +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}×)`
+          ? t(
+              `${this.bonusDifficulty.label} · ⏳ ${this.bonusMaxTime}s · Einsatz: ${this.bonusWager} → +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}×)`,
+              `${this.bonusDifficulty.label} · ⏳ ${this.bonusMaxTime}s · Wager: ${this.bonusWager} → +${this.bonusWager * this.bonusDifficulty.multiplier} Gold (${this.bonusDifficulty.multiplier}×)`
+            )
           : `${this.bonusDifficulty.label} · ⏳ ${this.bonusMaxTime}s${timeBonusHint}`;
       this.introBonusRewardText.setText(
-        `${topLine}\n★ Schatz: ${bonusReward.name}${owned ? ' (schon freigeschaltet ✓)' : ' (nur hier!)'}`
+        t(
+          `${topLine}\n★ Schatz: ${bonusReward.name}${owned ? ' (schon freigeschaltet ✓)' : ' (nur hier!)'}`,
+          `${topLine}\n★ Prize: ${bonusReward.name}${owned ? ' (already unlocked ✓)' : ' (exclusive!)'}`
+        )
       );
     }
 
@@ -1198,23 +1239,38 @@ export class PlayScene extends Phaser.Scene {
     this.setFeedback(
       this.playMode === 'bonus'
         ? this.questionIndex === 0
-          ? `Bonus-Insel: ${bonusStory.bonusIslandName}! Tippe auf das richtige Fass!`
-          : 'Schnell und ruhig – welches Fass stimmt?'
+          ? t(
+              `Bonus-Insel: ${bonusStory.bonusIslandName}! Tippe auf das richtige Fass!`,
+              `Bonus Island: ${bonusStory.bonusIslandName}! Tap the right barrel!`
+            )
+          : t('Schnell und ruhig – welches Fass stimmt?', 'Fast and steady — which barrel is right?')
         : this.playMode === 'lock'
           ? this.questionIndex === 0
-            ? `Knacke das ${this.level.title}-Zahlenschloss!`
-            : 'Tippe die Lösung auf den Zahlentasten ein!'
+            ? t(
+                `Knacke das ${this.level.title}-Zahlenschloss!`,
+                `Crack the ${this.level.title} Number Lock!`
+              )
+            : t('Tippe die Lösung auf den Zahlentasten ein!', 'Enter the answer on the number pad!')
           : this.playMode === 'cannon'
             ? this.questionIndex === 0
-              ? 'Tippe auf die richtige Leuchtboje – Feuer frei!'
-              : 'Ziele mit der Kanone auf die richtige Zahl!'
+              ? t('Tippe auf die richtige Leuchtboje – Feuer frei!', 'Tap the right glowing buoy — fire away!')
+              : t('Ziele mit der Kanone auf die richtige Zahl!', 'Aim the cannon at the right number!')
             : this.questionIndex === 0
               ? this.level.id === 11
-                ? `Hilf ${getPirateName()} beim Großen Finale!`
+                ? t(
+                    `Hilf ${getPirateName()} beim Großen Finale!`,
+                    `Help ${getPirateName()} in the Grand Finale!`
+                  )
                 : this.level.id === 10
-                  ? `Hilf ${getPirateName()} beim Schatz-Finale!`
-                  : `Hilf ${getPirateName()} bei der ${this.level.title}!`
-              : 'Welches Fass hat die richtige Zahl?',
+                  ? t(
+                      `Hilf ${getPirateName()} beim Schatz-Finale!`,
+                      `Help ${getPirateName()} in the Treasure Finale!`
+                    )
+                  : t(
+                      `Hilf ${getPirateName()} bei der ${this.level.title}!`,
+                      `Help ${getPirateName()} with the ${this.level.title}!`
+                    )
+              : t('Welches Fass hat die richtige Zahl?', 'Which barrel has the right number?'),
       0xfffbeb,
       '#451a03'
     );
@@ -1442,17 +1498,31 @@ export class PlayScene extends Phaser.Scene {
       });
 
       if (earned > 0) {
-        const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+        const praiseList = getPraiseMessages();
+        const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
         const gearRemark = getGearPraiseRemark(
           this.questionIndex,
           gameState.save.equippedCosmetics,
           gameState.save.purchasedCargo
         );
-        const lead = gearRemark ? `Volltreffer! ${gearRemark}` : `${praise} Direkter Treffer!`;
-        this.setFeedback(`${lead} +${earned} Goldmünzen!`, 0xdcfce7, '#14532d');
+        const lead = gearRemark
+          ? t(`Volltreffer! ${gearRemark}`, `Direct hit! ${gearRemark}`)
+          : t(`${praise} Direkter Treffer!`, `${praise} Direct hit!`);
+        this.setFeedback(
+          t(`${lead} +${earned} Goldmünzen!`, `${lead} +${earned} Gold Coins!`),
+          0xdcfce7,
+          '#14532d'
+        );
         this.spawnCoinAndConfettiBurst(tx, ty, earned);
       } else {
-        this.setFeedback('Treffer! Leider +0 Münzen (zu viele Fehlschüsse).', 0xfef3c7, '#92400e');
+        this.setFeedback(
+          t(
+            'Treffer! Leider +0 Münzen (zu viele Fehlschüsse).',
+            'Hit! +0 coins this time (too many misses).'
+          ),
+          0xfef3c7,
+          '#92400e'
+        );
         this.spawnConfettiOnly();
       }
 
@@ -1488,9 +1558,23 @@ export class PlayScene extends Phaser.Scene {
       });
 
       if (this.mistakesOnCurrent === 1) {
-        this.setFeedback('Platsch! Knapp daneben – noch +2 Münzen möglich!', 0xffedd5, '#9a3412');
+        this.setFeedback(
+          t(
+            'Platsch! Knapp daneben – noch +2 Münzen möglich!',
+            'Splash! Close shot — +2 coins still possible!'
+          ),
+          0xffedd5,
+          '#9a3412'
+        );
       } else {
-        this.setFeedback('Platsch! Probier einfach die nächste Leuchtboje!', 0xfee2e2, '#991b1b');
+        this.setFeedback(
+          t(
+            'Platsch! Probier einfach die nächste Leuchtboje!',
+            'Splash! Try the next glowing buoy!'
+          ),
+          0xfee2e2,
+          '#991b1b'
+        );
       }
       this.inputLocked = false;
     }
@@ -1556,21 +1640,30 @@ export class PlayScene extends Phaser.Scene {
       });
 
       if (earned > 0) {
-        const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+        const praiseList = getPraiseMessages();
+        const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
         const gearRemark = getGearPraiseRemark(
           this.questionIndex,
           gameState.save.equippedCosmetics,
           gameState.save.purchasedCargo
         );
-        const timeSuffix = timeBonusSec > 0 ? ` · +${timeBonusSec}s Zeit!` : '';
+        const timeSuffix =
+          timeBonusSec > 0 ? t(` · +${timeBonusSec}s Zeit!`, ` · +${timeBonusSec}s time!`) : '';
         const lead = gearRemark ? `${praise} ${gearRemark}` : praise;
         const coinSuffix = holdUntilVictory
-          ? `+${earned} im Schatz!`
-          : `+${earned} Goldmünzen!`;
+          ? t(`+${earned} im Schatz!`, `+${earned} in treasure!`)
+          : t(`+${earned} Goldmünzen!`, `+${earned} Gold Coins!`);
         this.setFeedback(`${lead} ${coinSuffix}${timeSuffix}`, 0xdcfce7, '#14532d');
         this.spawnCoinAndConfettiBurst(barrel.container.x, barrel.container.y, earned);
       } else {
-        this.setFeedback('Richtig! Leider +0 Münzen (zu viele Fehler).', 0xfef3c7, '#92400e');
+        this.setFeedback(
+          t(
+            'Richtig! Leider +0 Münzen (zu viele Fehler).',
+            'Correct! +0 coins this time (too many tries).'
+          ),
+          0xfef3c7,
+          '#92400e'
+        );
         this.spawnConfettiOnly();
       }
 
@@ -1605,10 +1698,18 @@ export class PlayScene extends Phaser.Scene {
       });
 
       if (this.mistakesOnCurrent === 1) {
-        const encourage = ENCOURAGE_MESSAGES[Math.floor(Math.random() * ENCOURAGE_MESSAGES.length)];
+        const encourageList = getEncourageMessages();
+        const encourage = encourageList[Math.floor(Math.random() * encourageList.length)];
         this.setFeedback(encourage, 0xffedd5, '#9a3412');
       } else {
-        this.setFeedback('Oh nein! Diesmal leider +0 Münzen – probier weiter!', 0xfee2e2, '#991b1b');
+        this.setFeedback(
+          t(
+            'Oh nein! Diesmal leider +0 Münzen – probier weiter!',
+            'Oh no! +0 coins this time — keep trying!'
+          ),
+          0xfee2e2,
+          '#991b1b'
+        );
       }
     }
   }
@@ -1707,8 +1808,8 @@ export class PlayScene extends Phaser.Scene {
     const ratio = (completedOverride ?? this.questionIndex) / this.questions.length;
     this.progressText.setText(
       completedOverride !== undefined && completedOverride >= this.questions.length
-        ? 'Insel erreicht!'
-        : `Aufgabe ${shownQ} / ${this.questions.length}`
+        ? t('Insel erreicht!', 'Island reached!')
+        : t(`Aufgabe ${shownQ} / ${this.questions.length}`, `Task ${shownQ} / ${this.questions.length}`)
     );
 
     const w = this.scale.width;
@@ -1763,7 +1864,10 @@ export class PlayScene extends Phaser.Scene {
     const timeStr = mins > 0 ? `${mins}:${rem.toString().padStart(2, '0')}` : `${secs}s`;
     const wagerTag =
       this.bonusWager > 0
-        ? ` · Einsatz ${this.bonusWager} (${this.bonusDifficulty.multiplier}×)`
+        ? t(
+            ` · Einsatz ${this.bonusWager} (${this.bonusDifficulty.multiplier}×)`,
+            ` · Wager ${this.bonusWager} (${this.bonusDifficulty.multiplier}×)`
+          )
         : '';
     this.timerText.setText(`⏳ ${timeStr}${wagerTag}`);
     this.timerText.setFontSize(isNarrow ? '12.5px' : '14px');
@@ -1811,7 +1915,7 @@ export class PlayScene extends Phaser.Scene {
     this.timeUpPanel = this.add.graphics();
 
     this.timeUpTitle = this.add
-      .text(0, 0, 'Sanduhr abgelaufen!', {
+      .text(0, 0, t('Sanduhr abgelaufen!', 'Hourglass Empty!'), {
         fontFamily: FONT_DISPLAY,
         fontSize: '26px',
         color: '#fef08a',
@@ -1843,7 +1947,7 @@ export class PlayScene extends Phaser.Scene {
       0,
       200,
       50,
-      'Noch mal versuchen',
+      t('Noch mal versuchen', 'Try Again'),
       () => this.scene.start('MapScene', { openBonusForLevel: this.level.id }),
       {
         fillColor: 0x9333ea,
@@ -1861,7 +1965,7 @@ export class PlayScene extends Phaser.Scene {
       0,
       146,
       50,
-      'Zur Karte',
+      t('Zur Karte', 'To Map'),
       () => this.scene.start('MapScene'),
       {
         fillColor: 0xf59e0b,
@@ -1896,14 +2000,20 @@ export class PlayScene extends Phaser.Scene {
 
     const bonusStory = getBonusStoryForLevel(this.level.id);
     if (this.bonusWager > 0) {
-      this.timeUpTitle.setText('Zeit abgelaufen!');
+      this.timeUpTitle.setText(t('Zeit abgelaufen!', 'Time’s Up!'));
       this.timeUpBodyText.setText(
-        `Schade auf „${bonusStory.bonusIslandName}“ (${this.bonusDifficulty.label})!\nDu hast ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst.\nDein Einsatz von ${this.bonusWager} Goldmünzen ist leider verloren.\nGold übrig: ${gameState.save.totalCoins} · Wähle einfach einen neuen Einsatz!`
+        t(
+          `Schade auf „${bonusStory.bonusIslandName}“ (${this.bonusDifficulty.label})!\nDu hast ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst.\nDein Einsatz von ${this.bonusWager} Goldmünzen ist leider verloren.\nGold übrig: ${gameState.save.totalCoins} · Wähle einfach einen neuen Einsatz!`,
+          `Tough luck on “${bonusStory.bonusIslandName}” (${this.bonusDifficulty.label})!\nYou solved ${this.questionIndex} of ${this.questions.length} tasks.\nYour wager of ${this.bonusWager} gold coins was lost.\nGold left: ${gameState.save.totalCoins} · Just pick a new wager!`
+        )
       );
     } else {
-      this.timeUpTitle.setText('Sanduhr abgelaufen!');
+      this.timeUpTitle.setText(t('Sanduhr abgelaufen!', 'Hourglass Empty!'));
       this.timeUpBodyText.setText(
-        `Fast geschafft auf „${bonusStory.bonusIslandName}“!\nDu hast schon ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst und ${this.levelCoinsEarned} Münzen behalten.\nProbiere die Bonus-Insel gleich noch einmal!`
+        t(
+          `Fast geschafft auf „${bonusStory.bonusIslandName}“!\nDu hast schon ${this.questionIndex} von ${this.questions.length} Aufgaben gelöst und ${this.levelCoinsEarned} Münzen behalten.\nProbiere die Bonus-Insel gleich noch einmal!`,
+          `Almost made it on “${bonusStory.bonusIslandName}”!\nYou already solved ${this.questionIndex} of ${this.questions.length} tasks and kept ${this.levelCoinsEarned} coins.\nTry the Bonus Island again right away!`
+        )
       );
     }
 
@@ -1917,7 +2027,7 @@ export class PlayScene extends Phaser.Scene {
     this.victoryPanel = this.add.graphics();
 
     this.victoryTitle = this.add
-      .text(0, 0, 'Insel erreicht!', {
+      .text(0, 0, t('Insel erreicht!', 'Island Reached!'), {
         fontFamily: FONT_DISPLAY,
         fontSize: '30px',
         color: '#fef08a',
@@ -1972,7 +2082,7 @@ export class PlayScene extends Phaser.Scene {
       0,
       194,
       48,
-      'Weiter',
+      t('Weiter', 'Next'),
       () => this.handlePrimaryVictoryAction(),
       {
         fillColor: 0x22c55e,
@@ -1990,7 +2100,7 @@ export class PlayScene extends Phaser.Scene {
       0,
       138,
       48,
-      'Karte',
+      t('Karte', 'Map'),
       () => this.scene.start('MapScene'),
       {
         fillColor: 0xf59e0b,
@@ -2008,7 +2118,7 @@ export class PlayScene extends Phaser.Scene {
       0,
       128,
       48,
-      'Laden',
+      t('Laden', 'Shop'),
       () => {
         const reward =
           this.playMode === 'bonus' ? getExclusiveCosmeticForBonusLevel(this.level.id) : undefined;
@@ -2107,10 +2217,10 @@ export class PlayScene extends Phaser.Scene {
       const elapsed = Math.max(1, Math.round(this.bonusElapsedSec));
       this.victoryTitle.setText(
         this.level.id === 11
-          ? '★ Kronen-Lagune gemeistert! ★'
+          ? t('★ Kronen-Lagune gemeistert! ★', '★ Crown Lagoon Mastered! ★')
           : wagerPayout > 0
-            ? '★ Wette gewonnen! ★'
-            : 'Bonus-Insel geschafft!'
+            ? t('★ Wette gewonnen! ★', '★ Wager Won! ★')
+            : t('Bonus-Insel geschafft!', 'Bonus Island Cleared!')
       );
       this.victoryOutroText.setText(
         buildGearEnrichedOutro(
@@ -2124,11 +2234,17 @@ export class PlayScene extends Phaser.Scene {
       );
       if (wagerPayout > 0) {
         this.victoryStatsText.setText(
-          `${this.bonusDifficulty.label} (${elapsed}s) · Einsatz-Gewinn: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}×) + ${this.levelCoinsEarned} Bonus · Gold: ${gameState.save.totalCoins}`
+          t(
+            `${this.bonusDifficulty.label} (${elapsed}s) · Einsatz-Gewinn: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}×) + ${this.levelCoinsEarned} Bonus · Gold: ${gameState.save.totalCoins}`,
+            `${this.bonusDifficulty.label} (${elapsed}s) · Wager Win: +${wagerPayout} Gold (${this.bonusDifficulty.multiplier}×) + ${this.levelCoinsEarned} Bonus · Gold: ${gameState.save.totalCoins}`
+          )
         );
       } else {
         this.victoryStatsText.setText(
-          `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · Zeit: ${elapsed}s · +${this.levelCoinsEarned} Münzen`
+          t(
+            `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · Zeit: ${elapsed}s · +${this.levelCoinsEarned} Münzen`,
+            `${this.firstTryCorrect}/${this.questions.length} on 1st try · Time: ${elapsed}s · +${this.levelCoinsEarned} Coins`
+          )
         );
       }
     } else {
@@ -2137,17 +2253,17 @@ export class PlayScene extends Phaser.Scene {
       this.victoryTitle.setText(
         this.level.id === 11
           ? this.playMode === 'cannon'
-            ? '★ Kronenschatz-Feuerwerk! ★'
-            : '★ Kronenschatz erobert! ★'
+            ? t('★ Kronenschatz-Feuerwerk! ★', '★ Crown Treasure Fireworks! ★')
+            : t('★ Kronenschatz erobert! ★', '★ Crown Treasure Won! ★')
           : this.playMode === 'cannon'
             ? this.level.id === 10
-              ? 'Mitternachts-Schatz erobert!'
-              : 'Sturmfahrt gemeistert!'
+              ? t('Mitternachts-Schatz erobert!', 'Midnight Treasure Won!')
+              : t('Sturmfahrt gemeistert!', 'Storm Voyage Mastered!')
             : this.level.id === 10
-              ? 'Goldschatz erobert!'
+              ? t('Goldschatz erobert!', 'Gold Treasure Won!')
               : this.playMode === 'lock'
-                ? 'Zahlenschloss geknackt!'
-                : 'Insel erreicht!'
+                ? t('Zahlenschloss geknackt!', 'Number Lock Cracked!')
+                : t('Insel erreicht!', 'Island Reached!')
       );
       this.victoryOutroText.setText(
         buildGearEnrichedOutro(
@@ -2160,7 +2276,10 @@ export class PlayScene extends Phaser.Scene {
         )
       );
       this.victoryStatsText.setText(
-        `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · +${this.levelCoinsEarned} Münzen (+${this.lastBonusCoins} Bonus) · Gold: ${gameState.save.totalCoins}`
+        t(
+          `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · +${this.levelCoinsEarned} Münzen (+${this.lastBonusCoins} Bonus) · Gold: ${gameState.save.totalCoins}`,
+          `${this.firstTryCorrect}/${this.questions.length} on 1st try · +${this.levelCoinsEarned} Coins (+${this.lastBonusCoins} Bonus) · Gold: ${gameState.save.totalCoins}`
+        )
       );
     }
 
@@ -2286,15 +2405,21 @@ export class PlayScene extends Phaser.Scene {
       if (reward) {
         this.victoryRewardIcon.setVisible(true);
         drawCosmeticIcon(this.victoryRewardIcon, reward.id, 46);
-        const who = reward.target === 'josefine' ? getPirateName() : 'Papagei Koko';
+        const who = reward.target === 'josefine' ? getPirateName() : t('Papagei Koko', 'Parrot Koko');
         if (this.newlyUnlockedRewardId === reward.id) {
           this.victoryCargoText.setText(
-            `NEUER EXKLUSIV-SCHATZ: ${reward.name}!\nSofort für ${who} angelegt – schau im Laden vorbei!`
+            t(
+              `NEUER EXKLUSIV-SCHATZ: ${reward.name}!\nSofort für ${who} angelegt – schau im Laden vorbei!`,
+              `NEW EXCLUSIVE PRIZE: ${reward.name}!\nEquipped right away for ${who} — visit the Shop!`
+            )
           );
           this.victoryCargoText.setColor('#6b21a8');
         } else {
           this.victoryCargoText.setText(
-            `Exklusiv-Schatz: ${reward.name} (für ${who}) ✓\nSchon in deinem Kleiderschrank – schau im Laden vorbei!`
+            t(
+              `Exklusiv-Schatz: ${reward.name} (für ${who}) ✓\nSchon in deinem Kleiderschrank – schau im Laden vorbei!`,
+              `Exclusive Prize: ${reward.name} (for ${who}) ✓\nAlready in your wardrobe — visit the Shop!`
+            )
           );
           this.victoryCargoText.setColor('#15803d');
         }
@@ -2302,7 +2427,7 @@ export class PlayScene extends Phaser.Scene {
         this.victoryRewardIcon.setVisible(false);
       }
       this.victoryPrimaryAction = 'replay';
-      this.primaryVictoryBtn.setLabel('Noch mal spielen');
+      this.primaryVictoryBtn.setLabel(t('Noch mal spielen', 'Play Again'));
       return;
     }
 
@@ -2314,35 +2439,44 @@ export class PlayScene extends Phaser.Scene {
     if (this.level.id === 11) {
       this.victoryCargoIcon.setVisible(false);
       this.victoryCargoText.setText(
-        `★ ALLE 11 KAPITEL & 1er–10er GEMEISTERT! ★\n${getPirateName()} und Koko sind die Einmaleins-Legenden der sieben Meere!`
+        t(
+          `★ ALLE 11 KAPITEL & 1er–10er GEMEISTERT! ★\n${getPirateName()} und Koko sind die Einmaleins-Legenden der sieben Meere!`,
+          `★ ALL 11 CHAPTERS & 1×–10× MASTERED! ★\n${getPirateName()} and Koko are the times-tables legends of the seven seas!`
+        )
       );
       this.victoryCargoText.setColor('#92400e');
       this.victoryPrimaryAction = 'replay';
-      this.primaryVictoryBtn.setLabel('Noch mal spielen');
+      this.primaryVictoryBtn.setLabel(t('Noch mal spielen', 'Play Again'));
       return;
     }
 
     if (this.level.id === 10) {
       this.victoryCargoIcon.setVisible(false);
       this.victoryCargoText.setText(
-        '★ DAS GROSSE FINALE IST FREI! ★\nSegle zur Kronenschatz-Insel und meistere alle Reihen von 1er bis 10er!'
+        t(
+          '★ DAS GROSSE FINALE IST FREI! ★\nSegle zur Kronenschatz-Insel und meistere alle Reihen von 1er bis 10er!',
+          '★ THE GRAND FINALE IS UNLOCKED! ★\nSail to Crown Treasure Island and master every table from 1× to 10×!'
+        )
       );
       this.victoryCargoText.setColor('#15803d');
       this.victoryPrimaryAction = 'next';
-      this.primaryVictoryBtn.setLabel('Zum Großen Finale!');
+      this.primaryVictoryBtn.setLabel(t('Zum Großen Finale!', 'To Grand Finale!'));
       return;
     }
 
     if (alreadyBought) {
-      const nextLvl = LEVELS.find((l) => l.id === nextId);
+      const nextLvl = getLevelById(nextId);
       this.victoryCargoIcon.setVisible(true);
       if (nextCargo) this.victoryCargoIcon.setFrame(nextCargo.iconFrame);
       this.victoryCargoText.setText(
-        `Ladung bereit! Kurs auf Level ${nextId} (${nextLvl?.islandName ?? ''}) – oder sammle Gold für den Laden!`
+        t(
+          `Ladung bereit! Kurs auf Level ${nextId} (${nextLvl.islandName}) – oder sammle Gold für den Laden!`,
+          `Cargo ready! Set course for Level ${nextId} (${nextLvl.islandName}) — or earn gold for the Shop!`
+        )
       );
       this.victoryCargoText.setColor('#15803d');
       this.victoryPrimaryAction = 'next';
-      this.primaryVictoryBtn.setLabel('Nächstes Level');
+      this.primaryVictoryBtn.setLabel(t('Nächstes Level', 'Next Level'));
       return;
     }
 
@@ -2352,19 +2486,25 @@ export class PlayScene extends Phaser.Scene {
       const coins = gameState.save.totalCoins;
       if (coins >= nextCargo.price) {
         this.victoryCargoText.setText(
-          `Nötige Ladung: ${nextCargo.name} (${nextCargo.price} Münzen)\nDu hast genug Gold – wird sichtbar am Schiff montiert!`
+          t(
+            `Nötige Ladung: ${nextCargo.name} (${nextCargo.price} Münzen)\nDu hast genug Gold – wird sichtbar am Schiff montiert!`,
+            `Required Cargo: ${nextCargo.name} (${nextCargo.price} Coins)\nYou have enough gold — it will mount right onto your ship!`
+          )
         );
         this.victoryCargoText.setColor('#15803d');
         this.victoryPrimaryAction = 'buy';
-        this.primaryVictoryBtn.setLabel(`Kaufen (${nextCargo.price} Gold)`);
+        this.primaryVictoryBtn.setLabel(t(`Kaufen (${nextCargo.price} Gold)`, `Buy (${nextCargo.price} Gold)`));
       } else {
         const missing = nextCargo.price - coins;
         this.victoryCargoText.setText(
-          `Nötig: ${nextCargo.name} (${nextCargo.price} Münzen)\nEs fehlen noch ${missing} Münzen – spiel noch mal!`
+          t(
+            `Nötig: ${nextCargo.name} (${nextCargo.price} Münzen)\nEs fehlen noch ${missing} Münzen – spiel noch mal!`,
+            `Needed: ${nextCargo.name} (${nextCargo.price} Coins)\nYou need ${missing} more coins — play again!`
+          )
         );
         this.victoryCargoText.setColor('#c2410c');
         this.victoryPrimaryAction = 'replay';
-        this.primaryVictoryBtn.setLabel('Noch mal spielen');
+        this.primaryVictoryBtn.setLabel(t('Noch mal spielen', 'Play Again'));
       }
     }
   }
@@ -2377,7 +2517,10 @@ export class PlayScene extends Phaser.Scene {
         this.coinBadge.setCoins(gameState.save.totalCoins);
         this.ship.refreshUpgrades();
         this.victoryStatsText.setText(
-          `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · Gold übrig: ${gameState.save.totalCoins}`
+          t(
+            `${this.firstTryCorrect}/${this.questions.length} beim 1. Versuch · Gold übrig: ${gameState.save.totalCoins}`,
+            `${this.firstTryCorrect}/${this.questions.length} on 1st try · Gold left: ${gameState.save.totalCoins}`
+          )
         );
         this.refreshVictoryCargoBox();
         this.layoutVictoryOverlay(this.scale.width, this.scale.height);
@@ -2501,7 +2644,7 @@ export class PlayScene extends Phaser.Scene {
         this.playMode === 'bonus'
           ? `★ Bonus ${this.level.id}`
           : this.playMode === 'cannon'
-            ? `Lv ${this.level.id} · Kanone ${wBadge.icon}`
+            ? t(`Lv ${this.level.id} · Kanone ${wBadge.icon}`, `Lv ${this.level.id} · Cannon ${wBadge.icon}`)
             : `Lv ${this.level.id}: ${this.level.title}`
       );
       this.levelPillText.setFontSize('15px');
@@ -2515,9 +2658,9 @@ export class PlayScene extends Phaser.Scene {
             ? `★ Bonus ${this.level.id}`
             : `★ Bonus ${this.level.id} · ${this.bonusDifficulty.label}`
           : this.playMode === 'lock'
-            ? `Lv ${this.level.id} · Schloss`
+            ? t(`Lv ${this.level.id} · Schloss`, `Lv ${this.level.id} · Lock`)
             : this.playMode === 'cannon'
-              ? `Lv ${this.level.id} · Kanone`
+              ? t(`Lv ${this.level.id} · Kanone`, `Lv ${this.level.id} · Cannon`)
               : `Lv ${this.level.id} · ${this.level.title}`;
       this.levelPillText.setVisible(true);
       this.levelPillText.setText(lpLabel);

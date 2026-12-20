@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from './i18n';
 import { PlayMode, WeatherType } from './types';
 
 interface StarDot {
@@ -106,15 +107,15 @@ const WEATHER_PROFILES: Record<WeatherType, WeatherProfile> = {
 export function getWeatherLabel(weather: WeatherType): string {
   switch (weather) {
     case 'sunny':
-      return 'Sonnenschein';
+      return t('Sonnenschein', 'Sunny');
     case 'sunset':
-      return 'Sonnenuntergang';
+      return t('Sonnenuntergang', 'Sunset');
     case 'mist':
-      return 'Leichter Nebel';
+      return t('Leichter Nebel', 'Light Mist');
     case 'storm':
-      return 'Sturmregen';
+      return t('Sturmregen', 'Stormy Rain');
     case 'night':
-      return 'Sternennacht';
+      return t('Sternennacht', 'Starry Night');
   }
 }
 
